@@ -144,7 +144,17 @@ HubAvatars_TrySparAttack(vector eye, vector aimDir)
 }
 
 static void
-Hub_DrawWorldTag(vector worldPos, string line1, string line2, vector accent)
+Hub_DrawWireframeBox(vector pos, vector sz, vector fillCol, float fillAlpha, vector lineCol, float lineAlpha)
+{
+	drawfill(pos, sz, fillCol, fillAlpha, 0);
+	drawfill(pos, [sz[0], 1], lineCol, lineAlpha, 0);
+	drawfill([pos[0], pos[1] + sz[1] - 1], [sz[0], 1], lineCol, lineAlpha, 0);
+	drawfill(pos, [1, sz[1]], lineCol, lineAlpha, 0);
+	drawfill([pos[0] + sz[0] - 1, pos[1]], [1, sz[1]], lineCol, lineAlpha, 0);
+}
+
+static void
+Hub_DrawWorldTag(vector worldPos, string line1, string line2, vector subCol)
 {
 	vector sp = project(worldPos);
 	if (sp[2] <= 0.0f)
@@ -155,16 +165,33 @@ Hub_DrawWorldTag(vector worldPos, string line1, string line2, vector accent)
 	float w1 = Font_StringWidth(line1, false, FONT_SPEC_HINT);
 	float w2 = STRING_SET(line2) ? Font_StringWidth(line2, false, FONT_SPEC_HINT) : 0;
 	float bw = max(w1, w2) + 14.0f;
-	float bh = STRING_SET(line2) ? 34.0f : 19.0f;
-	float x = sp[0] - bw * 0.5f;
-	float y = sp[1] - bh;
+	float bh = STRING_SET(line2) ? 32.0f : 19.0f;
+	float x = floor(sp[0] - bw * 0.5f);
+	float y = floor(sp[1] - bh);
 
-	drawfill([x, y], [bw, bh], [0.08, 0.08, 0.10], 0.78f, 0);
-	drawfill([x, y], [bw, 2], accent, 0.95f, 0);
-	Font_DrawText_RGBA([x + (bw - w1) * 0.5f, y + 3], line1, [1, 1, 1], 1.0f, FONT_SPEC_HINT);
+	Hub_DrawWireframeBox([x, y], [bw, bh], [0.13, 0.13, 0.14], 0.86f, [0.50, 0.50, 0.52], 0.90f);
+	Font_DrawText_RGBA([x + (bw - w1) * 0.5f, y + 3], line1, [0.94, 0.94, 0.94], 1.0f, FONT_SPEC_HINT);
 	if (STRING_SET(line2)) {
-		Font_DrawText_RGBA([x + (bw - w2) * 0.5f, y + 17], line2, accent, 1.0f, FONT_SPEC_HINT);
+		Font_DrawText_RGBA([x + (bw - w2) * 0.5f, y + 16], line2, subCol, 1.0f, FONT_SPEC_HINT);
 	}
+}
+
+static void
+Hub_DrawSpeechBubble(vector worldPos, string msg)
+{
+	vector sp = project(worldPos);
+	if (sp[2] <= 0.0f)
+		return;
+	if (sp[0] < -120 || sp[0] > g_vidsize[0] + 120 || sp[1] < -60 || sp[1] > g_vidsize[1] + 60)
+		return;
+
+	float w = Font_StringWidth(msg, false, FONT_SPEC_HINT) + 14.0f;
+	float h = 19.0f;
+	float x = floor(sp[0] - w * 0.5f);
+	float y = floor(sp[1] - h);
+
+	drawfill([x, y], [w, h], [0.90, 0.90, 0.91], 0.95f, 0);
+	Font_DrawText_RGBA([x + 7.0f, y + 3], msg, [0.11, 0.11, 0.12], 1.0f, FONT_SPEC_HINT);
 }
 
 static void
@@ -226,16 +253,16 @@ HubAvatars_PostDraw(void)
 			? sprintf("[%s] %s", g_hubAvTag[i], g_hubAvName[i])
 			: g_hubAvName[i];
 		string badge = "";
-		vector col = [0.85, 0.88, 0.95];
-		if (fl & 32i)      { badge = "IN MATCH";  col = [0.95, 0.30, 0.30]; }
-		else if (fl & 16i) { badge = "SEATED";    col = [1.00, 0.78, 0.25]; }
-		else if (fl & 8i)  { badge = "SEARCHING"; col = [0.35, 0.85, 1.00]; }
-		else if (fl & 4i)  { badge = sprintf("SPARRING %.0f HP", g_hubAvHp[i]); col = [1.00, 0.68, 0.22]; }
+		vector col = [0.68, 0.68, 0.70];
+		if (fl & 32i)      { badge = "IN MATCH";  col = [0.90, 0.72, 0.72]; }
+		else if (fl & 16i) { badge = "SEATED";    col = [0.82, 0.82, 0.84]; }
+		else if (fl & 8i)  { badge = "SEARCHING"; col = [0.85, 0.85, 0.88]; }
+		else if (fl & 4i)  { badge = sprintf("SPARRING %.0f HP", g_hubAvHp[i]); col = [0.86, 0.80, 0.68]; }
 
 		Hub_DrawWorldTag(g_hubAvPos[i] + [0, 0, 56], title, badge, col);
 
 		if (STRING_SET(g_hubAvBubble[i])) {
-			Hub_DrawWorldTag(g_hubAvPos[i] + [0, 0, 84], g_hubAvBubble[i], "", [1.0, 0.95, 0.75]);
+			Hub_DrawSpeechBubble(g_hubAvPos[i] + [0, 0, 84], g_hubAvBubble[i]);
 		}
 
 		float d = vlen([plOrg[0] - g_hubAvPos[i][0], plOrg[1] - g_hubAvPos[i][1], 0]);
@@ -257,14 +284,14 @@ HubAvatars_PostDraw(void)
 		string cid = sprintf("cab_0%i", c + 1i);
 		float cst = 0;
 		string csub = Hub_CabinetStatus(cid, &cst);
-		vector ccol = (cst >= 2) ? [0.95, 0.28, 0.28] : (cst == 1 ? [1.0, 0.78, 0.22] : [0.35, 0.92, 0.45]);
+		vector ccol = (cst >= 2) ? [0.88, 0.72, 0.72] : (cst == 1 ? [0.90, 0.90, 0.92] : [0.64, 0.64, 0.68]);
 		Hub_CheckStation(plOrg, "cabinet", cid, cabPos[c], sprintf("DUEL CABINET #%i", c + 1i), csub, ccol, &bestDist);
 	}
 
-	Hub_CheckStation(plOrg, "quickplay", "qp_01", [-160, 416, 0], "QUICK PLAY", "Casual Duel / Matchmaking", [0.95, 0.35, 0.35], &bestDist);
-	Hub_CheckStation(plOrg, "servers", "srv_board", [0, 896, 0], "NEARBY SERVERS", "Browse by Region & Latency", [0.30, 0.82, 0.96], &bestDist);
-	Hub_CheckStation(plOrg, "clubs", "club_board", [-208, -800, 0], "PROXIMITY CLUBS", "Local Scenes & Clans", [0.75, 0.48, 0.98], &bestDist);
-	Hub_CheckStation(plOrg, "private", "private_gate", [208, -800, 0], "PRIVATE ROOM", "Room Code & Custom Lobby", [0.78, 0.62, 0.95], &bestDist);
+	Hub_CheckStation(plOrg, "quickplay", "qp_01", [-160, 416, 0], "QUICK PLAY", "Casual Duel / Matchmaking", [0.68, 0.68, 0.70], &bestDist);
+	Hub_CheckStation(plOrg, "servers", "srv_board", [0, 896, 0], "NEARBY SERVERS", "Browse by Region & Latency", [0.68, 0.68, 0.70], &bestDist);
+	Hub_CheckStation(plOrg, "clubs", "club_board", [-208, -800, 0], "PROXIMITY CLUBS", "Local Scenes & Clans", [0.68, 0.68, 0.70], &bestDist);
+	Hub_CheckStation(plOrg, "private", "private_gate", [208, -800, 0], "PRIVATE ROOM", "Room Code & Custom Lobby", [0.68, 0.68, 0.70], &bestDist);
 
 	/* 4 Live Nearby Server Kiosks (populated by Phase 4 cl_master feed) */
 	vector srvPos[4];
@@ -279,32 +306,30 @@ HubAvatars_PostDraw(void)
 			ktitle = argv(1);
 			ksub = sprintf("%s  %s/%s  %sms", argv(2), argv(4), argv(5), argv(6));
 		}
-		Hub_CheckStation(plOrg, "server_kiosk", sprintf("srv_%i", s), srvPos[s], ktitle, ksub, [0.28, 0.84, 0.98], &bestDist);
+		Hub_CheckStation(plOrg, "server_kiosk", sprintf("srv_%i", s), srvPos[s], ktitle, ksub, [0.68, 0.68, 0.70], &bestDist);
 	}
 
 	/* Sparring Pit banner */
-	Hub_DrawWorldTag([320, 0, 96], "SPARRING PIT", "Walk inside for 1st-Person Hero Practice", [1.0, 0.72, 0.24]);
+	Hub_DrawWorldTag([320, 0, 96], "SPARRING PIT", "Walk inside for 1st-Person Hero Practice", [0.74, 0.70, 0.62]);
 
-	/* Compact top-right status pill (keeps left clear for the slide-out Quick Menu) */
+	/* Compact top-right wireframe status pill (cleanly covered by the right editorial rail when open) */
 	string rname = cvar_string("hub_room_name");
 	if (!STRING_SET(rname)) rname = "Online Hub";
 	string pill = Hub_IsLocalSparring()
-		? sprintf("%s  |  SPARRING PIT  |  [TAB] Quick Menu", rname)
-		: sprintf("%s  |  [Q/E] Orbit  |  [TAB] Quick Menu", rname);
-	float pw = Font_StringWidth(pill, false, FONT_SPEC_HINT) + 20.0f;
-	float pillX = g_vidsize[0] - pw - 16.0f;
-	drawfill([pillX, 16], [pw, 26], [0.06, 0.06, 0.08], 0.78f, 0);
-	drawfill([pillX, 16], [3, 26], [0.85, 0.22, 0.26], 1.0f, 0);
-	Font_DrawText_RGBA([pillX + 10.0f, 22], pill, [0.95, 0.95, 0.97], 1.0f, FONT_SPEC_HINT);
+		? sprintf("%s  |  SPARRING PIT  |  [TAB] MENU", rname)
+		: sprintf("%s  |  [Q/E] ORBIT  |  [TAB] MENU", rname);
+	float pw = Font_StringWidth(pill, false, FONT_SPEC_HINT) + 18.0f;
+	float pillX = floor(g_vidsize[0] - pw - 16.0f);
+	Hub_DrawWireframeBox([pillX, 16], [pw, 24], [0.13, 0.13, 0.14], 0.84f, [0.50, 0.50, 0.52], 0.90f);
+	Font_DrawText_RGBA([pillX + 9.0f, 21], pill, [0.92, 0.92, 0.94], 1.0f, FONT_SPEC_HINT);
 
 	if (STRING_SET(g_hubNearKind) && !Hub_IsLocalSparring()) {
 		string prompt = sprintf("[F] %s", g_hubNearLabel);
-		float tw = Font_StringWidth(prompt, false, FONT_SPEC_HINT) + 28.0f;
-		float px = (g_vidsize[0] - tw) * 0.5f;
-		float py = g_vidsize[1] - 74.0f;
-		drawfill([px, py], [tw, 30], [0.08, 0.08, 0.10], 0.85f, 0);
-		drawfill([px, py], [tw, 2], [0.90, 0.24, 0.28], 1.0f, 0);
-		Font_DrawText_RGBA([px + 14.0f, py + 8.0f], prompt, [1, 1, 1], 1.0f, FONT_SPEC_HINT);
+		float tw = Font_StringWidth(prompt, false, FONT_SPEC_HINT) + 24.0f;
+		float px = floor((g_vidsize[0] - tw) * 0.5f);
+		float py = floor(g_vidsize[1] - 72.0f);
+		Hub_DrawWireframeBox([px, py], [tw, 26], [0.13, 0.13, 0.14], 0.88f, [0.62, 0.62, 0.65], 0.95f);
+		Font_DrawText_RGBA([px + 12.0f, py + 6.0f], prompt, [0.95, 0.95, 0.96], 1.0f, FONT_SPEC_HINT);
 	}
 
 	if (time < g_hubHitFlashUntil) {
