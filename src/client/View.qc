@@ -50,7 +50,7 @@ ncView::SetupView(void)
 {
 	setproperty(VF_DRAWENGINESBAR, (float)0);
 	/* Let FTE render its Quake crosshair, controlled by the `crosshair` cvar. */
-	setproperty(VF_DRAWCROSSHAIR, (float)1);
+	setproperty(VF_DRAWCROSSHAIR, (m_viewmode == VIEWMODE_THIRDPERSON) ? (float)0 : (float)1);
 
 	if (g_cheats == true) {
 		setproperty(VF_DRAWWORLD, autocvar_r_skipWorld ? false : true);

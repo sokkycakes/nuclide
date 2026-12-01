@@ -26,6 +26,8 @@ defs.h
 
 main.qc
 lobby_overlay.qc
+hub_camera.qc
+hub_avatars.qc
 
 /* global client/shared code */
 ../../../src/client/include.src

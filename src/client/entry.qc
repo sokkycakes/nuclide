@@ -267,6 +267,16 @@ CSQC_Update2D(float w, float h, bool focus)
 		return;
 	}
 
+	/* Online Hub top-down avatar mode: keep the 3D lounge uncluttered (no
+	   combat HUD/crosshair); inside the Sparring Pit we fall through to
+	   normal first-person hero HUD. */
+	if (Hub_IsActive() && !Hub_IsLocalSparring()) {
+		GameText_Draw();
+		Chat_Draw();
+		Print_Draw();
+		return;
+	}
+
 	/* When the engine-native HUD is enabled it OWNS the in-game HUD lane: it
 	 * replaces the game's hud.dat HUD in first-person and stays hidden while
 	 * spectating (so it never stacks on top of the spectator chrome). This
@@ -555,6 +565,8 @@ CSQC_UpdateView(float w, float h, float focus)
 
 			if (Client_IsSpectator(cl))
 				g_view.SetViewMode(VIEWMODE_SPECTATING);
+			else if (HubCamera_IsThirdPerson())
+				g_view.SetViewMode(VIEWMODE_THIRDPERSON);
 			else
 				g_view.SetViewMode(VIEWMODE_FPS);
 
@@ -643,6 +655,10 @@ CSQC_InputEvent(float fEventType, float fKey, float fCharacter, float fDeviceID)
 		g_vecMousePos[0] += fKey;
 		g_vecMousePos[1] += fCharacter;
 		break;
+	case IE_JOYAXIS:
+		if (HubCamera_InputEvent(fEventType, fKey, fCharacter))
+			return (true);
+		return (false);
 	default:
 		return (true);
 	}
@@ -681,6 +697,11 @@ CSQC_InputEvent(float fEventType, float fKey, float fCharacter, float fDeviceID)
 	/* the pre-game lobby overlay takes clicks and its confirm keys */
 	if (!vgui_pressed) {
 		vgui_pressed = LobbyOverlay_InputEvent(fEventType, fKey);
+	}
+
+	/* Online Hub avatar controls (Q/E orbit, F interact, Tab quick menu) */
+	if (!vgui_pressed) {
+		vgui_pressed = HubCamera_InputEvent(fEventType, fKey, fCharacter);
 	}
 
 	/* VGUI windows and the lobby overlay need a cursor; with it the
@@ -777,6 +798,9 @@ CSQC_Input_Frame(void)
 
 	/* lobby overlay: check for button clicks (ready, start game) */
 	LobbyOverlay_InputFrame();
+
+	/* Online Hub camera-relative movement & sparring attack dispatch */
+	HubCamera_InputFrame();
 }
 
 /** Handles every SVC_CGAMEPACKET that the engine passes onto us that the server sent.

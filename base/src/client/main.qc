@@ -96,16 +96,21 @@ ClientGame_ConsoleCommand(void)
 }
 
 
+void HubCamera_PreDraw(void);
+void HubAvatars_PreDraw(void);
+void HubAvatars_PostDraw(void);
+
 void
 ClientGame_PreDraw(void) 
 {
-
+	HubCamera_PreDraw();
+	HubAvatars_PreDraw();
 }
 
 void
 ClientGame_PostDraw(void)
 {
-
+	HubAvatars_PostDraw();
 }
 
 int
