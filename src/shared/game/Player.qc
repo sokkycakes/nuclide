@@ -1131,7 +1131,7 @@ ncPlayer::predraw(void)
 	p_model.SetRenderAmt(GetRenderAmt());
 
 	/* if we're forcing third-person.. or this is not us - render this player */
-	if (autocvar_pm_thirdPerson == TRUE || !localplayer) {
+	if (autocvar_pm_thirdPerson == TRUE || g_view.GetViewMode() == VIEWMODE_THIRDPERSON || !localplayer) {
 		/* mark as not-mirror-only */
 		renderflags &= ~RF_EXTERNALMODEL;
 

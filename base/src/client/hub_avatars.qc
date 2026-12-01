@@ -285,16 +285,17 @@ HubAvatars_PostDraw(void)
 	/* Sparring Pit banner */
 	Hub_DrawWorldTag([320, 0, 96], "SPARRING PIT", "Walk inside for 1st-Person Hero Practice", [1.0, 0.72, 0.24]);
 
-	/* Compact top-left status pill & bottom-center interact prompt */
+	/* Compact top-right status pill (keeps left clear for the slide-out Quick Menu) */
 	string rname = cvar_string("hub_room_name");
 	if (!STRING_SET(rname)) rname = "Online Hub";
 	string pill = Hub_IsLocalSparring()
 		? sprintf("%s  |  SPARRING PIT  |  [TAB] Quick Menu", rname)
 		: sprintf("%s  |  [Q/E] Orbit  |  [TAB] Quick Menu", rname);
 	float pw = Font_StringWidth(pill, false, FONT_SPEC_HINT) + 20.0f;
-	drawfill([16, 16], [pw, 26], [0.06, 0.06, 0.08], 0.78f, 0);
-	drawfill([16, 16], [3, 26], [0.85, 0.22, 0.26], 1.0f, 0);
-	Font_DrawText_RGBA([26, 22], pill, [0.95, 0.95, 0.97], 1.0f, FONT_SPEC_HINT);
+	float pillX = g_vidsize[0] - pw - 16.0f;
+	drawfill([pillX, 16], [pw, 26], [0.06, 0.06, 0.08], 0.78f, 0);
+	drawfill([pillX, 16], [3, 26], [0.85, 0.22, 0.26], 1.0f, 0);
+	Font_DrawText_RGBA([pillX + 10.0f, 22], pill, [0.95, 0.95, 0.97], 1.0f, FONT_SPEC_HINT);
 
 	if (STRING_SET(g_hubNearKind) && !Hub_IsLocalSparring()) {
 		string prompt = sprintf("[F] %s", g_hubNearLabel);

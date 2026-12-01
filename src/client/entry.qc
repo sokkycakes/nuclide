@@ -304,11 +304,14 @@ CSQC_Update2D(float w, float h, bool focus)
 				HeroActions_PublishHud(cl);
 
 				/* native HUD replaces the game HUD when enabled, otherwise
-				 * fall back to the Nuclide hud.dat HUD. */
-				if (nativeHudActive) {
-					hud_drawnative(cl ? cl.velocity : [0.0f, 0.0f, 0.0f]);
-				} else {
-					HUD_Draw();
+				 * fall back to the Nuclide hud.dat HUD. Suppressed in peaceful
+				 * top-down Hub diorama mode so it only appears in 1st-person sparring. */
+				if (!HubCamera_IsThirdPerson()) {
+					if (nativeHudActive) {
+						hud_drawnative(cl ? cl.velocity : [0.0f, 0.0f, 0.0f]);
+					} else {
+						HUD_Draw();
+					}
 				}
 			} else {
 				/* spectating: the spectator HUD owns this mode. The native HUD
