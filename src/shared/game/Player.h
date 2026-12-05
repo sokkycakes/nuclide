@@ -419,7 +419,26 @@ private:
 	entity m_holdingEntity;
 	NETWORKED_FLOAT(m_animBackend)
 
-
+#ifdef CLIENT
+	bool m_agInit;
+	float m_agBodyYaw;
+	float m_agTurnTimer;
+	float m_agPeakSpeed;
+	float m_agPeakTimer;
+	float m_agLastWallSide;
+	float m_agPrevWallJumpCd;
+	float m_agPrevAirStallTime;
+	bool m_agStallFlip;
+	float m_agPrevHealth;
+	bool m_agPrevOnGround;
+	float m_agPrevVelZ;
+	float m_agPrevTop;
+	float m_agPrevTopTime;
+	float m_agPrevTopDelay;
+	float m_agPrevMeleeHolster;
+	float m_agPrevAirDodge;
+	float m_agPrevAirStall;
+#endif
 
 	virtual void Event_DrawWeapon(void);
 	virtual void Event_FireWeapon(void);
@@ -431,6 +450,9 @@ private:
 	nonvirtual void UpdatePlayerAnimation_Skeletal(float timelength);
 	nonvirtual void UpdatePlayerAnimation_Goose(float timelength);
 	nonvirtual void UpdatePlayerAnimation_Valve(float timelength);
+#ifdef CLIENT
+	nonvirtual void UpdatePlayerAnimGraph(float dt);
+#endif
 };
 
 /* all potential SendFlags bits we can possibly send */

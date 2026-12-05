@@ -54,6 +54,7 @@ CMD_selecthero(void)
 	}
 
 	localcmd(sprintf("cmd %s %s\n", argv(0), heroArg));
+	VGUI_HideClassSelectionMenu();
 }
 
 static void

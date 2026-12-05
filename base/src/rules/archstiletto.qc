@@ -91,6 +91,7 @@ AS_RegisterChallengerRoster(int teamNum)
 	teams.AddClass(teamNum, "hero_angel");
 	teams.AddClass(teamNum, "hero_motionblue");
 	teams.AddClass(teamNum, "hero_juliet");
+	teams.AddClass(teamNum, "hero_clazy");
 }
 
 bool

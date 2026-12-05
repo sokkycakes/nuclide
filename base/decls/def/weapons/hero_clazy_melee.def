@@ -1,0 +1,28 @@
+// Clazy auxiliary ALT melee -- kick attack bound to Attack_Kick_A / Attack_Kick_B.
+entityDef hero_clazy_melee
+{
+	"inherit"				"weapon_melee_base"
+	"spawnclass"			"ncWeaponBaseMelee"
+
+	"inv_name"				"Clazy Kick"
+
+	"melee_range"			"64"
+	"melee_damage"			"1"
+	"melee_push"			"100"
+	"melee_cleave"			"0"
+	"melee_hit_delay"		"0.16"
+	"melee_bounds_mins"		"-18 -18 -18"
+	"melee_bounds_maxs"		"18 18 18"
+	"testDistance"			"0"
+	"fireRate"				"0.7"
+	"failRate"				"0.7"
+	"silent_fire"			"1"
+	"ammoRequired"			"0"
+
+	"snd_swing"				"Melee_Swing"
+	"snd_hit"				"Weapon_Axe.Melee_Hit"
+	"snd_fireFailed"		"Weapon_Axe.Miss"
+
+	"act_attack"			"Attack_Kick_A"
+	"act_attack_crouch"		"Attack_Kick_B"
+}

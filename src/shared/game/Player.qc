@@ -16,6 +16,13 @@
 
 var bool autocvar_g_weaponDebug = false;
 
+#ifdef CLIENT
+float(float skel) animgraph_active = #0:animgraph_active;
+void(float skel, string param, float val) animgraph_setparam = #0:animgraph_setparam;
+void(float skel, string trig) animgraph_trigger = #0:animgraph_trigger;
+float(float skel, float dt) animgraph_update = #0:animgraph_update;
+#endif
+
 enum
 {
 	ANIMATIONMODEL_SKELETAL,
@@ -559,6 +566,26 @@ ncPlayer::UpdatePlayerAnimation_Skeletal(float timelength)
 		skeletonindex = skel_create(modelindex);
 	}
 
+#ifdef CLIENT
+	/* When the model has a runtime .animgraph, UpdatePlayerAnimGraph() drives
+	 * skeletonindex once per render frame (avoiding prediction-replay jitter).
+	 * Allow clazy_anim to bypass the graph when inspecting raw clips. */
+	if (skeletonindex && checkbuiltin(animgraph_active) && animgraph_active(skeletonindex)) {
+		bool agBypass = false;
+		if (classname == "hero_clazy") {
+			string agPin = cvar_string("clazy_anim");
+			if (STRING_SET(agPin) && agPin != "off")
+				agBypass = true;
+		}
+		if (!agBypass) {
+			angles[0] = 0.0f;
+			angles[1] = m_agInit ? m_agBodyYaw : v_angle[1];
+			angles[2] = 0.0f;
+			return;
+		}
+	}
+#endif
+
 	/* hack, we can't play the animations in reverse the normal way */
 	if (frame1time < 0.0f) {
 		frame1time = 10.0f;
@@ -664,8 +691,10 @@ ncPlayer::UpdatePlayerAnimation(float timelength)
 	float prevBottom = anim_bottom;
 	float oneshot;
 	bool dying;
+	bool clazyHold;
 
 	dying = (health <= 0);
+	clazyHold = false;
 
 	/* Dead: play act_death once and hold the last pose. Skip locomotion/aim. */
 	if (dying && m_actDeath != ACTIVITY_NOTFOUND) {
@@ -703,6 +732,34 @@ ncPlayer::UpdatePlayerAnimation(float timelength)
 		return;
 	}
 
+	/* hero_clazy: clazy_anim <framegroup name or index> holds that clip
+	 * instead of idle/walk/run. "off" or empty returns to the gait.
+	 * Names are the engine's 31-character framegroup names. */
+	if (classname == "hero_clazy") {
+		string clazyPin = cvar_string("clazy_anim");
+
+		if (STRING_SET(clazyPin) && clazyPin != "off") {
+			float clazySeq = frameforname(modelindex, clazyPin);
+
+			if (clazySeq < 0) {
+				float clazyNum = stof(clazyPin);
+
+				if (clazyNum != 0 || clazyPin == "0")
+					clazySeq = clazyNum;
+			}
+			if (clazySeq >= 0) {
+				if (anim_bottom != clazySeq) {
+					anim_bottom_time = 0;
+					anim_top_time = 0;
+				}
+				anim_bottom = clazySeq;
+				anim_top = clazySeq;
+				clazyHold = true;
+			}
+		}
+	}
+
+	if (clazyHold == false) {
 	if (anim_top_delay <= 0.0f) {
 		anim_top = m_actAim;
 	}
@@ -764,6 +821,7 @@ ncPlayer::UpdatePlayerAnimation(float timelength)
 		/* Dodge-cancel recovery: Smash air-escape, not walk/run/jump. */
 		anim_bottom = m_actChargeDodge;
 	}
+	}
 
 	if (anim_top == ACTIVITY_NOTFOUND) {
 		if (m_actAim == ACTIVITY_NOTFOUND) {
@@ -796,12 +854,12 @@ ncPlayer::UpdatePlayerAnimation(float timelength)
 		}
 	}
 
-	/* Jump/crouch are one-shots: play once and hold. QC used to wrap
-	 * anim_*_time unconditionally, which forced a loop even when the IQM
-	 * had IQM_LOOP cleared. */
+	/* Jump/crouch are one-shots: play once and hold. Guard crouch by actual
+	 * crouch state (and distinct clip id) so reusing idle/walk clips for crouch
+	 * never freezes standing locomotion on its last frame. */
 	oneshot = (anim_bottom == m_actJump
-		|| anim_bottom == m_actIdleCrouch
-		|| anim_bottom == m_actWalkCrouch
+		|| (IsCrouching() && (anim_bottom == m_actIdleCrouch || anim_bottom == m_actWalkCrouch)
+			&& anim_bottom != m_actIdle && anim_bottom != m_actWalk)
 		|| anim_bottom == m_actCharge
 		|| anim_bottom == m_actChargeAir
 		|| anim_bottom == m_actChargeDodge);
@@ -824,16 +882,20 @@ ncPlayer::UpdatePlayerAnimation(float timelength)
 			anim_bottom_time = maxBottomTime;
 		else if (anim_bottom_time < 0.0f)
 			anim_bottom_time = 0;
-	} else if (anim_bottom_time > maxBottomTime) {
-		anim_bottom_time = (anim_bottom_time - maxBottomTime);
-	} else if (anim_bottom_time < 0.0f) {
-		anim_bottom_time = (maxBottomTime - anim_bottom_time);
+	} else if (maxBottomTime > 0.0f) {
+		if (anim_bottom_time > maxBottomTime) {
+			anim_bottom_time = (anim_bottom_time - maxBottomTime);
+		} else if (anim_bottom_time < 0.0f) {
+			anim_bottom_time = (maxBottomTime + anim_bottom_time);
+		}
 	}
 
-	if (anim_top_time > maxTopTime) {
-		anim_top_time = (anim_top_time - maxTopTime);
-	} else if (anim_top_time < 0.0f) {
-		anim_top_time = (maxTopTime - anim_top_time);
+	if (maxTopTime > 0.0f) {
+		if (anim_top_time > maxTopTime) {
+			anim_top_time = (anim_top_time - maxTopTime);
+		} else if (anim_top_time < 0.0f) {
+			anim_top_time = (maxTopTime + anim_top_time);
+		}
 	}
 
 	switch (m_animBackend) {
@@ -924,6 +986,277 @@ ncPlayer::PlayGesture(float gestureAnim, float overrideTime)
 	anim_top_time = 0.0f;
 	anim_top_delay = overrideTime;
 }
+
+#ifdef CLIENT
+static float
+AG_WrapAngle180(float a)
+{
+	while (a > 180.0f)
+		a -= 360.0f;
+	while (a < -180.0f)
+		a += 360.0f;
+	return a;
+}
+
+void
+ncPlayer::UpdatePlayerAnimGraph(float dt)
+{
+	if (m_animBackend != ANIMATIONMODEL_SKELETAL || !modelindex) {
+		return;
+	}
+	if (!checkbuiltin(animgraph_active)) {
+		return;
+	}
+	if (!skeletonindex) {
+		skeletonindex = skel_create(modelindex);
+	}
+	if (!skeletonindex || !animgraph_active(skeletonindex)) {
+		return;
+	}
+
+	/* Let clazy_anim bypass the graph when inspecting raw clips. */
+	if (classname == "hero_clazy") {
+		string agPin = cvar_string("clazy_anim");
+		if (STRING_SET(agPin) && agPin != "off") {
+			return;
+		}
+	}
+
+	/* Local player uses live signed view_angles; remotes use networked v_angle
+	 * (which READENTITY_ANGLE delivers in [0, 360) and must be signed-wrapped). */
+	vector lookAng = (entnum == player_localentnum) ? view_angles : v_angle;
+	float lookPitch = AG_WrapAngle180(lookAng[0]);
+	float lookYaw = lookAng[1];
+
+	vector velH = [velocity[0], velocity[1], 0.0f];
+	float horizSpeed = vlen(velH);
+	bool onGround = ((flags & FL_ONGROUND) != 0);
+	bool sliding = HasVFlags(VFL_SLIDING);
+	bool crouching = (IsCrouching() && !sliding);
+	bool onWall = (HasVFlags(VFL_STILETTO_WALL) && !onGround);
+
+	if (!m_agInit) {
+		m_agBodyYaw = lookYaw;
+		m_agTurnTimer = 0.0f;
+		m_agPeakSpeed = 0.0f;
+		m_agPeakTimer = 0.0f;
+		m_agLastWallSide = 0.0f;
+	}
+
+	/* Track recent peak ground speed briefly so stopping from dash/boost enters
+	 * DashEnd / BoostEnd instead of snapping straight to idle. */
+	if (onGround && horizSpeed > 180.0f) {
+		if (horizSpeed >= m_agPeakSpeed)
+			m_agPeakSpeed = horizSpeed;
+		else
+			m_agPeakSpeed = max(horizSpeed, m_agPeakSpeed - dt * 120.0f);
+		m_agPeakTimer = 0.55f;
+	} else if (m_agPeakTimer > 0.0f) {
+		m_agPeakTimer = max(0.0f, m_agPeakTimer - dt);
+		if (m_agPeakTimer <= 0.0f)
+			m_agPeakSpeed = horizSpeed;
+	} else {
+		m_agPeakSpeed = horizSpeed;
+	}
+
+	/* Separate planted body yaw from camera look yaw so idle camera panning
+	 * moves the torso/head first, then triggers foot turn steps past +-55 deg. */
+	float yawDelta = AG_WrapAngle180(lookYaw - m_agBodyYaw);
+	if (health > 0) {
+		if (horizSpeed > 15.0f || !onGround || sliding) {
+			/* Moving/airborne: align body smoothly toward aim direction. */
+			float follow = min(1.0f, dt * 12.0f);
+			m_agBodyYaw = AG_WrapAngle180(m_agBodyYaw + yawDelta * follow);
+			m_agTurnTimer = 0.0f;
+		} else {
+			/* Standing idle: keep feet planted until camera turns past threshold. */
+			if (m_agTurnTimer > 0.0f) {
+				m_agTurnTimer = max(0.0f, m_agTurnTimer - dt);
+				float step = min(1.0f, dt * 8.0f);
+				m_agBodyYaw = AG_WrapAngle180(m_agBodyYaw + yawDelta * step);
+			} else if (fabs(yawDelta) > 55.0f) {
+				m_agTurnTimer = 0.42f;
+				if (yawDelta > 0.0f) {
+					animgraph_trigger(skeletonindex, "turn_left");
+				} else {
+					animgraph_trigger(skeletonindex, "turn_right");
+				}
+			}
+			/* Hard anatomical cap: drag body along during fast 180 flicks. */
+			yawDelta = AG_WrapAngle180(lookYaw - m_agBodyYaw);
+			if (yawDelta > 85.0f) {
+				m_agBodyYaw = AG_WrapAngle180(lookYaw - 85.0f);
+			} else if (yawDelta < -85.0f) {
+				m_agBodyYaw = AG_WrapAngle180(lookYaw + 85.0f);
+			}
+		}
+		yawDelta = AG_WrapAngle180(lookYaw - m_agBodyYaw);
+	} else {
+		yawDelta = 0.0f;
+	}
+
+	angles[0] = 0.0f;
+	angles[1] = m_agBodyYaw;
+	angles[2] = 0.0f;
+
+	/* Project velocity and wall normal onto the rendered body frame via
+	 * makevectors directly (avoids anglesToForward's [0,0,0] cache edge case). */
+	makevectors([0.0f, m_agBodyYaw, 0.0f]);
+	vector flatFwd = v_forward;
+	vector flatRight = v_right;
+	float mx = 0.0f;
+	float my = 1.0f;
+
+	if (horizSpeed > 1.0f) {
+		mx = dotproduct(velH, flatRight) / horizSpeed;
+		my = dotproduct(velH, flatFwd) / horizSpeed;
+	}
+
+	float wallSide = 0.0f;
+	if (onWall) {
+		/* Wall normal points away from the wall:
+		 * wall on LEFT -> normal points RIGHT (+wallSide)
+		 * wall on RIGHT -> normal points LEFT (-wallSide). */
+		wallSide = dotproduct(m_stilettoWallNorm, flatRight);
+		m_agLastWallSide = wallSide;
+	}
+
+	bool sprinting = ((IsSprinting() && CanSprint() && horizSpeed > 290.0f) || horizSpeed > 330.0f);
+	float aimPitch = bound(-1.0f, lookPitch / 85.0f, 1.0f);
+	float aimYaw = bound(-1.0f, yawDelta / 85.0f, 1.0f);
+
+	animgraph_setparam(skeletonindex, "speed", horizSpeed);
+	animgraph_setparam(skeletonindex, "peak_speed", m_agPeakSpeed);
+	animgraph_setparam(skeletonindex, "move_x", mx);
+	animgraph_setparam(skeletonindex, "move_y", my);
+	animgraph_setparam(skeletonindex, "vel_z", velocity[2]);
+	animgraph_setparam(skeletonindex, "onground", onGround ? 1.0f : 0.0f);
+	animgraph_setparam(skeletonindex, "crouch", crouching ? 1.0f : 0.0f);
+	animgraph_setparam(skeletonindex, "slide", sliding ? 1.0f : 0.0f);
+	animgraph_setparam(skeletonindex, "sprint", sprinting ? 1.0f : 0.0f);
+	animgraph_setparam(skeletonindex, "aim_pitch", aimPitch);
+	animgraph_setparam(skeletonindex, "aim_yaw", aimYaw);
+	animgraph_setparam(skeletonindex, "guard", m_heroGuardState ? 1.0f : 0.0f);
+	animgraph_setparam(skeletonindex, "wall", onWall ? 1.0f : 0.0f);
+	animgraph_setparam(skeletonindex, "wall_side", wallSide);
+	animgraph_setparam(skeletonindex, "air_stall", (m_stilettoAirStallTime > 0.0f) ? 1.0f : 0.0f);
+	animgraph_setparam(skeletonindex, "dead", (health <= 0) ? 1.0f : 0.0f);
+
+	if (m_agInit) {
+		if (!onGround && m_agPrevOnGround && velocity[2] > 50.0f) {
+			animgraph_trigger(skeletonindex, "jump");
+		}
+		if (onGround && !m_agPrevOnGround && m_agPrevVelZ < -100.0f) {
+			animgraph_trigger(skeletonindex, "land");
+		}
+		if (health > 0 && health < m_agPrevHealth) {
+			animgraph_trigger(skeletonindex, "pain");
+		}
+
+		/* Wall jump trigger: Jmp_Move_Left / Jmp_Move_Right away from the wall. */
+		if (m_stilettoWallJumpCooldown > m_agPrevWallJumpCd + 0.05f) {
+			if (m_agLastWallSide > 0.1f) {
+				/* Wall was on left -> kicking off to the right */
+				animgraph_trigger(skeletonindex, "wall_jump_r");
+			} else if (m_agLastWallSide < -0.1f) {
+				/* Wall was on right -> kicking off to the left */
+				animgraph_trigger(skeletonindex, "wall_jump_l");
+			} else if (mx >= 0.0f) {
+				animgraph_trigger(skeletonindex, "wall_jump_r");
+			} else {
+				animgraph_trigger(skeletonindex, "wall_jump_l");
+			}
+		}
+
+		/* Air stall trigger: Jmp_TurnAir_Left / Jmp_TurnAir_Right (eases back to jump pose). */
+		if (m_stilettoAirStallTime > m_agPrevAirStallTime + 0.05f) {
+			bool turnLeft;
+			if (yawDelta > 8.0f) {
+				turnLeft = true;
+			} else if (yawDelta < -8.0f) {
+				turnLeft = false;
+			} else {
+				m_agStallFlip = !m_agStallFlip;
+				turnLeft = m_agStallFlip;
+			}
+			animgraph_trigger(skeletonindex, turnLeft ? "air_stall_l" : "air_stall_r");
+		}
+
+		/* Directional air-dodge triggers from m_stilettoDashAddVel (or velH fallback). */
+		if (m_stilettoAirDodgeCharges < m_agPrevAirDodge - 0.01f) {
+			if (velocity[2] <= -220.0f) {
+				animgraph_trigger(skeletonindex, "air_dodge_down");
+			} else {
+				vector dvec = [m_stilettoDashAddVel[0], m_stilettoDashAddVel[1], 0.0f];
+				if (vlen(dvec) < 1.0f)
+					dvec = velH;
+				float dlen = vlen(dvec);
+				float dx = (dlen > 1.0f) ? (dotproduct(dvec, flatRight) / dlen) : 0.0f;
+				float dy = (dlen > 1.0f) ? (dotproduct(dvec, flatFwd) / dlen) : 1.0f;
+
+				/* 8-sector directional selection (sin(22.5 deg) = 0.383) */
+				if (dy >= 0.383f) {
+					if (dx > 0.383f)
+						animgraph_trigger(skeletonindex, "air_dodge_fr");
+					else if (dx < -0.383f)
+						animgraph_trigger(skeletonindex, "air_dodge_fl");
+					else
+						animgraph_trigger(skeletonindex, "air_dodge_f");
+				} else if (dy <= -0.383f) {
+					if (dx > 0.383f)
+						animgraph_trigger(skeletonindex, "air_dodge_br");
+					else if (dx < -0.383f)
+						animgraph_trigger(skeletonindex, "air_dodge_bl");
+					else
+						animgraph_trigger(skeletonindex, "air_dodge_b");
+				} else {
+					if (dx >= 0.0f)
+						animgraph_trigger(skeletonindex, "air_dodge_r");
+					else
+						animgraph_trigger(skeletonindex, "air_dodge_l");
+				}
+			}
+		} else if (m_stilettoAirStallCharges < m_agPrevAirStall - 0.01f && velocity[2] <= -350.0f) {
+			/* Acro straight-down drop dash */
+			animgraph_trigger(skeletonindex, "air_drop");
+		}
+
+		bool meleeFired = (m_heroMeleeHolster > m_agPrevMeleeHolster + 0.01f);
+		if (meleeFired) {
+			animgraph_trigger(skeletonindex, "melee");
+		} else if (anim_top_delay > 0.0f
+		    && (anim_top_delay > m_agPrevTopDelay + 0.01f
+		        || anim_top_time < m_agPrevTopTime - 0.01f
+		        || anim_top != m_agPrevTop)) {
+			if (anim_top == m_actAttack) {
+				animgraph_trigger(skeletonindex, "attack");
+			} else if (anim_top == m_actReload) {
+				animgraph_trigger(skeletonindex, "reload");
+			} else if (anim_top == m_actDraw) {
+				animgraph_trigger(skeletonindex, "draw");
+			} else if (anim_top != m_actAim && anim_top != m_actIdle) {
+				/* Distinct third-person gesture (e.g. hero_clazy_melee kick on remote clients) */
+				animgraph_trigger(skeletonindex, "melee");
+			}
+		}
+	}
+
+	m_agInit = true;
+	m_agPrevHealth = health;
+	m_agPrevOnGround = onGround;
+	m_agPrevVelZ = velocity[2];
+	m_agPrevTop = anim_top;
+	m_agPrevTopTime = anim_top_time;
+	m_agPrevTopDelay = anim_top_delay;
+	m_agPrevMeleeHolster = m_heroMeleeHolster;
+	m_agPrevAirDodge = m_stilettoAirDodgeCharges;
+	m_agPrevAirStall = m_stilettoAirStallCharges;
+	m_agPrevWallJumpCd = m_stilettoWallJumpCooldown;
+	m_agPrevAirStallTime = m_stilettoAirStallTime;
+
+	animgraph_update(skeletonindex, dt);
+}
+#endif
 
 #ifdef CLIENT
 void
@@ -1088,6 +1421,9 @@ ncPlayer::predraw(void)
 		/* advance animation, normally done in player physics */
 		UpdatePlayerAnimation(clframetime);
 	}
+
+	/* Advance runtime .animgraph once per render frame for both local and remote players. */
+	UpdatePlayerAnimGraph(clframetime);
 
 	/* looping idle noise */
 	if (sndindex_idle != 0) {
@@ -1514,10 +1850,10 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_BYTE(m_spectatingMode, PLAYER_SPECTATE)
 	READENTITY_BYTE(m_spectatingFlags, PLAYER_SPECTATE)
 	READENTITY_BYTE(m_animBackend, PLAYER_TOPFRAME)
-	READENTITY_BYTE(anim_top, PLAYER_TOPFRAME)
+	READENTITY_SHORT(anim_top, PLAYER_TOPFRAME)
 	READENTITY_FLOAT(anim_top_time, PLAYER_TOPFRAME)
 	READENTITY_FLOAT(anim_top_delay, PLAYER_TOPFRAME)
-	READENTITY_BYTE(anim_bottom, PLAYER_BOTTOMFRAME)
+	READENTITY_SHORT(anim_bottom, PLAYER_BOTTOMFRAME)
 	READENTITY_FLOAT(anim_bottom_time, PLAYER_BOTTOMFRAME)
 
 	READENTITY_INT(m_stilettoGrappleCharges, PLAYER_STILETTO)
@@ -1578,6 +1914,7 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 			skel_delete(skeletonindex);
 			skeletonindex = 0;
 		}
+		m_agInit = false;
 	}
 
 	if (isNew || flChanged & PLAYER_MODELINDEX || flChanged == UPDATE_ALL) {
@@ -2680,10 +3017,10 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_BYTE(m_spectatingFlags, PLAYER_SPECTATE)
 
 	SENDENTITY_BYTE(m_animBackend, PLAYER_TOPFRAME)
-	SENDENTITY_BYTE(anim_top, PLAYER_TOPFRAME)
+	SENDENTITY_SHORT(anim_top, PLAYER_TOPFRAME)
 	SENDENTITY_FLOAT(anim_top_time, PLAYER_TOPFRAME)
 	SENDENTITY_FLOAT(anim_top_delay, PLAYER_TOPFRAME)
-	SENDENTITY_BYTE(anim_bottom, PLAYER_BOTTOMFRAME)
+	SENDENTITY_SHORT(anim_bottom, PLAYER_BOTTOMFRAME)
 	SENDENTITY_FLOAT(anim_bottom_time, PLAYER_BOTTOMFRAME)
 
 	SENDENTITY_INT(m_stilettoGrappleCharges, PLAYER_STILETTO)

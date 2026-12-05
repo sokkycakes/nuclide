@@ -1,0 +1,47 @@
+// Clazy -- Runner Action pack hero (700 IQM clips, UE4 skeleton).
+// Driven by models/player/clazy_runner.animgraph in Bulwark (8-way phase-synced
+// locomotion, crossfading state machine, upper-body combat layers, additive
+// pain/landing deltas, and procedural aim pitch). The act_* and torso* keys
+// below provide complete fallback bindings for engines without animgraph.
+//
+// Hold any raw clip while this hero is spawned (bypasses animgraph):
+//   clazy_anim Attack_Kick_A
+//   clazy_anim 465
+//   clazy_anim off
+entityDef hero_clazy
+{
+	"inherit"				"hero_base"
+
+	"model"					"models/player/clazy_runner.iqm"
+	"animBackend"			"0"
+
+	// UE4 skeleton upper-body bone range (pelvis=1, spine_01..head=2..48, legs=49..60)
+	"spine"					"spine_01"
+	"torsoStart"			"spine_01"
+	"torsoEnd"				"head"
+	"twistYaw"				"spine_01"
+
+	// Distinct fallback clip indices (keep crouch distinct from standing idle/walk)
+	"act_idle"				"226"	// Idle_Wait_A
+	"act_walk"				"183"	// Mvm_Walk_Front
+	"act_run"				"132"	// Mvm_Jog
+	"act_jump"				"367"	// Jmp_Base_A
+	"act_idle_crouch"		"228"	// Idle_Wait_C
+	"act_walk_crouch"		"172"	// Mvm_Walk
+	"act_pain"				"534"	// Dam_Stand_Stumble
+	"act_death"				"501"	// Dam_FlyDie_Left
+
+	"act_aim"				"226"	// Idle_Wait_A
+	"act_attack"			"489"	// WpAttack_Hand_1R
+	"act_draw"				"477"	// Attack_Hand_Ready
+	"act_reload"			"477"	// Attack_Hand_Ready
+
+	"health"				"100"
+	"max_health"			"100"
+
+	// Standard roster move speeds (280 walk / 400 sprint) inherited from player.def.
+	"pm_boxcenter"			"0"
+	"pm_normalviewheight"	"64"
+
+	"hero_melee_weapon"		"hero_clazy_melee"
+}

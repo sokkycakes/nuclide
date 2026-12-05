@@ -40,6 +40,7 @@ Util_SharedPrecaches(void)
 	precache.Entity("hero_motionblue");
 	precache.Entity("hero_archstiletto");
 	precache.Entity("hero_juliet");
+	precache.Entity("hero_clazy");
 }
 
 /* =========================================================================
@@ -86,6 +87,7 @@ Hero_RegisterRoster(int teamNum)
 	teams.AddClass(teamNum, "hero_motionblue");
 	teams.AddClass(teamNum, "hero_archstiletto");
 	teams.AddClass(teamNum, "hero_juliet");
+	teams.AddClass(teamNum, "hero_clazy");
 }
 
 /** Returns true if heroID is part of the given team's registered roster. */

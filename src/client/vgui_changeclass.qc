@@ -61,6 +61,8 @@ Hero_DisplayName(string heroID)
 		return ("Archstiletto");
 	} else if (heroID == "hero_juliet") {
 		return ("Juliet");
+	} else if (heroID == "hero_clazy") {
+		return ("Clazy");
 	}
 
 	return (Titles_GetTextBody(heroID));
@@ -174,6 +176,13 @@ VGUIChangeClassButton::OnMouseEntered(void)
 
 	lblClassTitle.SetTitle(Hero_DisplayName(heroID));
 	lblClassDescription.SetTitle(Hero_Description(heroID));
+}
+
+void
+VGUI_HideClassSelectionMenu(void)
+{
+	if (winClassSelection)
+		winClassSelection.Hide();
 }
 
 void
