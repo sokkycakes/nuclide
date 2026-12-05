@@ -29,11 +29,19 @@ function New-PublishFixture {
     }
 }
 
+function Remove-PublishDirectory([string]$Path) {
+    $resolved = [IO.Path]::GetFullPath($Path)
+    $tempRoot = [IO.Path]::GetFullPath($env:TEMP).TrimEnd('\') + '\'
+    if (-not $resolved.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase) -or
+        [IO.Path]::GetFileName($resolved) -notmatch '^(publish-(drop|launcher|out)|playtest-maps)-[a-f0-9]{32}$') { throw 'Unsafe fixture path' }
+    Remove-Item -LiteralPath $resolved -Recurse -Force
+}
+
 function Remove-PublishFixture {
     param($Fixture)
     foreach ($path in @($Fixture.Drop, $Fixture.LauncherFake, $Fixture.Out)) {
         if ($path -and (Test-Path $path)) {
-            Remove-Item -Recurse -Force $path
+            Remove-PublishDirectory $path
         }
     }
 }
@@ -67,6 +75,12 @@ try {
 
     if ($paths -contains "identity.pfx") { throw "identity.pfx must not be in manifest" }
 
+    foreach ($file in $manifest.files) {
+        if (-not $file.url.EndsWith('?mime=application/octet-stream')) {
+            throw "Manifest must request unmodified binary downloads: $($file.path)"
+        }
+    }
+
     $launcherDest = Join-Path $fx.Out "launcher\NuclideLauncher.exe"
     if (-not (Test-Path $launcherDest)) { throw "missing staged launcher/NuclideLauncher.exe" }
 
@@ -75,6 +89,39 @@ try {
 } finally {
     Remove-PublishFixture $fx
 }
+
+# --- URL-only migrations still publish a new manifest, without payload copies ---
+$fx = New-PublishFixture
+try {
+    & (Join-Path $here 'publish-staging.ps1') -DropRoot $fx.Drop -SkipSync -LauncherRoot $fx.LauncherFake -OutputDirectory $fx.Out -Version 'test.url'
+    $manifestPath = Join-Path $fx.Out 'manifest.json'
+    $oldManifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    foreach ($file in $oldManifest.files) { $file.url = $file.url.Split('?')[0] }
+    $oldManifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+    & (Join-Path $here 'publish-staging.ps1') -DropRoot $fx.Drop -SkipSync -LauncherRoot $fx.LauncherFake -OutputDirectory $fx.Out -Version 'test.url' -PreviousManifest $manifestPath
+    $updated = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    foreach ($file in $updated.files) {
+        if (-not $file.url.EndsWith('?mime=application/octet-stream')) { throw 'URL-only manifest migration was skipped' }
+    }
+    if (Test-Path (Join-Path $fx.Out 'fteqw64.exe')) { throw 'URL-only migration should not recopy unchanged payloads' }
+} finally {
+    Remove-PublishFixture $fx
+}
+
+# --- Moving to a new host publishes unchanged payloads as a complete baseline ---
+$fx = New-PublishFixture
+try {
+    & (Join-Path $here 'publish-staging.ps1') -DropRoot $fx.Drop -SkipSync -LauncherRoot $fx.LauncherFake -OutputDirectory $fx.Out -Version 'test.old-host' -StagingBaseUrl 'https://yhost.heartheartheart.xyz/copyparty/stilettoplaytestbuilds/staging'
+    $previous = Join-Path $fx.Out 'manifest.json'
+    & (Join-Path $here 'publish-staging.ps1') -DropRoot $fx.Drop -SkipSync -LauncherRoot $fx.LauncherFake -OutputDirectory $fx.Out -Version 'test.new-host' -PreviousManifest $previous
+    $manifest = Get-Content -LiteralPath (Join-Path $fx.Out 'manifest.json') -Raw | ConvertFrom-Json
+    foreach ($file in $manifest.files) {
+        if (([uri]$file.url).Host -ne 'downloads.heartheartheart.xyz') { throw 'Migration manifest retained the previous host' }
+        $payload = Join-Path $fx.Out $file.path
+        if (-not (Test-Path -LiteralPath $payload -PathType Leaf)) { throw "Migration did not stage unchanged payload: $($file.path)" }
+        if ((Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash -ne $file.sha256) { throw 'Migration payload hash mismatch' }
+    }
+} finally { Remove-PublishFixture $fx }
 
 # --- -EngineExe override uses override bytes, not drop copy ---
 $fx = New-PublishFixture
@@ -179,7 +226,7 @@ try {
     if ($stagedMaps) { throw "media-path AdditionalFiles must not be staged" }
 } finally {
     Remove-PublishFixture $fx
-    if (Test-Path $mapsSegmentRoot) { Remove-Item -Recurse -Force $mapsSegmentRoot }
+    if (Test-Path $mapsSegmentRoot) { Remove-PublishDirectory $mapsSegmentRoot }
 }
 
 # --- -AdditionalFiles under repo root (repoRoot restore) ---

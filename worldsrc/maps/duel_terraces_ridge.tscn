@@ -1,0 +1,552 @@
+[gd_scene format=3 uid="uid://vjturp2n4igs"]
+
+[ext_resource type="Script" uid="uid://xgir76dhy2gs" path="res://addons/stiletto_tools/nodes/world.gd" id="1_eijwv"]
+[ext_resource type="Script" uid="uid://bg7kj4bi00gxd" path="res://addons/stiletto_tools/nodes/entity.gd" id="2_ownuc"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_67jvf"]
+resource_name = "Floor"
+albedo_color = Color(0.38431373, 0.42745098, 0.47843137, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_dmhg2"]
+size = Vector3(30, 1, 36)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_n1xwj"]
+resource_name = "Boundary"
+albedo_color = Color(0.26666668, 0.30980393, 0.36078432, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_n0rek"]
+size = Vector3(1, 16, 38)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wyv77"]
+size = Vector3(1, 16, 38)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_1a6xy"]
+size = Vector3(30, 16, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_1ntp6"]
+size = Vector3(30, 16, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tgx0c"]
+resource_name = "Building"
+albedo_color = Color(0.627451, 0.4862745, 0.3529412, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_tdyo0"]
+size = Vector3(8, 3, 10)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qo40p"]
+resource_name = "Terrace"
+albedo_color = Color(0.32941177, 0.49803922, 0.6, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_p611m"]
+size = Vector3(4, 5, 8)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5bfnb"]
+resource_name = "Ramp"
+albedo_color = Color(0.32156864, 0.54509807, 0.52156866, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_oq4i1"]
+size = Vector3(10, 5, 4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_njgyk"]
+size = Vector3(10, 5, 4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tvftn"]
+resource_name = "Ridge"
+albedo_color = Color(0.69803923, 0.5764706, 0.34117648, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_7rfve"]
+size = Vector3(6, 9, 12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_he1ek"]
+resource_name = "Abutment"
+albedo_color = Color(0.4745098, 0.45490196, 0.45882353, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_lfk2e"]
+size = Vector3(3, 3, 3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wis44"]
+resource_name = "Grid"
+albedo_color = Color(0.46666667, 0.5137255, 0.57254905, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5sapt"]
+resource_name = "Lip"
+albedo_color = Color(0.8235294, 0.827451, 0.73333335, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_713j3"]
+resource_name = "StartNorth"
+albedo_color = Color(0.4509804, 0.5686275, 0.77254903, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fyrl2"]
+resource_name = "StartSouth"
+albedo_color = Color(0.7882353, 0.58431375, 0.4392157, 1)
+
+[sub_resource type="Environment" id="Environment_th3qe"]
+background_mode = 1
+background_color = Color(0.101960786, 0.14117648, 0.2, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.8509804, 0.8862745, 0.9372549, 1)
+ambient_light_energy = 0.5
+
+[node name="TerracesRidge" type="Node3D" unique_id=766550877]
+editor_description = "Equal north/south starts; symmetry is across Z=0. West has the only 9m ridge route, east has a 5m terrace, and the 3m central building provides body-height cover and a usable roof. All elevated surfaces have walkable fallback access."
+transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, 0, 0, 0)
+script = ExtResource("1_eijwv")
+map_name = "duel_terraces_ridge"
+title = "Terraces - Ridge Yard"
+world_properties = Dictionary[String, String]({
+"_sun": "1",
+"message": "Terraces - Ridge Yard"
+})
+native_sky = "workshop"
+
+[node name="01_YardAndBoundary" type="Node3D" parent="." unique_id=2115807504]
+
+[node name="FloorAssembly_30x36m" type="StaticBody3D" parent="01_YardAndBoundary" unique_id=1926941526]
+editor_description = "Native solid floor. Move this parent to move visual and collision together. Resize Surface.size and Solid.shape.size together."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, -0.5, 0)
+
+[node name="Surface" type="CSGBox3D" parent="01_YardAndBoundary/FloorAssembly_30x36m" unique_id=1405670574]
+size = Vector3(30, 1, 36)
+material = SubResource("StandardMaterial3D_67jvf")
+
+[node name="Solid" type="CollisionShape3D" parent="01_YardAndBoundary/FloorAssembly_30x36m" unique_id=884902571]
+shape = SubResource("BoxShape3D_dmhg2")
+
+[node name="WestBoundary" type="StaticBody3D" parent="01_YardAndBoundary" unique_id=1559257266]
+editor_description = "Move the parent to move the whole block. Resize Surface.size and Solid.shape.size together; the solid box avoids native triangle seam misses."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.5, 7, 0)
+
+[node name="Surface" type="CSGBox3D" parent="01_YardAndBoundary/WestBoundary" unique_id=789221181]
+size = Vector3(1, 16, 38)
+material = SubResource("StandardMaterial3D_n1xwj")
+
+[node name="Solid" type="CollisionShape3D" parent="01_YardAndBoundary/WestBoundary" unique_id=1271222768]
+shape = SubResource("BoxShape3D_n0rek")
+
+[node name="EastBoundary" type="StaticBody3D" parent="01_YardAndBoundary" unique_id=475471297]
+editor_description = "Move the parent to move the whole block. Resize Surface.size and Solid.shape.size together; the solid box avoids native triangle seam misses."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.5, 7, 0)
+
+[node name="Surface" type="CSGBox3D" parent="01_YardAndBoundary/EastBoundary" unique_id=687182396]
+size = Vector3(1, 16, 38)
+material = SubResource("StandardMaterial3D_n1xwj")
+
+[node name="Solid" type="CollisionShape3D" parent="01_YardAndBoundary/EastBoundary" unique_id=740042041]
+shape = SubResource("BoxShape3D_wyv77")
+
+[node name="NorthBoundary" type="StaticBody3D" parent="01_YardAndBoundary" unique_id=205286917]
+editor_description = "Move the parent to move the whole block. Resize Surface.size and Solid.shape.size together; the solid box avoids native triangle seam misses."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 7, -18.5)
+
+[node name="Surface" type="CSGBox3D" parent="01_YardAndBoundary/NorthBoundary" unique_id=1108015567]
+size = Vector3(30, 16, 1)
+material = SubResource("StandardMaterial3D_n1xwj")
+
+[node name="Solid" type="CollisionShape3D" parent="01_YardAndBoundary/NorthBoundary" unique_id=77258685]
+shape = SubResource("BoxShape3D_1a6xy")
+
+[node name="SouthBoundary" type="StaticBody3D" parent="01_YardAndBoundary" unique_id=1227375293]
+editor_description = "Move the parent to move the whole block. Resize Surface.size and Solid.shape.size together; the solid box avoids native triangle seam misses."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 7, 18.5)
+
+[node name="Surface" type="CSGBox3D" parent="01_YardAndBoundary/SouthBoundary" unique_id=658327797]
+size = Vector3(30, 16, 1)
+material = SubResource("StandardMaterial3D_n1xwj")
+
+[node name="Solid" type="CollisionShape3D" parent="01_YardAndBoundary/SouthBoundary" unique_id=1632895941]
+shape = SubResource("BoxShape3D_1ntp6")
+
+[node name="02_CentralBuilding_3m" type="Node3D" parent="." unique_id=1783198684]
+editor_description = "A substantial solid landmark replaces the 1m shelves. Its side faces block standing ground-level shots. The 8x10m roof is fighting/landing space, reached directly by abilities or by the two broad end ramps. No interior or blind cubbies."
+
+[node name="BuildingMass_UsableRoof" type="StaticBody3D" parent="02_CentralBuilding_3m" unique_id=979632604]
+editor_description = "Move the parent to move the whole block. Resize Surface.size and Solid.shape.size together; the solid box avoids native triangle seam misses."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+
+[node name="Surface" type="CSGBox3D" parent="02_CentralBuilding_3m/BuildingMass_UsableRoof" unique_id=1168280770]
+size = Vector3(8, 3, 10)
+material = SubResource("StandardMaterial3D_tgx0c")
+
+[node name="Solid" type="CollisionShape3D" parent="02_CentralBuilding_3m/BuildingMass_UsableRoof" unique_id=145802709]
+shape = SubResource("BoxShape3D_tdyo0")
+
+[node name="NorthRoofApproach" type="CSGPolygon3D" parent="02_CentralBuilding_3m" unique_id=393785544]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -4, 0, -11)
+use_collision = true
+polygon = PackedVector2Array(0, -0.5, 6, -0.5, 6, 3, 0, 0)
+depth = 8.0
+material = SubResource("StandardMaterial3D_tgx0c")
+
+[node name="SouthRoofApproach" type="CSGPolygon3D" parent="02_CentralBuilding_3m" unique_id=455434465]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4, 0, 11)
+use_collision = true
+polygon = PackedVector2Array(0, -0.5, 6, -0.5, 6, 3, 0, 0)
+depth = 8.0
+material = SubResource("StandardMaterial3D_tgx0c")
+
+[node name="03_EastTerrace_5m" type="Node3D" parent="." unique_id=972908013]
+editor_description = "Retains the original paired-ramp terrace on the open flank. From here the player can contest the central roof or use mobility toward the ridge, while drops return to the yard."
+
+[node name="EastTerrace" type="StaticBody3D" parent="03_EastTerrace_5m" unique_id=1086869491]
+editor_description = "Move the parent to move the whole block. Resize Surface.size and Solid.shape.size together; the solid box avoids native triangle seam misses."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 2.5, 0)
+
+[node name="Surface" type="CSGBox3D" parent="03_EastTerrace_5m/EastTerrace" unique_id=543916852]
+size = Vector3(4, 5, 8)
+material = SubResource("StandardMaterial3D_qo40p")
+
+[node name="Solid" type="CollisionShape3D" parent="03_EastTerrace_5m/EastTerrace" unique_id=207369139]
+shape = SubResource("BoxShape3D_p611m")
+
+[node name="NorthEastRamp" type="CSGPolygon3D" parent="03_EastTerrace_5m" unique_id=2080902991]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 8, 0, -16)
+use_collision = true
+polygon = PackedVector2Array(0, -0.5, 12, -0.5, 12, 5, 0, 0)
+depth = 4.0
+material = SubResource("StandardMaterial3D_5bfnb")
+
+[node name="SouthEastRamp" type="CSGPolygon3D" parent="03_EastTerrace_5m" unique_id=1545751711]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 12, 0, 16)
+use_collision = true
+polygon = PackedVector2Array(0, -0.5, 12, -0.5, 12, 5, 0, 0)
+depth = 4.0
+material = SubResource("StandardMaterial3D_5bfnb")
+
+[node name="04_WestPairedRamps_5mLandings" type="Node3D" parent="." unique_id=1757440732]
+editor_description = "The two west ground ramps climb toward opposite end landings. Turning back at each landing begins the longer ridge approach. This makes ability-led cuts up the cliff faster than following the full walking route."
+
+[node name="NorthWestRamp" type="CSGPolygon3D" parent="04_WestPairedRamps_5mLandings" unique_id=1435733770]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -8, 0, -2)
+use_collision = true
+polygon = PackedVector2Array(0, -0.5, 12, -0.5, 12, 5, 0, 0)
+depth = 4.0
+material = SubResource("StandardMaterial3D_5bfnb")
+
+[node name="SouthWestRamp" type="CSGPolygon3D" parent="04_WestPairedRamps_5mLandings" unique_id=601636990]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -12, 0, 2)
+use_collision = true
+polygon = PackedVector2Array(0, -0.5, 12, -0.5, 12, 5, 0, 0)
+depth = 4.0
+material = SubResource("StandardMaterial3D_5bfnb")
+
+[node name="NorthTurnLanding" type="StaticBody3D" parent="04_WestPairedRamps_5mLandings" unique_id=217357312]
+editor_description = "Move the parent to move the whole block. Resize Surface.size and Solid.shape.size together; the solid box avoids native triangle seam misses."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 2.5, -16)
+
+[node name="Surface" type="CSGBox3D" parent="04_WestPairedRamps_5mLandings/NorthTurnLanding" unique_id=1581932204]
+size = Vector3(10, 5, 4)
+material = SubResource("StandardMaterial3D_qo40p")
+
+[node name="Solid" type="CollisionShape3D" parent="04_WestPairedRamps_5mLandings/NorthTurnLanding" unique_id=1609301583]
+shape = SubResource("BoxShape3D_oq4i1")
+
+[node name="SouthTurnLanding" type="StaticBody3D" parent="04_WestPairedRamps_5mLandings" unique_id=549529677]
+editor_description = "Move the parent to move the whole block. Resize Surface.size and Solid.shape.size together; the solid box avoids native triangle seam misses."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 2.5, 16)
+
+[node name="Surface" type="CSGBox3D" parent="04_WestPairedRamps_5mLandings/SouthTurnLanding" unique_id=580392929]
+size = Vector3(10, 5, 4)
+material = SubResource("StandardMaterial3D_qo40p")
+
+[node name="Solid" type="CollisionShape3D" parent="04_WestPairedRamps_5mLandings/SouthTurnLanding" unique_id=125774221]
+shape = SubResource("BoxShape3D_njgyk")
+
+[node name="05_OneSideRidgeRoute_9m" type="Node3D" parent="." unique_id=422610487]
+editor_description = "One continuous upper route on the west side, mirrored between the starting ends. The ridge is 6m wide. Its vertical inner face gives direct movement-tool access and meaningful height cover below; both long walking approaches stay connected to the arena."
+
+[node name="NorthUpperApproach" type="CSGPolygon3D" parent="05_OneSideRidgeRoute_9m" unique_id=475923106]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -18, 5, -14)
+use_collision = true
+polygon = PackedVector2Array(0, -5.5, 8, -5.5, 8, 4, 0, 0)
+depth = 6.0
+material = SubResource("StandardMaterial3D_tvftn")
+
+[node name="SouthUpperApproach" type="CSGPolygon3D" parent="05_OneSideRidgeRoute_9m" unique_id=668607254]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -12, 5, 14)
+use_collision = true
+polygon = PackedVector2Array(0, -5.5, 8, -5.5, 8, 4, 0, 0)
+depth = 6.0
+material = SubResource("StandardMaterial3D_tvftn")
+
+[node name="RidgeDeck" type="StaticBody3D" parent="05_OneSideRidgeRoute_9m" unique_id=1495689893]
+editor_description = "Move the parent to move the whole block. Resize Surface.size and Solid.shape.size together; the solid box avoids native triangle seam misses."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 4.5, 0)
+
+[node name="Surface" type="CSGBox3D" parent="05_OneSideRidgeRoute_9m/RidgeDeck" unique_id=674015213]
+size = Vector3(6, 9, 12)
+material = SubResource("StandardMaterial3D_tvftn")
+
+[node name="Solid" type="CollisionShape3D" parent="05_OneSideRidgeRoute_9m/RidgeDeck" unique_id=877948089]
+shape = SubResource("BoxShape3D_7rfve")
+
+[node name="TowerAbutment" type="StaticBody3D" parent="05_OneSideRidgeRoute_9m" unique_id=1748148459]
+editor_description = "Move the parent to move the whole block. Resize Surface.size and Solid.shape.size together; the solid box avoids native triangle seam misses."
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.5, 10.5, 0)
+
+[node name="Surface" type="CSGBox3D" parent="05_OneSideRidgeRoute_9m/TowerAbutment" unique_id=598107400]
+size = Vector3(3, 3, 3)
+material = SubResource("StandardMaterial3D_he1ek")
+
+[node name="Solid" type="CollisionShape3D" parent="05_OneSideRidgeRoute_9m/TowerAbutment" unique_id=1987268686]
+shape = SubResource("BoxShape3D_lfk2e")
+
+[node name="NorthAbutmentSteps" type="CSGPolygon3D" parent="05_OneSideRidgeRoute_9m" unique_id=984646611]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -18, 9, -6)
+use_collision = true
+polygon = PackedVector2Array(0, -9.5, 4.5, -9.5, 4.5, 3, 0, 0)
+depth = 3.0
+material = SubResource("StandardMaterial3D_he1ek")
+
+[node name="SouthAbutmentSteps" type="CSGPolygon3D" parent="05_OneSideRidgeRoute_9m" unique_id=980877828]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -15, 9, 6)
+use_collision = true
+polygon = PackedVector2Array(0, -9.5, 4.5, -9.5, 4.5, 3, 0, 0)
+depth = 3.0
+material = SubResource("StandardMaterial3D_he1ek")
+
+[node name="06_Markings_NoCollision" type="Node3D" parent="." unique_id=239488904]
+
+[node name="GridX_2" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=260911894]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0.01, 0)
+size = Vector3(0.035999298, 0.0039999997, 36)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridX_4" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=947750127]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0.01, 0)
+size = Vector3(0.035999298, 0.0039999997, 36)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridX_6" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=81468730]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0.01, 0)
+size = Vector3(0.035999298, 0.0039999997, 36)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridX_8" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=1268123668]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0.01, 0)
+size = Vector3(0.035999298, 0.0039999997, 36)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridX_10" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=1646855007]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.01, 0)
+size = Vector3(0.035999775, 0.0039999997, 36)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridX_12" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=1158944952]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.01, 0)
+size = Vector3(0.03600025, 0.0039999997, 36)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridX_14" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=1989933772]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.01, 0)
+size = Vector3(0.036000013, 0.0039999997, 36)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridX_16" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=1771831537]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0.01, 0)
+size = Vector3(0.035999894, 0.0039999997, 36)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridX_18" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=1006697655]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+size = Vector3(0.036, 0.0039999997, 36)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridX_20" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=2110297447]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.01, 0)
+size = Vector3(0.035999894, 0.0039999997, 36)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridX_22" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=2096587689]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.01, 0)
+size = Vector3(0.036000013, 0.0039999997, 36)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridX_24" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=1200533864]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.01, 0)
+size = Vector3(0.03600025, 0.0039999997, 36)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridX_26" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=1608857192]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.01, 0)
+size = Vector3(0.035999775, 0.0039999997, 36)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridX_28" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=39411663]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0.01, 0)
+size = Vector3(0.035999298, 0.0039999997, 36)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_2" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=819139172]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, -16)
+size = Vector3(30, 0.0039999997, 0.035999298)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_4" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=178473353]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, -14)
+size = Vector3(30, 0.0039999997, 0.035999298)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_6" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=34834817]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, -12)
+size = Vector3(30, 0.0039999997, 0.035999298)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_8" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=425624193]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, -10)
+size = Vector3(30, 0.0039999997, 0.035999298)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_10" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=1796038292]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, -8)
+size = Vector3(30, 0.0039999997, 0.035999775)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_12" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=650746409]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, -6)
+size = Vector3(30, 0.0039999997, 0.03600025)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_14" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=1795760035]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, -4)
+size = Vector3(30, 0.0039999997, 0.036000013)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_16" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=1738912269]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, -2)
+size = Vector3(30, 0.0039999997, 0.035999894)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_18" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=858757281]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, 0)
+size = Vector3(30, 0.0039999997, 0.036)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_20" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=572096430]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, 2)
+size = Vector3(30, 0.0039999997, 0.035999894)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_22" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=2088016856]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, 4)
+size = Vector3(30, 0.0039999997, 0.036000013)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_24" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=17080357]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, 6)
+size = Vector3(30, 0.0039999997, 0.03600025)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_26" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=29624805]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, 8)
+size = Vector3(30, 0.0039999997, 0.035999775)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_28" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=314931608]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, 10)
+size = Vector3(30, 0.0039999997, 0.035999298)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_30" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=700139021]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, 12)
+size = Vector3(30, 0.0039999997, 0.035999298)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_32" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=1267043916]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, 14)
+size = Vector3(30, 0.0039999997, 0.035999298)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="GridZ_34" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=2087179150]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.01, 16)
+size = Vector3(30, 0.0039999997, 0.035999298)
+material = SubResource("StandardMaterial3D_wis44")
+
+[node name="RoofWestLip" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=318997601]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.9, 3.011, 0)
+size = Vector3(0.20000005, 0.006000042, 10)
+material = SubResource("StandardMaterial3D_5sapt")
+
+[node name="RoofEastLip" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=1978736951]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.9, 3.011, 0)
+size = Vector3(0.20000005, 0.006000042, 10)
+material = SubResource("StandardMaterial3D_5sapt")
+
+[node name="EastTerraceLip" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=462995737]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.1, 5.0109997, 0)
+size = Vector3(0.19999981, 0.006000042, 8)
+material = SubResource("StandardMaterial3D_5sapt")
+
+[node name="RidgeLip" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=1848840696]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.1, 9.011, 0)
+size = Vector3(0.19999981, 0.005999565, 12)
+material = SubResource("StandardMaterial3D_5sapt")
+
+[node name="NorthStartMark" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=709749933]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -14)
+size = Vector3(3, 0.0040000007, 3)
+material = SubResource("StandardMaterial3D_713j3")
+
+[node name="SouthStartMark" type="CSGBox3D" parent="06_Markings_NoCollision" unique_id=958548368]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 14)
+size = Vector3(3, 0.0040000007, 3)
+material = SubResource("StandardMaterial3D_fyrl2")
+
+[node name="07_EqualStarts" type="Node3D" parent="." unique_id=430882824]
+
+[node name="NorthStart" type="Node3D" parent="07_EqualStarts" unique_id=1802905261]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 1.5, -14)
+script = ExtResource("2_ownuc")
+entity_id = "north_start"
+
+[node name="SouthStart" type="Node3D" parent="07_EqualStarts" unique_id=774470571]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 14)
+script = ExtResource("2_ownuc")
+entity_id = "south_start"
+
+[node name="SinglePlayerStart" type="Node3D" parent="07_EqualStarts" unique_id=1244928006]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 14)
+script = ExtResource("2_ownuc")
+classname = "info_player_start"
+entity_id = "single_player_start"
+
+[node name="08_EditorNotes_NotExported" type="Node3D" parent="." unique_id=1602107870]
+metadata/fte_ignore = true
+
+[node name="Roof" type="Label3D" parent="08_EditorNotes_NotExported" unique_id=1414552181]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.25, 0)
+pixel_size = 0.009
+billboard = 1
+modulate = Color(0.9490196, 0.9098039, 0.8352941, 1)
+text = "ROOF  +3m"
+font_size = 80
+
+[node name="Terrace" type="Label3D" parent="08_EditorNotes_NotExported" unique_id=1455699241]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 5.25, 0)
+pixel_size = 0.009
+billboard = 1
+modulate = Color(0.9490196, 0.9098039, 0.8352941, 1)
+text = "TERRACE  +5m"
+font_size = 80
+
+[node name="Ridge" type="Label3D" parent="08_EditorNotes_NotExported" unique_id=11291]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.5, 9.25, 0)
+pixel_size = 0.009
+billboard = 1
+modulate = Color(0.9490196, 0.9098039, 0.8352941, 1)
+text = "RIDGE ROUTE  +9m"
+font_size = 80
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1346152078]
+environment = SubResource("Environment_th3qe")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=208969747]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0, 0)
+light_energy = 0.55
+shadow_enabled = true
+directional_shadow_max_distance = 150.0
+
+[node name="OverviewCamera" type="Camera3D" parent="." unique_id=1629139353]
+transform = Transform3D(0.7844156, -0.48563176, 0.38581598, 0, 0.6220475, 0.78297955, -0.62023556, -0.6141814, 0.48794374, 31, 72, 43)
+current = true
+fov = 43.0
+far = 240.0

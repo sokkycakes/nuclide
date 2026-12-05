@@ -24,6 +24,8 @@ ApplicationWindow {
     property var remoteManifest: null
     property bool updateAvailable: false
     property bool applyRunning: false
+    property bool launchPending: false
+    property bool actionAllowed: false
 
     FontLoader {
         id: fontStandard
@@ -37,6 +39,9 @@ ApplicationWindow {
     MainForm {
         id: form
         anchors.fill: parent
+        actionEnabled: window.actionAllowed && !window.launchPending
+        playEnabled: !window.applyRunning && !window.launchPending
+        playButton.onClicked: window.playGame()
 
         updateButton.onClicked: {
             if (window.updateAvailable)
@@ -44,6 +49,12 @@ ApplicationWindow {
             else
                 window.checkForUpdates()
         }
+    }
+
+    Timer {
+        id: playDebounce
+        interval: 1500
+        onTriggered: window.launchPending = false
     }
 
     Timer {
@@ -149,7 +160,7 @@ ApplicationWindow {
 
     function setAction(label, enabled, visible) {
         form.actionLabel = label
-        form.actionEnabled = enabled
+        window.actionAllowed = enabled
         form.actionVisible = visible
     }
 
@@ -213,6 +224,27 @@ ApplicationWindow {
         xhr.send()
     }
 
+    // Numeric dotted releases sort by component, not by string or inequality.
+    // Custom labels remain installable, but cannot be described as newer.
+    function compareBuildVersions(remote, local) {
+        if (remote === local)
+            return 0
+        if (!/^\d+(\.\d+)*$/.test(remote) || !/^\d+(\.\d+)*$/.test(local))
+            return null
+        var remoteParts = remote.split(".")
+        var localParts = local.split(".")
+        var count = Math.max(remoteParts.length, localParts.length)
+        for (var i = 0; i < count; i++) {
+            var remotePart = Number(remoteParts[i] || 0)
+            var localPart = Number(localParts[i] || 0)
+            if (remotePart > localPart)
+                return 1
+            if (remotePart < localPart)
+                return -1
+        }
+        return 0
+    }
+
     function checkForUpdates() {
         window.updateAvailable = false
         window.remoteManifest = null
@@ -247,7 +279,7 @@ ApplicationWindow {
             try {
                 var manifest = JSON.parse(xhr.responseText)
                 window.remoteManifest = manifest
-                window.remoteVersion = manifest.version || ""
+                window.remoteVersion = String(manifest.version || "").trim()
             } catch (e) {
                 form.message = "Couldn't parse update manifest"
                 setAction("Retry", true, true)
@@ -260,14 +292,20 @@ ApplicationWindow {
                 return
             }
 
-            if (window.localVersion && window.localVersion === window.remoteVersion) {
+            var comparison = window.localVersion
+                ? compareBuildVersions(window.remoteVersion, window.localVersion) : null
+            if (comparison === 0) {
                 window.updateAvailable = false
                 form.message = "Build is up to date"
+                setAction("Check", true, true)
+            } else if (comparison === -1) {
+                window.updateAvailable = false
+                form.message = "Local build is newer than server build " + window.remoteVersion
                 setAction("Check", true, true)
             } else {
                 window.updateAvailable = true
                 form.message = window.localVersion
-                    ? ("New build available: " + window.remoteVersion)
+                    ? ((comparison === 1 ? "New build available: " : "Different build available: ") + window.remoteVersion)
                     : ("Nightly build " + window.remoteVersion + " is ready")
                 setAction("Update", true, true)
             }
@@ -281,8 +319,32 @@ ApplicationWindow {
         xhr.send()
     }
 
+    function playGame() {
+        if (window.applyRunning || window.launchPending)
+            return
+        window.launchPending = true
+        var put = new XMLHttpRequest()
+        put.onreadystatechange = function () {
+            if (put.readyState !== XMLHttpRequest.DONE)
+                return
+            if (put.status !== 200 && put.status !== 0) {
+                window.launchPending = false
+                form.message = "Couldn't save Play request"
+                return
+            }
+            if (!Qt.openUrlExternally(Qt.resolvedUrl("../NuclideLauncher.exe"))) {
+                window.launchPending = false
+                form.message = "Couldn't start the game launcher"
+                return
+            }
+            playDebounce.start()
+        }
+        put.open("PUT", Qt.resolvedUrl("../apply.request"))
+        put.send("play")
+    }
+
     function startApply() {
-        if (!window.remoteManifest || !window.updateAvailable)
+        if (window.applyRunning || window.launchPending || !window.remoteManifest || !window.updateAvailable)
             return
 
         form.downloading = true
@@ -297,6 +359,14 @@ ApplicationWindow {
             if (put.readyState !== XMLHttpRequest.DONE)
                 return
 
+            if (put.status !== 200 && put.status !== 0) {
+                form.downloading = false
+                window.applyRunning = false
+                form.message = "Couldn't save update options"
+                setAction("Retry", true, true)
+                return
+            }
+
             var launcherUrl = Qt.resolvedUrl("../NuclideLauncher.exe")
             if (!Qt.openUrlExternally(launcherUrl)) {
                 form.downloading = false
@@ -308,7 +378,7 @@ ApplicationWindow {
             applyPoll.start()
         }
         put.open("PUT", Qt.resolvedUrl("../apply.request"))
-        put.send("1")
+        put.send(form.verifyChecksums ? "1" : "skip-checksums")
     }
 
     function pollApplyStatus() {

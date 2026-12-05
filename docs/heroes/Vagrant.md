@@ -3,6 +3,41 @@
 The Vagrant is a close-quarters skirmisher who throws knives, melees with blade swings,
 and teleports via the **warpknife**.
 
+## Viewmodel
+
+Vagrant uses CSO's Cold Steel Knife at `base/models/v_coldsteel.mdl` for
+the held weapon and ALT melee. The source is the female default knife,
+`D:/Games/CSOnline Extracted/dstrike/models/v_knife_w.mdl`.
+`Tools/stiletto/build_vagrant_coldsteel.py` embeds its external hand texture,
+preserves the eight source clips, and adds a grenade throw and steady ready idle.
+The original framing points the blade downward and clears the center; this
+asset uses no additional lowering by default (`--lower` optionally adjusts it).
+
+Ready idle is sequence 9 (`idle_ready`), holding the initial grip without the
+long source idle motion. Regular melee uses the full `midslash1`/`midslash2`
+clips (6/7); source `slash1`/`slash2` have only two frames. A damaging backstab
+uses `stab` (4), selected after the hit trace so the base slash cannot overwrite
+it. Blocked hits and misses keep their slash. Damage and cooldowns are unchanged.
+
+Equip skips draw (3) for immediate round-start attacks. Primary uses appended
+`throw` (8), retargeted from `dstrike/models/v_hegrenade.mdl` and mirrored to the
+right knife hand. The knife disappears after release until the existing
+two-second rearm ends. The projectile still launches immediately; the animation
+does not add a gameplay windup.
+
+The server starts the animation only when a projectile is launched and replicates
+the weapon frame/timer. The client avoids the generic melee prediction path so
+held/rejected primary input cannot restart the throw. ALT can interrupt it with
+the original slash clips. Restart the game to load the updated model and weapon
+definitions and rebuilt local gamecode. Melee callback/header edits require
+rebuilding the server/client programs and their launch aliases.
+
+To regenerate the model (Python with NumPy):
+
+```powershell
+python Tools/stiletto/build_vagrant_coldsteel.py "D:/Games/CSOnline Extracted/dstrike/models/v_knife_w.mdl" "D:/Games/CSOnline Extracted/dstrike/models/v_hegrenade.mdl" --textures "D:/Games/CSOnline Extracted/dstrike/models/texture"
+```
+
 ## Controls
 
 | Input | Action |

@@ -6,7 +6,7 @@
 //   M2 (ability key):     throw warpknife / teleport / hold-to-pickup 1.5s
 //   R:                    no function
 //
-// Backstab: Q from behind sets health=0 (bypasses HP/armor).
+// Backstab: Q from behind is lethal; Archstiletto bosses take 12 damage + 2s slow.
 // Warpknife: sticky projectile, 1s–10s cooldown by distance, 1.5s wall cling
 // on vertical teleports, 1.3s freeze on long-range (≥512u) teleports.
 entityDef weapon_vagrant_knife
@@ -20,7 +20,7 @@ entityDef weapon_vagrant_knife
 	"editor_rotatable"		"1"
 
 	// ---- Viewmodel ----
-	"model_view"			"progs/v_axe.mdl"
+	"model_view"			"models/v_coldsteel.mdl"
 	"animPrefix"			"axe"
 
 	// ---- Primary fire: throw knife projectile ----
@@ -67,10 +67,13 @@ entityDef weapon_vagrant_knife
 	"snd_hit"				"Weapon_Axe.Melee_Hit"
 	"snd_failed"			"Weapon_Axe.Miss"
 
-	"act_idle"				"0"
-	"act_draw"				"0"
-	"act_fireFailed"		"1,2"
-	"act_fire"				"1,2"
+	"act_idle"				"idle_ready"
+	// Cold Steel: slash placeholders 1/2, draw 3, stab 4, miss 5, full slashes 6/7.
+	// Appended grenade throw 8 and steady ready idle 9.
+	// The 1s draw would lock attacks on round spawn; keep equip immediate.
+	"act_draw"				"-1"
+	"act_fireFailed"		"5"
+	"act_fire"				"throw"
 
 	// ---- HUD ----
 	"hudSlot"				"0"
@@ -95,7 +98,7 @@ entityDef fireInfo_vagrant_throw
 // Thrown knife projectile.
 // 2x larger collision box than a base bullet, 25% slower velocity,
 // gravity arc for weight feel, mid-range via fuse.
-entityDef projectile_vagrant_throwknife
+entityDef projectile_vagrant_knife_base
 {
 	"spawnclass"			"ncProjectile"
 	"model"					"progs/spike.mdl"
@@ -118,17 +121,29 @@ entityDef projectile_vagrant_throwknife
 	"modelscale"			"5"
 }
 
+// Only the primary throw gets the HL1 beam; warpknife keeps its existing look.
+entityDef projectile_vagrant_throwknife
+{
+	"inherit"				"projectile_vagrant_knife_base"
+	"smoke_fly"				"weapon_hltrail.trail"
+	"modelscale"			"4.8"
+	// spike.mdl vertex bounds, scaled once and enclosed at the launch angle.
+	"mins"					"0 -1.142871 -1.142871"
+	"maxs"					"10.355545 1.142871 1.142871"
+	"rotate_collision_bounds"	"1"
+}
+
 entityDef damage_vagrant_throw
 {
 	"damage"	"3"
 }
 
 // Warpknife: variant of the throw knife that sticks to surfaces instead of
-// detonating. Tracked by the weapon — one active on the field at a time.
-// Despawns on player damage; pickup via reload while within 32 units.
+// detonating. Player hits attach and enable the following phase charge.
+// Player-owned: one active knife; hold tool nearby to retrieve a wall knife.
 entityDef projectile_vagrant_warpknife
 {
-	"inherit"				"projectile_vagrant_throwknife"
+	"inherit"				"projectile_vagrant_knife_base"
 
 	"detonate_on_world"		"0"
 	"detonate_on_actor"		"0"

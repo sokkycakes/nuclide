@@ -107,6 +107,15 @@ Hero_Description(string heroID)
 }
 
 static int g_classMenuTeam;
+/* The current playable character picker; retain the full roster for tools. */
+bool
+Hero_IsVisibleInSelection(string heroID)
+{
+	return (heroID == "hero_collier" || heroID == "hero_vagrant"
+		|| heroID == "hero_archstiletto" || heroID == "hero_juliet"
+		|| heroID == "hero_clazy");
+}
+
 static vguiWindow winClassSelection;
 static vguiPic imgClassPreview;
 static vguiLabel lblClassTitle;
@@ -245,21 +254,26 @@ VGUI_ShowClassSelectionMenu(int wishTeam)
 		winClassSelection.Add(lblClassDescription);
 
 		int classCount = teams.TotalClasses(wishTeam);
+		int visibleCount = 0;
 		btns = memalloc(sizeof(VGUIChangeClassButton) * classCount);
 		for (int i = 0; i < classCount; i++) {
+			if (Hero_IsVisibleInSelection(teams.ClassForIndex(wishTeam, i)) == false) {
+				continue;
+			}
 			btns[i] = spawn(VGUIChangeClassButton);
 			btns[i].SetTitle(Hero_DisplayName(teams.ClassForIndex(wishTeam, i)));
 			btns[i].SetSize([124, 24]);
 			btns[i].SetPos(btnpos);
 			btns[i].SetTag(i);
 
-			if (i == 9) {
+			if (visibleCount == 9) {
 				btns[i].SetKeyEquivalent("0");
 			} else {
-				btns[i].SetKeyEquivalent(ftos((float)i+1));
+				btns[i].SetKeyEquivalent(ftos((float)visibleCount+1));
 			}
 
 			winClassSelection.Add(btns[i]);
+			visibleCount++;
 			btnpos[1] += 32;
 		}
 	}

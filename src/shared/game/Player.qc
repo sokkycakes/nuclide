@@ -77,6 +77,7 @@ ncPlayer::ncPlayer(void)
 	m_timeUntilNextIdle = 0.0f;
 	m_timeUntilReloaded = 0.0f;
 	m_heroMeleeHolster = 0.0f;
+	m_heroMeleeCooldown = 0.0f;
 	m_timeSinceJump = 0.0f;
 	m_timeSinceTeleport = 0.0f;
 	m_punchAngle = g_vec_null;
@@ -100,6 +101,8 @@ ncPlayer::ncPlayer(void)
 	m_stilettoAirStallCharges = 1.0f;
 	m_stilettoDoubleJumpCharges = 0.0f;
 	m_julietChargeLevel = 0.0f;
+	m_julietStoredCharge = 0.0f;
+	m_julietReloadSequence = 0i;
 	m_julietCharging = 0;
 	m_julietDashRecovery = 0.0f;
 	m_julietMoveLatch = 0;
@@ -109,13 +112,20 @@ ncPlayer::ncPlayer(void)
 	m_stilettoAirTime = 0.0f;
 	m_stilettoPunishState = 0i;
 	m_stilettoPunishTime = 0.0f;
+	m_stilettoBackstabSlowTime = 0.0f;
+	m_julietOrbDebuffTime = 0.0f;
+	m_julietOrbInside = 0.0f;
 	m_stilettoLungeCharging = 0i;
 	m_stilettoLungeCharge = 0.0f;
 	m_stilettoLungeSeqStrength = 0.0f;
 	m_stilettoLungeFlight = 0i;
 	m_stilettoLungeCooldown = 0.0f;
 	m_stilettoLungeLaunch = 0i;
+	m_archSlam = 0i;
+	m_archInstallMode = 0i;
+	m_archInstall = 0i;
 	m_stilettoToolPunishUntil = 0.0f;
+	m_stilettoToolAirborne = false;
 	m_stilettoPrevButtons = 0;
 	m_stilettoGrappleHeld = 0;
 	m_stilettoGrappleActionHeld = 0;
@@ -134,7 +144,7 @@ ncPlayer::ncPlayer(void)
 	/* EntityDef_Precaches only runs while g_ents_initialized is false
 	 * (worldspawn). Player spawn / ChangeToClass happens after that, so
 	 * snd_* keys on player.def never enter the sound table unless we
-	 * precache them here — same as AirDash, which has no def key at all. */
+	 * precache them here â€” same as AirDash, which has no def key at all. */
 	precache.Sound("Player.AirDash");
 	precache.Sound("Player.AirStall");
 	precache.Sound("Player.WallJump");
@@ -213,6 +223,10 @@ ncPlayer::CanPickupEntity(ncEntity toPickUp, float massLimit, float sizeLimit)
 void
 ncPlayer::SharedInputFrame(void)
 {
+	if (HasVFlags(VFL_INCAPACITATED)) {
+		input_cursor_entitynumber = 0;
+		return;
+	}
 	/* if spectator, we want to make sure we call this */
 	if (!Client_InIntermission() && IsFakeSpectator()) {
 		ncSpectator::SharedInputFrame();
@@ -226,24 +240,33 @@ ncPlayer::SharedInputFrame(void)
 	if (input_cursor_entitynumber) {
 		/* world unless it names a live weapon (see GetWeaponEntity) */
 		ncWeapon nextWeapon = GetWeaponEntity(input_cursor_entitynumber);
-
 		/* a weapon that is not ours is ignored like any other bad value:
 		   the request is dropped, the rest of the input frame still runs */
 		if (nextWeapon && nextWeapon.owner != this) {
 			nextWeapon = __NULL__;
 		}
-
 		input_cursor_entitynumber = 0;
 
+		/* A delayed selection can name a freed weapon slot now occupied by
+		 * another owned entity (e.g. NSXRInput after a round respawn). Check
+		 * the type tag and class readiness without calling a virtual method. */
+		if (!nextWeapon || !is.Weapon(nextWeapon) || !nextWeapon.IsWeapon) {
+			return;
+		}
+
+		if (nextWeapon.owner != this || !HasExactItem(nextWeapon)) {
+			return;
+		}
+
 		if (nextWeapon != m_activeWeapon) {
-			if (nextWeapon && HasExactItem(nextWeapon)) {
-				ncWeapon oldWeapon = m_activeWeapon;
-				m_activeWeapon = nextWeapon;
-				m_activeWeapon._SwitchedToCallback();
-				
-				if (oldWeapon) {
-					oldWeapon._SwitchedFromCallback();
-				}
+			ncWeapon oldWeapon = m_activeWeapon;
+			m_activeWeapon = nextWeapon;
+			m_activeWeapon._SwitchedToCallback();
+
+			/* The previous active reference can be stale for the same reason. */
+			if (oldWeapon && !wasfreed(oldWeapon) && is.Weapon(oldWeapon)
+				&& oldWeapon.IsWeapon && oldWeapon.owner == this && HasExactItem(oldWeapon)) {
+				oldWeapon._SwitchedFromCallback();
 			}
 		}
 	}
@@ -258,6 +281,8 @@ ncPlayer::IsRealSpectator(void)
 bool
 ncPlayer::IsDead(void)
 {
+	/* Recoverable incapacitation keeps the normal camera and HUD. */
+	if (HasVFlags(VFL_INCAPACITATED)) return false;
 	return (health > 0) ? (false) : true;
 }
 
@@ -316,7 +341,8 @@ void
 ncPlayer::PreFrame(void)
 {
 #ifdef CLIENT
-	if (Util_IsPaused()) {
+	/* A recorded client slot is a snapshot, not a live prediction owner. */
+	if (isdemo() || Util_IsPaused()) {
 		return;
 	}
 
@@ -385,7 +411,8 @@ void
 ncPlayer::PostFrame(void)
 {
 #ifdef CLIENT
-	if (Util_IsPaused()) {
+	/* Do not roll back the pose advanced by predraw during demo playback. */
+	if (isdemo() || Util_IsPaused()) {
 		return;
 	}
 
@@ -414,6 +441,11 @@ ncPlayer::PostFrame(void)
 void
 ncPlayer::ProcessInput(void)
 {
+	if (HasVFlags(VFL_INCAPACITATED)) {
+		input_buttons = 0;
+		impulse = 0;
+		return;
+	}
 	bool canfire = true;
 	ncVehicle veh = (ncVehicle)vehicle;
 
@@ -519,7 +551,7 @@ ncPlayer::ProcessInput(void)
 	   by findentity() in PredictPostFrame but its CSQC class constructor has not
 	   run yet (CSQC_Ent_Update for that entity slot is still pending in the same
 	   network frame).  In that window _isWeapon can be true while every vtable
-	   function field is still zero — exactly the NULL-function crash reported.
+	   function field is still zero â€” exactly the NULL-function crash reported.
 	   _WeaponStoppedFiring is virtual (see Weapon.h) so its slot is set by
 	   spawnfunc_ncWeapon; a null pointer here means the entity is not ready. */
 	if (!m_activeWeapon._WeaponStoppedFiring) {
@@ -595,24 +627,35 @@ ncPlayer::UpdatePlayerAnimation_Skeletal(float timelength)
 	angles[1] = v_angle[1];
 	angles[2] = 0.0f;
 
+	/* Native full-body rigs have no Bip01 torso split. Opt-in heroes play
+	 * their networked gesture on the whole skeleton for its exact duration.
+	 * Keep attack yaw aligned with the server's weapon-socket traces. */
+	if (health > 0 && GetDefBool("fullBodyGestures") && anim_top_delay > 0.0f
+	    && anim_top != ACTIVITY_NOTFOUND) {
+		frame = anim_top;
+		frame1time = MeleeGestureTime(anim_top, anim_top_time);
+		skel_build(skeletonindex, this, modelindex, 0, 0, 0, 1);
+		return;
+	}
+
 	float fCorrect = dotproduct(velocity, anglesToRight([0, v_angle[1], 0])) * 0.25f;
 
 	/* Correct the legs */
 	angles[1] -= fCorrect;
 
 	/* TODO: Needs interpolation */
-	/* lower body — full skeleton (QC 0,0 = all bones; FTE bones are 1-based) */
+	/* lower body â€” full skeleton (QC 0,0 = all bones; FTE bones are 1-based) */
 	frame = anim_bottom;
 	frame1time = anim_bottom_time;
 	skel_build(skeletonindex, this, modelindex, 0, 0, 0, 1);
 
-	/* Dead: full-body death pose only — no aim torso overlay. */
+	/* Dead: full-body death pose only â€” no aim torso overlay. */
 	if (health <= 0) {
 		return;
 	}
 
 	/* Torso overlay needs valid 1-based tag indices (Bip01 HL/CSO). Missing
-	 * tags → gettagindex 0; skel_build(0,0) means all bones and nearly
+	 * tags â†’ gettagindex 0; skel_build(0,0) means all bones and nearly
 	 * replaces the gait with the aim pose. Full-body IQM (Joker) skips this. */
 	if (m_torsoFirst >= 1 && m_torsoLast > m_torsoFirst) {
 		frame = anim_top;
@@ -626,12 +669,12 @@ ncPlayer::UpdatePlayerAnimation_Skeletal(float timelength)
 
 		skel_build(skeletonindex, this, modelindex, 0.001, m_torsoFirst, m_torsoLast );
 	} else {
-		/* Keep entity frame fields on the gait — skeleton already has it. */
+		/* Keep entity frame fields on the gait â€” skeleton already has it. */
 		frame = anim_bottom;
 		frame1time = anim_bottom_time;
 	}
 
-	/* No skel_postmul_bone here — the leg correction in angles[1] already hides
+	/* No skel_postmul_bone here â€” the leg correction in angles[1] already hides
 	 * foot-skate, and applying the full fCorrect yaw to a single spine bone
 	 * compounds with the aim-blend pitch to produce a diagonal lean on strafe. */
 
@@ -686,6 +729,14 @@ ncPlayer::UpdatePlayerAnimation_Goose(float timelength)
 void
 ncPlayer::UpdatePlayerAnimation(float timelength)
 {
+	/* Keep the pose at the instant of freezing, including on remote clients. */
+	if (HasVFlags(VFL_INCAPACITATED)) {
+		frame = anim_bottom;
+		frame1time = anim_bottom_time;
+		baseframe = anim_top;
+		baseframe1time = anim_top_time;
+		return;
+	}
 	float maxTopTime;
 	float maxBottomTime;
 	float prevBottom = anim_bottom;
@@ -802,7 +853,7 @@ ncPlayer::UpdatePlayerAnimation(float timelength)
 		}
 	}
 
-	/* Juliet charge is QC, not Event_FireWeapon — full-body IQM has no torso
+	/* Juliet charge is QC, not Event_FireWeapon â€” full-body IQM has no torso
 	 * gesture path, so override gait while charging. Air clip in air; ground
 	 * clip on ground. Landing snaps to the ground clip's last frame. */
 	if (m_julietCharging) {
@@ -890,7 +941,12 @@ ncPlayer::UpdatePlayerAnimation(float timelength)
 		}
 	}
 
-	if (maxTopTime > 0.0f) {
+	/* Full-body gestures use elapsed real time, which may exceed the source
+	 * clip duration when slowed or eased. Their pose sampler clamps the end;
+	 * wrapping here would replay the beginning before recovery finishes. */
+	if (GetDefBool("fullBodyGestures") && anim_top_delay > 0.0f) {
+		anim_top_time = max(0, anim_top_time);
+	} else if (maxTopTime > 0.0f) {
 		if (anim_top_time > maxTopTime) {
 			anim_top_time = (anim_top_time - maxTopTime);
 		} else if (anim_top_time < 0.0f) {
@@ -919,7 +975,7 @@ ncPlayer::UpdatePlayerAnimation(float timelength)
 	anim_top_delay -= timelength;
 
 	/* we may be walking backwards, thus decrement bottom.
-	 * One-shots always run forward — reverse gait would pin charge/jump at 0. */
+	 * One-shots always run forward â€” reverse gait would pin charge/jump at 0. */
 	if (!oneshot && dotproduct(velocity, anglesToForward([0, v_angle[1], 0])) < 0) {
 		anim_bottom_time -= timelength;
 	} else {
@@ -971,6 +1027,44 @@ ncPlayer::Event_HolsterWeapon(void)
 	PlayGesture(m_actHolster, -1);
 }
 
+/* Gesture frames per real second. Boss Installs raise the whole attack clock
+ * (arch_install.qc): def-space seconds (hit windows, fireRate, viewmodel
+ * knots) elapse ArchInstall_AttackSpeed() times faster than real time, and
+ * every caller that compares anim_top_time with def times scales the same way. */
+float
+ncPlayer::MeleeGestureSpeed(float gestureAnim)
+{
+	float clock = ArchInstall_AttackSpeed(this);
+	string weaponDef = GetDefString("hero_melee_weapon");
+	string clip = EntityDef_GetKeyValue(weaponDef, "act_attack");
+	if (GetDefString("hero_tool") == "juliet" && frameforname(modelindex, "pd_psycho_blade") == gestureAnim) {
+		weaponDef = GetDefString("hero_melee_weapon_stage3");
+		clip = EntityDef_GetKeyValue(weaponDef, "act_attack");
+	}
+	if (!STRING_SET(clip) || frameforname(modelindex, clip) != gestureAnim)
+		return clock;
+	float speed = stof(EntityDef_GetKeyValue(weaponDef, "melee_anim_speed"));
+	return (speed > 0 ? speed : 1.0f) * clock;
+}
+
+/* Share recovery easing with root motion; preserve Knife's contact timing. */
+float
+ncPlayer::MeleeGestureTime(float gestureAnim, float elapsed)
+{
+	float duration = frameduration(modelindex, gestureAnim);
+	float sample = max(0, elapsed) * MeleeGestureSpeed(gestureAnim);
+	if (GetDefString("hero_tool") == "juliet" && gestureAnim == frameforname(modelindex, "pd_psycho_knife")) {
+		float extra = stof(EntityDef_GetKeyValue(GetDefString("hero_melee_weapon"), "melee_anim_ease_out"));
+		float tail = min(0.2, duration);
+		float start = duration - tail;
+		if (extra > 0 && sample > start) {
+			float u = bound(0, (sample - start) / (tail + extra), 1);
+			sample = start + (tail + extra) * u - extra * u * u;
+		}
+	}
+	return min(sample, duration);
+}
+
 void
 ncPlayer::PlayGesture(float gestureAnim, float overrideTime)
 {
@@ -979,7 +1073,9 @@ ncPlayer::PlayGesture(float gestureAnim, float overrideTime)
 	}
 
 	if (overrideTime == -1) {
-		overrideTime = frameduration(modelindex, gestureAnim);
+		overrideTime = frameduration(modelindex, gestureAnim) / MeleeGestureSpeed(gestureAnim);
+		if (GetDefString("hero_tool") == "juliet" && gestureAnim == frameforname(modelindex, "pd_psycho_knife"))
+			overrideTime += max(0, stof(EntityDef_GetKeyValue(GetDefString("hero_melee_weapon"), "melee_anim_ease_out"))) / MeleeGestureSpeed(gestureAnim);
 	}
 
 	anim_top = gestureAnim;
@@ -1256,9 +1352,133 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 
 	animgraph_update(skeletonindex, dt);
 }
-#endif
 
-#ifdef CLIENT
+#include "PlayerPoseBlend.qc"
+
+var float autocvar_cg_archMeleeHitbox = 1;
+
+/* Draw the same axis-aligned swept hulls used by the server's pommel trace.
+ * The two socket poses bracket the latest 120 Hz damage sample. */
+void
+ArchMelee_DrawHitbox(ncPlayer pl, vector drawOrigin)
+{
+	if (!autocvar_cg_archMeleeHitbox || pl.health <= 0 || pl.anim_top_delay <= 0
+	    || pl.HasVFlags(VFL_INCAPACITATED) || HeroActions_IsGuardActive(pl))
+		return;
+	string attack = pl.GetDefString("hero_melee_weapon");
+	if (attack != "hero_archstiletto_melee") return;
+	float anim = frameforname(pl.modelindex, EntityDef_GetKeyValue(attack, "act_attack"));
+	if (anim < 0 || pl.anim_top != anim) return;
+	float start = stof(EntityDef_GetKeyValue(attack, "melee_hit_delay"));
+	float end = stof(EntityDef_GetKeyValue(attack, "melee_active_end"));
+	/* Def-space attack clock; MeleeGestureSpeed already includes the scale. */
+	float clock = ArchInstall_AttackSpeed(pl);
+	float elapsed = pl.anim_top_time * clock;
+	if (elapsed < start || elapsed > end) return;
+	float radius = max(1, stof(EntityDef_GetKeyValue(attack, "melee_sweep_radius")));
+	entity pose = spawn();
+	pose.modelindex = pl.modelindex;
+	pose.origin = drawOrigin;
+	pose.angles = [0,pl.v_angle[1],0];
+	pose.frame = anim;
+	pose.skeletonindex = skel_create(pl.modelindex);
+	float tagA = gettagindex(pose, EntityDef_GetKeyValue(attack, "melee_sweep_tag_a"));
+	float tagB = gettagindex(pose, EntityDef_GetKeyValue(attack, "melee_sweep_tag_b"));
+	if (tagA > 0 && tagB > 0) {
+		pose.frame1time = max(start, elapsed - 1.0/120.0) * (pl.MeleeGestureSpeed(anim) / clock);
+		skel_build(pose.skeletonindex, pose, pose.modelindex, 0, 0, 0, 1);
+		vector prevA = gettaginfo(pose, tagA), prevB = gettaginfo(pose, tagB);
+		pose.frame1time = elapsed * (pl.MeleeGestureSpeed(anim) / clock);
+		skel_build(pose.skeletonindex, pose, pose.modelindex, 0, 0, 0, 1);
+		vector a = gettaginfo(pose, tagA), b = gettaginfo(pose, tagB);
+		float steps = max(1, ceil(vlen(b-a) / radius));
+		vector extent = [1,1,1] * radius;
+		for (float i = 0; i <= steps; i++) {
+			float u = i / steps;
+			vector from = prevA + (prevB-prevA)*u;
+			vector to = a + (b-a)*u;
+			DebugBox(from, -extent, extent, [0,1,0.25], 0.18);
+			DebugBox((from+to)*0.5, -extent, extent, [0,1,0.25], 0.18);
+			DebugBox(to, -extent, extent, [0,1,0.25], 0.18);
+		}
+	}
+	skel_delete(pose.skeletonindex);
+	remove(pose);
+}
+
+void
+ncPlayer::ClearPoseBlend(void)
+{
+	if (m_poseLastSkeleton) skel_delete(m_poseLastSkeleton);
+	if (m_poseFromSkeleton) skel_delete(m_poseFromSkeleton);
+	m_poseLastSkeleton = m_poseFromSkeleton = 0;
+	m_poseModel = 0;
+	m_poseBlendDuration = 0;
+}
+
+/* Blend from the last displayed pose, including when a transition is interrupted.
+ * Run only in predraw: input replay must never advance or overwrite this history.
+ * The destination clip keeps its real clock; only its visible weight eases in. */
+void
+ncPlayer::RenderPoseBlend(void)
+{
+	if (checkbuiltin(animgraph_active) && skeletonindex && animgraph_active(skeletonindex)) {
+		ClearPoseBlend();
+		return;
+	}
+	float duration = GetDefFloat("anim_blend_locomotion");
+	if (m_animBackend != ANIMATIONMODEL_SKELETAL || !GetDefBool("fullBodyGestures")
+	    || duration <= 0 || health <= 0) {
+		ClearPoseBlend();
+		return;
+	}
+	if (m_poseModel != modelindex || cltime < m_poseLastDraw
+	    || cltime - m_poseLastDraw > 0.5)
+		ClearPoseBlend();
+	m_poseLastDraw = cltime;
+
+	if (HasVFlags(VFL_INCAPACITATED)) {
+		if (m_poseLastSkeleton && skeletonindex)
+			skel_copybones(skeletonindex, m_poseLastSkeleton, 0, 0);
+		m_poseBlendDuration = 0;
+		return;
+	}
+
+	UpdatePlayerAnimation_Skeletal(0.0f);
+	bool gesture = (anim_top_delay > 0 && anim_top != ACTIVITY_NOTFOUND);
+	if (!m_poseLastSkeleton) {
+		m_poseLastSkeleton = skel_create(modelindex);
+		m_poseFromSkeleton = skel_create(modelindex);
+		m_poseModel = modelindex;
+	} else if (frame != m_poseSequence || gesture != m_poseGesture
+	    || (gesture && frame1time + 0.05 < m_poseSampleTime)) {
+		/* Catch same-clip attack restarts too; small network clock corrections
+		 * are not a new gesture. Locomotion loops may wrap or run backwards. */
+		skel_copybones(m_poseFromSkeleton, m_poseLastSkeleton, 0, 0);
+		m_poseBlendStart = cltime;
+		if (gesture)
+			duration = GetDefFloat("anim_blend_attack");
+		else if (m_poseGesture)
+			duration = GetDefFloat("anim_blend_recovery");
+		m_poseBlendDuration = duration;
+	}
+	if (m_poseBlendDuration > 0) {
+		float elapsed = cltime - m_poseBlendStart;
+		/* A late attack snapshot must not postpone its visible contact pose.
+		 * Arch's 140ms entry finishes before either attack's damage window. */
+		if (gesture) elapsed = max(elapsed, frame1time);
+		float weight = PlayerPose_TransitionWeight(elapsed / m_poseBlendDuration);
+		if (weight < 1) {
+			PlayerPose_Blend(skeletonindex, m_poseFromSkeleton, weight);
+		} else {
+			m_poseBlendDuration = 0;
+		}
+	}
+	skel_copybones(m_poseLastSkeleton, skeletonindex, 0, 0);
+	m_poseSequence = frame;
+	m_poseSampleTime = frame1time;
+	m_poseGesture = gesture;
+}
 void
 ncPlayer::UpdatePlayerJaw(float voip_volume)
 {
@@ -1377,17 +1597,23 @@ ncPlayer::predraw(void)
 	bool localplayer = false;
 	bool remoteVisualExtrapolation = false;
 	vector remoteRenderOrigin = origin;
+	float savedDrawFlags = drawflags;
+
+	/* Prediction must see the same challenger collision mask as the server. */
+	ArchChallengers_UpdateCollision(this);
 
 	ncPlayer cl = (ncPlayer)pSeat->m_ePlayer;
 
 	/* figure out if this is the local player. it's either us or us spectating */
-	if (Client_IsSpectator(cl)) {
+	if (isdemo() == 2) {
+		localplayer = (entnum == player_localentnum);
+	} else if (Client_IsSpectator(cl)) {
 		ncSpectator spec = (ncSpectator)pSeat->m_ePlayer;
 		if (entnum == spec.m_spectatingEntity && spec.m_spectatingMode == SPECMODE_FIRSTPERSON) {
 			localplayer = true;
 		}
 	} else {
-		if (entnum == player_localentnum) {
+		if (entnum == player_localnum + 1) {
 			localplayer = true;
 		}
 	}
@@ -1400,9 +1626,9 @@ ncPlayer::predraw(void)
 	/* make sure we're enabling shadow rendering on us! */
 	effects &= ~EF_NOSHADOW;
 
-	/* if this player is not the local player, then physics aren't being run on them
-      so we need to advance their animation manually */
-	if (entnum != player_localentnum) {
+	/* Demo seats never run player prediction, including the recorder's slot.
+	 * Advance its pose here just like any other network-driven player. */
+	if (isdemo() || entnum != player_localnum + 1) {
 		/* Never call Physics_Run here. It mutates the network entity's origin and
 		 * lets a blocked server player with attempted velocity fly away on an
 		 * observer until another PLAYER_ORIGIN delta arrives. Extrapolate only the
@@ -1420,10 +1646,20 @@ ncPlayer::predraw(void)
 
 		/* advance animation, normally done in player physics */
 		UpdatePlayerAnimation(clframetime);
+	} else if (health > 0 && !HasVFlags(VFL_INCAPACITATED)
+		&& m_animBackend == ANIMATIONMODEL_SKELETAL && GetDefBool("fullBodyGestures")
+		&& anim_top_delay > 0.0f && anim_top != ACTIVITY_NOTFOUND) {
+		/* Owner prediction rolls angles back after each view, but a render
+		 * frame need not contain a new input packet to rebuild the pose.
+		 * Refresh full-body attacks even on those frames, so stale movement
+		 * yaw cannot alternate with aim yaw. Sample only: physics owns clocks. */
+		UpdatePlayerAnimation_Skeletal(0.0f);
 	}
 
-	/* Advance runtime .animgraph once per render frame for both local and remote players. */
+	/* Advance pose blending / runtime .animgraph once per render frame for both local and remote players. */
+	RenderPoseBlend();
 	UpdatePlayerAnimGraph(clframetime);
+	ArchMelee_DrawHitbox(this, remoteVisualExtrapolation ? remoteRenderOrigin : origin);
 
 	/* looping idle noise */
 	if (sndindex_idle != 0) {
@@ -1445,6 +1681,7 @@ ncPlayer::predraw(void)
 
 	/* apply any necessary filters from ncRenderableEntity */
 	RenderFXPass();
+	ArchBoss_ApplyRenderScale(this);
 
 	/* the player's colours, as a tint (only over plain rendering) */
 	if (GetRenderMode() == RM_NORMAL)
@@ -1452,6 +1689,8 @@ ncPlayer::predraw(void)
 
 	/* apply any fire effects, if we're burning (we're of type ncSurfacePropEntity that can burn) */
 	RenderFire();
+	HeroGuardFX_Draw(this, remoteVisualExtrapolation ? remoteRenderOrigin : origin);
+	FrozenGlints_Queue(this, remoteVisualExtrapolation ? remoteRenderOrigin : origin);
 
 	/* if we're inside of a vehicle, it may want to hide or show us regardless */
 	if (localplayer && HasVFlags(VFL_INVEHICLE)) {
@@ -1484,7 +1723,7 @@ ncPlayer::predraw(void)
 			m_activeWeapon.ClientFX(true);
 
 		/* force drawing us if it's our local player and we're meant to show */
-		if (entnum == player_localentnum)
+		if (entnum == player_localnum + 1)
 			g_view.SetDrawLocalPlayer(true);
 
 	} else { /* we're doing first person stuff */
@@ -1496,7 +1735,7 @@ ncPlayer::predraw(void)
 		UpdatePlayerAttachments(true);
 
 		/* this is here just to make sure our view hides us if it's the local player */
-		if (entnum == player_localentnum)
+		if (entnum == player_localnum + 1)
 			g_view.SetDrawLocalPlayer(false);
 	}
 
@@ -1513,6 +1752,19 @@ ncPlayer::predraw(void)
 		p_model.entnum = 0;
 	}
 
+	DirgeAxeTrail_Update(this, this, remoteVisualExtrapolation ? remoteRenderOrigin : origin,
+		false, autocvar_pm_thirdPerson == TRUE || !localplayer);
+
+	ArchBossEyes_Queue(this, remoteVisualExtrapolation ? remoteRenderOrigin : origin,
+		autocvar_pm_thirdPerson == TRUE || !localplayer);
+	JulietChargeFX_Queue(this, this, remoteVisualExtrapolation ? remoteRenderOrigin : origin,
+		false, autocvar_pm_thirdPerson == TRUE || !localplayer);
+
+	StilettoOnionFX_Draw(this, remoteVisualExtrapolation ? remoteRenderOrigin : origin,
+		autocvar_pm_thirdPerson == TRUE || !localplayer);
+	HeroGrooveLabel_Queue(this, remoteVisualExtrapolation ? remoteRenderOrigin : origin,
+		autocvar_pm_thirdPerson == TRUE || !localplayer);
+
 	/* this needs to be called absolutely last */
 	/* we're calling this so that the shadow can still be drawn */
 	if (GetRenderMode() != RM_DONTRENDER) {
@@ -1523,21 +1775,34 @@ ncPlayer::predraw(void)
 		if (remoteVisualExtrapolation) {
 			origin = remoteRenderOrigin;
 		}
-		addentity(this);
+		HeroCel_AddEntity(this);
+		HeroGuardFX_DrawModel(this, this);
+		ArchLungeFX_DrawModel(this);
+		JulietReloadFX_DrawModel(this, this);
+		ArchBoss_DrawOutline(this);
 		origin = authoritativeOrigin;
 	}
 
+	drawflags = savedDrawFlags;
 	return (PREDRAW_NEXT);
 }
 
 void
 ncPlayer::postdraw(void)
 {
+	HeroGrooveLabel_Draw(this);
 }
 
 void
 ncPlayer::OnRemoveEntity(void)
 {
+	ClearPoseBlend();
+	DirgeAxeTrail_Clear(this);
+	ArchBossEyes_Clear(this);
+	StilettoOnionFX_Clear(this);
+	if (m_guardFXModel)
+		remove(m_guardFXModel);
+	m_guardFXModel = __NULL__;
 	if (p_model)
 		p_model.Destroy();
 
@@ -1610,7 +1875,7 @@ ncPlayer::UpdateAliveCam(void)
 
 		if (veh.UpdateView)
 			veh.UpdateView();
-	} else if (health) {
+	} else if (!IsDead()) {
 		if (autocvar_pm_thirdPerson == TRUE) {
 			float dist;
 			float side;
@@ -1673,6 +1938,13 @@ ncPlayer::ClientInputFrame(void)
 	}
 	if (pSeat->m_iInputHeroTool == true) {
 		input_buttons |= INPUT_HERO_TOOL;
+	}
+	/* The server expires guard after 1.5 seconds without a held-input update.
+	 * Refresh from input processing, never from visual rendering/prediction. */
+	if (pSeat->m_iInputHeroGuard && health > 0 && m_julietDashRecovery <= 0.0f
+	    && cltime >= pSeat->m_flHeroGuardRefresh) {
+		localcmd("cmd hero_guard 1\n");
+		pSeat->m_flHeroGuardRefresh = cltime + 0.4;
 	}
 	if (pSeat->m_iInputReload == true) {
 		input_buttons |= INPUT_RELOAD;
@@ -1845,6 +2117,7 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_FLOAT(m_timeUntilNextIdle, PLAYER_TIMINGS)
 	READENTITY_FLOAT(m_timeUntilReloaded, PLAYER_TIMINGS)
 	READENTITY_FLOAT(m_heroMeleeHolster, PLAYER_TIMINGS)
+	READENTITY_FLOAT(m_heroMeleeCooldown, PLAYER_TIMINGS)
 	READENTITY_ENTNUM(vehicle_entnum, PLAYER_VEHICLE)
 	READENTITY_BYTE(m_spectatingEntity, PLAYER_SPECTATE)
 	READENTITY_BYTE(m_spectatingMode, PLAYER_SPECTATE)
@@ -1871,18 +2144,39 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_FLOAT(m_stilettoAirTime, PLAYER_STILETTO)
 	READENTITY_INT(m_stilettoPunishState, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoPunishTime, PLAYER_STILETTO)
-	READENTITY_INT(m_stilettoLungeCharging, PLAYER_STILETTO)
-	READENTITY_FLOAT(m_stilettoLungeCharge, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoBackstabSlowTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_julietOrbDebuffTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_julietOrbInside, PLAYER_STILETTO)
+	READENTITY_INT(m_stilettoLungeCharging, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_stilettoLungeCharge, PLAYER_HERO_ACTIONS)
 	READENTITY_FLOAT(m_stilettoLungeSeqStrength, PLAYER_STILETTO)
 	READENTITY_INT(m_stilettoLungeFlight, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoLungeCooldown, PLAYER_STILETTO)
 	READENTITY_INT(m_stilettoLungeLaunch, PLAYER_STILETTO)
+	READENTITY_INT(m_archSlam, PLAYER_STILETTO)
+	READENTITY_INT(m_archInstallMode, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_archInstall, PLAYER_HERO_ACTIONS)
 	READENTITY_INT(m_stilettoPrevButtons, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoDoubleJumpCharges, PLAYER_STILETTO)
-	READENTITY_FLOAT(m_julietChargeLevel, PLAYER_STILETTO)
-	READENTITY_INT(m_julietCharging, PLAYER_STILETTO)
-	READENTITY_FLOAT(m_julietDashRecovery, PLAYER_STILETTO)
+	/* Visible charge growth must survive the remote PLAYER_STILETTO filter. */
+	READENTITY_FLOAT(m_julietChargeLevel, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_julietStoredCharge, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_julietReloadSequence, PLAYER_HERO_ACTIONS)
+	/* Remote animation selection needs these even without owner prediction. */
+	READENTITY_INT(m_julietCharging, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_julietDashRecovery, PLAYER_HERO_ACTIONS)
 	READENTITY_INT(m_julietMoveLatch, PLAYER_STILETTO)
+
+	READENTITY_INT(m_stilettoEchoSequence, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_stilettoEchoKind, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_heroWarpTime, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_heroWarpRecovery, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_heroWarpStart[0], PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_heroWarpStart[1], PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_heroWarpStart[2], PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_heroWarpDestination[0], PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_heroWarpDestination[1], PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_heroWarpDestination[2], PLAYER_HERO_ACTIONS)
 
 	READENTITY_INT(m_heroGuardState, PLAYER_HERO_ACTIONS)
 	READENTITY_INT(m_heroWeaponMode, PLAYER_HERO_ACTIONS)
@@ -1891,11 +2185,14 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_INT(m_heroGuardHPMax, PLAYER_HERO_ACTIONS)
 	READENTITY_INT(m_drive, PLAYER_HERO_ACTIONS)
 	READENTITY_INT(m_driveMax, PLAYER_HERO_ACTIONS)
-	READENTITY_INT(m_ex, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_ex, PLAYER_HERO_ACTIONS)
 	READENTITY_INT(m_exMax, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_heroGrooveActionSequence, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_heroGrooveActionKind, PLAYER_HERO_ACTIONS)
+	HeroGrooveLabel_Receive(this, isNew);
 
 	/* we only really care about the declclass for decl lookups.
-	 * Always sync from entityDefID when present — CSQC prediction overwrites
+	 * Always sync from entityDefID when present â€” CSQC prediction overwrites
 	 * anim_bottom from m_act*, and IQM has no HL activity codes to fall back on. */
 	if (entityDefID != 0) {
 		string fromNet = EntityDef_NameFromNetID(entityDefID);
@@ -1907,7 +2204,15 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 		if (modelScale <= 0.0f) {
 			modelScale = 1.0f;
 		}
-		SetScale(modelScale);
+		/* Player model scale is visual. SetScale() would replace the received
+		 * collision hull using stale (often zero) m_internalMins/Maxs. */
+		scale = modelScale;
+	}
+	if (isNew || (flChanged & PLAYER_MODELINDEX)) {
+		_UpdateGeomset();
+		ClearPoseBlend();
+		StilettoOnionFX_Clear(this);
+		m_onionInitialized = false;
 	}
 	if (flChanged & PLAYER_MODELINDEX) {
 		if (skeletonindex) {
@@ -1976,7 +2281,7 @@ ncPlayer::PredictPreFrame(void)
 	}
 
 	/* Same race as ProcessInput: findfloat can hit a weapon whose ReceiveEntity
-	   set _isItem before spawnfunc filled the CSQC vtable — PredictPreFrame null. */
+	   set _isItem before spawnfunc filled the CSQC vtable â€” PredictPreFrame null. */
 	for (ncItem items = __NULL__; (items = (ncItem)findfloat(items, ::_isItem, true));) {
 		if (!wasfreed(items) && items.PredictPreFrame) {
 			items.PredictPreFrame();
@@ -2021,6 +2326,7 @@ ncPlayer::PredictPreFrame(void)
 	SAVE_STATE(m_timeUntilNextIdle)
 	SAVE_STATE(m_timeUntilReloaded)
 	SAVE_STATE(m_heroMeleeHolster)
+	SAVE_STATE(m_heroMeleeCooldown)
 	SAVE_STATE(vehicle_entnum)
 	SAVE_STATE(m_spectatingEntity)
 	SAVE_STATE(m_spectatingMode)
@@ -2044,19 +2350,32 @@ ncPlayer::PredictPreFrame(void)
 	SAVE_STATE(m_stilettoAirStallCharges)
 	SAVE_STATE(m_stilettoAirStallTime)
 	SAVE_STATE(m_stilettoDashAddVel)
+	SAVE_STATE(m_stilettoEchoSequence)
+	SAVE_STATE(m_stilettoEchoKind)
+	SAVE_STATE(m_heroWarpTime)
+	SAVE_STATE(m_heroWarpRecovery)
+	SAVE_STATE(m_heroWarpStart)
+	SAVE_STATE(m_heroWarpDestination)
+
 	SAVE_STATE(m_stilettoParryTime)
 	SAVE_STATE(m_stilettoAirTime)
 	SAVE_STATE(m_stilettoPunishState)
 	SAVE_STATE(m_stilettoPunishTime)
+	SAVE_STATE(m_stilettoBackstabSlowTime)
+	SAVE_STATE(m_julietOrbDebuffTime)
+	SAVE_STATE(m_julietOrbInside)
 	SAVE_STATE(m_stilettoLungeCharging)
 	SAVE_STATE(m_stilettoLungeCharge)
 	SAVE_STATE(m_stilettoLungeSeqStrength)
 	SAVE_STATE(m_stilettoLungeFlight)
 	SAVE_STATE(m_stilettoLungeCooldown)
 	SAVE_STATE(m_stilettoLungeLaunch)
+	SAVE_STATE(m_archSlam)
 	SAVE_STATE(m_stilettoPrevButtons)
 	SAVE_STATE(m_stilettoDoubleJumpCharges)
 	SAVE_STATE(m_julietChargeLevel)
+	SAVE_STATE(m_julietStoredCharge)
+	SAVE_STATE(m_julietReloadSequence)
 	SAVE_STATE(m_julietCharging)
 	SAVE_STATE(m_julietDashRecovery)
 	SAVE_STATE(m_julietMoveLatch)
@@ -2106,6 +2425,7 @@ ncPlayer::PredictPostFrame(void)
 	ROLL_BACK(m_timeUntilNextIdle)
 	ROLL_BACK(m_timeUntilReloaded)
 	ROLL_BACK(m_heroMeleeHolster)
+	ROLL_BACK(m_heroMeleeCooldown)
 	ROLL_BACK(m_spectatingEntity)
 	ROLL_BACK(m_spectatingMode)
 	ROLL_BACK(m_spectatingFlags)
@@ -2127,19 +2447,32 @@ ncPlayer::PredictPostFrame(void)
 	ROLL_BACK(m_stilettoAirStallCharges)
 	ROLL_BACK(m_stilettoAirStallTime)
 	ROLL_BACK(m_stilettoDashAddVel)
+	ROLL_BACK(m_stilettoEchoSequence)
+	ROLL_BACK(m_stilettoEchoKind)
+	ROLL_BACK(m_heroWarpTime)
+	ROLL_BACK(m_heroWarpRecovery)
+	ROLL_BACK(m_heroWarpStart)
+	ROLL_BACK(m_heroWarpDestination)
+
 	ROLL_BACK(m_stilettoParryTime)
 	ROLL_BACK(m_stilettoAirTime)
 	ROLL_BACK(m_stilettoPunishState)
 	ROLL_BACK(m_stilettoPunishTime)
+	ROLL_BACK(m_stilettoBackstabSlowTime)
+	ROLL_BACK(m_julietOrbDebuffTime)
+	ROLL_BACK(m_julietOrbInside)
 	ROLL_BACK(m_stilettoLungeCharging)
 	ROLL_BACK(m_stilettoLungeCharge)
 	ROLL_BACK(m_stilettoLungeSeqStrength)
 	ROLL_BACK(m_stilettoLungeFlight)
 	ROLL_BACK(m_stilettoLungeCooldown)
 	ROLL_BACK(m_stilettoLungeLaunch)
+	ROLL_BACK(m_archSlam)
 	ROLL_BACK(m_stilettoPrevButtons)
 	ROLL_BACK(m_stilettoDoubleJumpCharges)
 	ROLL_BACK(m_julietChargeLevel)
+	ROLL_BACK(m_julietStoredCharge)
+	ROLL_BACK(m_julietReloadSequence)
 	ROLL_BACK(m_julietCharging)
 	ROLL_BACK(m_julietDashRecovery)
 	ROLL_BACK(m_julietMoveLatch)
@@ -2224,6 +2557,7 @@ ncPlayer::Save(float handle)
 	SaveFloat(handle, "m_timeUntilNextIdle", m_timeUntilNextIdle);
 	SaveFloat(handle, "m_timeUntilReloaded", m_timeUntilReloaded);
 	SaveFloat(handle, "m_heroMeleeHolster", m_heroMeleeHolster);
+	SaveFloat(handle, "m_heroMeleeCooldown", m_heroMeleeCooldown);
 	SaveFloat(handle, "m_weaponAnimTime", m_weaponAnimTime);
 	SaveInt(handle, "m_friendlyFireDamageDealt", m_friendlyFireDamageDealt);
 	SaveInt(handle, "m_underwaterDamageDealt", m_underwaterDamageDealt);
@@ -2248,19 +2582,29 @@ ncPlayer::Save(float handle)
 	SaveFloat(handle, "m_stilettoAirStallCharges", m_stilettoAirStallCharges);
 	SaveFloat(handle, "m_stilettoAirStallTime", m_stilettoAirStallTime);
 	SaveVector(handle, "m_stilettoDashAddVel", m_stilettoDashAddVel);
+	SaveInt(handle, "m_stilettoEchoSequence", m_stilettoEchoSequence);
+	SaveInt(handle, "m_stilettoEchoKind", m_stilettoEchoKind);
 	SaveFloat(handle, "m_stilettoParryTime", m_stilettoParryTime);
 	SaveFloat(handle, "m_stilettoAirTime", m_stilettoAirTime);
 	SaveInt(handle, "m_stilettoPunishState", m_stilettoPunishState);
 	SaveFloat(handle, "m_stilettoPunishTime", m_stilettoPunishTime);
+	SaveFloat(handle, "m_stilettoBackstabSlowTime", m_stilettoBackstabSlowTime);
+	SaveFloat(handle, "m_julietOrbDebuffTime", m_julietOrbDebuffTime);
+	SaveFloat(handle, "m_julietOrbInside", m_julietOrbInside);
 	SaveInt(handle, "m_stilettoLungeCharging", m_stilettoLungeCharging);
 	SaveFloat(handle, "m_stilettoLungeCharge", m_stilettoLungeCharge);
 	SaveFloat(handle, "m_stilettoLungeSeqStrength", m_stilettoLungeSeqStrength);
 	SaveInt(handle, "m_stilettoLungeFlight", m_stilettoLungeFlight);
 	SaveFloat(handle, "m_stilettoLungeCooldown", m_stilettoLungeCooldown);
 	SaveInt(handle, "m_stilettoLungeLaunch", m_stilettoLungeLaunch);
+	SaveInt(handle, "m_archSlam", m_archSlam);
+	SaveInt(handle, "m_archInstallMode", m_archInstallMode);
+	SaveInt(handle, "m_archInstall", m_archInstall);
 	SaveInt(handle, "m_stilettoPrevButtons", m_stilettoPrevButtons);
 	SaveFloat(handle, "m_stilettoDoubleJumpCharges", m_stilettoDoubleJumpCharges);
 	SaveFloat(handle, "m_julietChargeLevel", m_julietChargeLevel);
+	SaveFloat(handle, "m_julietStoredCharge", m_julietStoredCharge);
+	SaveInt(handle, "m_julietReloadSequence", m_julietReloadSequence);
 	SaveInt(handle, "m_julietCharging", m_julietCharging);
 	SaveFloat(handle, "m_julietDashRecovery", m_julietDashRecovery);
 	SaveInt(handle, "m_julietMoveLatch", m_julietMoveLatch);
@@ -2342,6 +2686,9 @@ ncPlayer::Restore(string keyName, string setValue)
 	case "m_timeUntilReloaded":
 		m_timeUntilReloaded = ReadFloat(setValue);
 		break;
+	case "m_heroMeleeCooldown":
+		m_heroMeleeCooldown = ReadFloat(setValue);
+		break;
 	case "m_heroMeleeHolster":
 		m_heroMeleeHolster = ReadFloat(setValue);
 		break;
@@ -2414,6 +2761,12 @@ ncPlayer::Restore(string keyName, string setValue)
 	case "m_stilettoAirStallTime":
 		m_stilettoAirStallTime = ReadFloat(setValue);
 		break;
+	case "m_stilettoEchoSequence":
+		m_stilettoEchoSequence = ReadInt(setValue);
+		break;
+	case "m_stilettoEchoKind":
+		m_stilettoEchoKind = ReadInt(setValue);
+		break;
 	case "m_stilettoDashAddVel":
 		m_stilettoDashAddVel = ReadVector(setValue);
 		break;
@@ -2425,6 +2778,15 @@ ncPlayer::Restore(string keyName, string setValue)
 		break;
 	case "m_stilettoPunishState":
 		m_stilettoPunishState = ReadInt(setValue);
+		break;
+	case "m_julietOrbInside":
+		m_julietOrbInside = ReadFloat(setValue);
+		break;
+	case "m_julietOrbDebuffTime":
+		m_julietOrbDebuffTime = ReadFloat(setValue);
+		break;
+	case "m_stilettoBackstabSlowTime":
+		m_stilettoBackstabSlowTime = ReadFloat(setValue);
 		break;
 	case "m_stilettoPunishTime":
 		m_stilettoPunishTime = ReadFloat(setValue);
@@ -2447,6 +2809,15 @@ ncPlayer::Restore(string keyName, string setValue)
 	case "m_stilettoLungeLaunch":
 		m_stilettoLungeLaunch = ReadInt(setValue);
 		break;
+	case "m_archSlam":
+		m_archSlam = ReadInt(setValue);
+		break;
+	case "m_archInstallMode":
+		m_archInstallMode = ReadInt(setValue);
+		break;
+	case "m_archInstall":
+		m_archInstall = ReadInt(setValue);
+		break;
 	case "m_stilettoPrevButtons":
 		m_stilettoPrevButtons = ReadInt(setValue);
 		break;
@@ -2455,6 +2826,12 @@ ncPlayer::Restore(string keyName, string setValue)
 		break;
 	case "m_julietChargeLevel":
 		m_julietChargeLevel = ReadFloat(setValue);
+		break;
+	case "m_julietStoredCharge":
+		m_julietStoredCharge = ReadFloat(setValue);
+		break;
+	case "m_julietReloadSequence":
+		m_julietReloadSequence = ReadInt(setValue);
 		break;
 	case "m_julietCharging":
 		m_julietCharging = ReadInt(setValue);
@@ -2490,6 +2867,38 @@ void
 ncPlayer::Input(entity eAct, string strInput, string strData)
 {
 	switch (strInput) {
+	case "Incapacitate":
+		/* Rules call this inside PlayerDeath, before normal death teardown. */
+		HeroActions_Reset(this);
+#ifdef SERVER
+		HeroActions_FillEXOnDeath(this);
+#endif
+		Grapple_BreakFromHit(this);
+		Juliet_ChargeReset(this);
+		Extinguish();
+		AddVFlags(VFL_INCAPACITATED);
+		SetHealth(0);
+		SetVelocity(g_vec_null);
+		SetMovetype(MOVETYPE_NONE);
+		MakeInvulnerable();
+		/* The client adds an ice-white guard-style tint and thick silhouette. */
+		SetRenderMode(RM_NORMAL);
+		SetRenderColor([255, 255, 255]);
+		SetRenderAmt(255);
+		SetRenderFX(RFX_NORMAL);
+		nextthink = 0;
+		StopSound(CHAN_WEAPON, true);
+		userinfo.SetInteger(this, "*ft_frozen", 1);
+		SendFlags = UPDATE_ALL;
+		break;
+	case "Revive":
+		if (HasVFlags(VFL_INCAPACITATED)) {
+			MakePlayer();
+			/* Same position, hero and inventory. A brief grace window prevents
+			 * a shot already in flight from immediately undoing the rescue. */
+			m_stilettoInvulnEnd = time + 1.0f;
+		}
+		break;
 	case "Kill":
 		ncDict damageDecl = spawn(ncDict);
 		damageDecl.AddKey("damage", itos(1000));
@@ -2520,6 +2929,9 @@ for the first time before selecting a loadout or something.
 void
 ncPlayer::MakeTempSpectator(void)
 {
+	RemoveVFlags(VFL_INCAPACITATED);
+	userinfo.SetString(this, "*ft_frozen", "");
+	userinfo.SetString(this, "*ft_thaw", "");
 #ifdef SERVER
 	if (autocvar_g_weaponDebug) {
 		printf("SVVMDBG MakeTempSpectator class=%S hp=%g active=%g inventory=%g\n",
@@ -2558,7 +2970,7 @@ ncPlayer::Pain(entity inflictor, entity attacker, int damagePoints, vector dir, 
 {
 #ifdef SERVER
 	/* TF2 DamageEffect + PainSound: flesh impact then grunt.
-	 * Play by literal name — Actor snd_* fields stay empty when
+	 * Play by literal name â€” Actor snd_* fields stay empty when
 	 * ReloadCachedAttributes ran before the hero def was live. */
 	if (m_heroGuardState) {
 		StartSoundDef("Player.BlockImpact", CHAN_AUTO, true);
@@ -2567,13 +2979,22 @@ ncPlayer::Pain(entity inflictor, entity attacker, int damagePoints, vector dir, 
 		StartSoundDef("Player.Pain", CHAN_VOICE, true);
 	}
 
-	/* fixed intense view punch for melee-weight hits — snaps the head
+	/* fixed intense view punch for melee-weight hits â€” snaps the head
 	 * back then springs to neutral via the pmove spring system. */
 	m_punchAngle[0] = -7;
 	m_punchAngle[1] = 0;
 	m_punchAngle[2] = 1.5;
 	m_punchVelocity[0] = 20;
 	m_punchVelocity[2] = -3;
+
+	/* The arena boss has no post-hit immunity or immunity flash. An active
+	 * Install owns the render look (arch_install.qc), so leave it alone. */
+	if (GetDefFloat("stiletto_arch_boss")) {
+		if (m_archInstall == ARCH_INSTALL_NONE) {
+			ClearInvulnFlash();
+		}
+		return;
+	}
 
 	/* Keep the model translucent for the entire invulnerability window so
 	 * other players can see the target is briefly immune.  RFX_FASTPULSE
@@ -2601,8 +3022,18 @@ void
 ncPlayer::Death(entity inflictor, entity attacker, int damagePoints, vector dir, vector absImpactPos, int hitBody)
 {
 #ifdef SERVER
+	HeroActions_FillEXOnDeath(this);
+	/* A dying boss drops whoever it was carrying, and any Install. */
+	ArchSlam_Release(this);
+	ArchInstall_Clear(this);
+	HeroActions_WarpknifeClear(this);
 	/* Lethal hits skip Pain(), so play the flesh impact here too. */
 	StartSoundDef("Player.FleshImpact", CHAN_AUTO, true);
+	/* Read the current hero def; cached Actor sounds can predate hero selection. */
+	string deathSound = GetDefString("snd_death");
+	if (STRING_SET(deathSound)) {
+		StartSoundDef(deathSound, CHAN_VOICE, true);
+	}
 #endif
 	bool gibbed = false;
 
@@ -2699,6 +3130,14 @@ Player_ApplyChosenModel(ncPlayer pl)
 void
 ncPlayer::MakePlayer(void)
 {
+#ifdef SERVER
+	HeroActions_WarpknifeClear(this);
+	m_heroWarpNextTime = m_heroWarpReloadEnd = 0;
+#endif
+	RemoveVFlags(VFL_INCAPACITATED);
+	userinfo.SetString(this, "*ft_frozen", "");
+	userinfo.SetString(this, "*ft_thaw", "");
+	SetRenderColor([255, 255, 255]);
 	AddFlags(FL_CLIENT);
 	RemoveVFlags(VFL_FAKESPEC);
 	Unspectate();
@@ -2734,8 +3173,9 @@ ncPlayer::MakePlayer(void)
 	float modelScale = GetSpawnFloat("modelscale");
 	if (modelScale <= 0)
 		modelScale = 1.0f;
-	SetScale(modelScale);
-	/* Hull must come from pmove vars — calling GetStanding* with a null
+	/* Pmove owns the collision hull independently of visual model size. */
+	scale = modelScale;
+	/* Hull must come from pmove vars â€” calling GetStanding* with a null
 	 * m_pmoveVars links a zero clip box. Remotes then walk through us while
 	 * we still collide with them (our traces use field mins; theirs hit our
 	 * linked size). */
@@ -2743,9 +3183,9 @@ ncPlayer::MakePlayer(void)
 		_UpdatePMoveVars();
 	}
 	Physics_SetViewParms();
-	SetSize(m_pmoveVars.GetStandingMins(), m_pmoveVars.GetStandingMaxs());
+	setsize(this, m_pmoveVars.GetStandingMins(), m_pmoveVars.GetStandingMaxs());
 
-	/* Resolve act_* → sequence indices now that modelindex is valid. Must run
+	/* Resolve act_* â†’ sequence indices now that modelindex is valid. Must run
 	 * for ANIMATIONMODEL_SKELETAL too (CSO alice2-family + IQM); skipping left
 	 * m_actWalk/etc at 0 so gait always picked sequence 0 (idle). */
 	RefreshPlayerAnimations();
@@ -2755,9 +3195,15 @@ ncPlayer::MakePlayer(void)
 	userinfo.SetBool(this, "*dead", false);
 
 #ifdef SERVER
+	/* Hero selection happens after worldspawn's entityDef precache pass. */
+	string deathSound = GetDefString("snd_death");
+	if (STRING_SET(deathSound)) {
+		precache.Sound(deathSound);
+	}
 	/* reset combat-reaction state and read the Arch flag from the hero def */
 	Stiletto_Combat_Respawn(this);
 	HeroActions_InitResources(this);
+	ArchInstall_Respawn(this);
 	HeroActions_EnsureMeleeWeapon(this);
 	Juliet_ChargeReset(this);
 #endif
@@ -2783,9 +3229,26 @@ ncPlayer::EvaluateEntity(void)
 	} else {
 		hudStatClip = -1i;
 	}
-	hudStatReload = m_timeUntilReloaded;
+	if (hudReloadWeapon && hudReloadWeapon == m_activeWeapon) {
+		hudStatReload = max(0, hudReloadEnd - time);
+	} else {
+		hudStatReload = 0;
+	}
 	hudStatCharges = m_stilettoGrappleCharges;
 	hudStatMaxHealth = max_health;
+	/* Use the same cooldown gates as the signature tool actions. */
+	hudStatAbilityCooldown = 0;
+	string hudTool = GetDefString("hero_tool");
+	if (hudTool == "warpknife") {
+		float warpReady = m_heroWarpNextTime;
+		if (!m_heroWarpKnife || wasfreed(m_heroWarpKnife)
+			|| ((ncProjectile)m_heroWarpKnife).removed) {
+			warpReady = max(warpReady, m_heroWarpReloadEnd);
+		}
+		hudStatAbilityCooldown = max(0, warpReady - time);
+	} else if (hudTool == "lunge") {
+		hudStatAbilityCooldown = max(0, m_stilettoLungeCooldown);
+	}
 
 	if (autocvar_g_weaponDebug && m_activeWeapon != m_activeWeapon_net) {
 		printf("SVVMDBG publish weapon old=%g new=%g class=%S hp=%g fake=%g\n",
@@ -2859,6 +3322,7 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_FIELD(m_timeUntilNextIdle, PLAYER_TIMINGS)
 	EVALUATE_FIELD(m_timeUntilReloaded, PLAYER_TIMINGS)
 	EVALUATE_FIELD(m_heroMeleeHolster, PLAYER_TIMINGS)
+	EVALUATE_FIELD(m_heroMeleeCooldown, PLAYER_TIMINGS)
 	EVALUATE_FIELD(vehicle, PLAYER_VEHICLE)
 	EVALUATE_FIELD(m_spectatingEntity, PLAYER_SPECTATE)
 	EVALUATE_FIELD(m_spectatingMode, PLAYER_SPECTATE)
@@ -2885,18 +3349,33 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_FIELD(m_stilettoAirTime, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoPunishState, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoPunishTime, PLAYER_STILETTO)
-	EVALUATE_FIELD(m_stilettoLungeCharging, PLAYER_STILETTO)
-	EVALUATE_FIELD(m_stilettoLungeCharge, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoBackstabSlowTime, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_julietOrbDebuffTime, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_julietOrbInside, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoLungeCharging, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_stilettoLungeCharge, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_stilettoLungeSeqStrength, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoLungeFlight, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoLungeCooldown, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoLungeLaunch, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_archSlam, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_archInstallMode, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archInstall, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_stilettoPrevButtons, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoDoubleJumpCharges, PLAYER_STILETTO)
-	EVALUATE_FIELD(m_julietChargeLevel, PLAYER_STILETTO)
-	EVALUATE_FIELD(m_julietCharging, PLAYER_STILETTO)
-	EVALUATE_FIELD(m_julietDashRecovery, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_julietChargeLevel, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_julietStoredCharge, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_julietReloadSequence, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_julietCharging, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_julietDashRecovery, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_julietMoveLatch, PLAYER_STILETTO)
+
+	EVALUATE_FIELD(m_stilettoEchoSequence, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_stilettoEchoKind, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_heroWarpTime, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_heroWarpRecovery, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_heroWarpStart, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_heroWarpDestination, PLAYER_HERO_ACTIONS)
 
 	EVALUATE_FIELD(m_heroGuardState, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_heroWeaponMode, PLAYER_HERO_ACTIONS)
@@ -2907,6 +3386,8 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_FIELD(m_driveMax, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_ex, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_exMax, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_heroGrooveActionSequence, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_heroGrooveActionKind, PLAYER_HERO_ACTIONS)
 
 	for (int i = 0i; i < MAX_AMMO_TYPES; i++) {
 		EVALUATE_VECTOR(m_ammoTypes, i, PLAYER_AMMOTYPES)
@@ -3011,6 +3492,7 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_FLOAT(m_timeUntilNextIdle, PLAYER_TIMINGS)
 	SENDENTITY_FLOAT(m_timeUntilReloaded, PLAYER_TIMINGS)
 	SENDENTITY_FLOAT(m_heroMeleeHolster, PLAYER_TIMINGS)
+	SENDENTITY_FLOAT(m_heroMeleeCooldown, PLAYER_TIMINGS)
 	SENDENTITY_ENTITY(vehicle, PLAYER_VEHICLE)
 	SENDENTITY_BYTE(m_spectatingEntity, PLAYER_SPECTATE)
 	SENDENTITY_BYTE(m_spectatingMode, PLAYER_SPECTATE)
@@ -3038,18 +3520,37 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_FLOAT(m_stilettoAirTime, PLAYER_STILETTO)
 	SENDENTITY_INT(m_stilettoPunishState, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoPunishTime, PLAYER_STILETTO)
-	SENDENTITY_INT(m_stilettoLungeCharging, PLAYER_STILETTO)
-	SENDENTITY_FLOAT(m_stilettoLungeCharge, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoBackstabSlowTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_julietOrbDebuffTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_julietOrbInside, PLAYER_STILETTO)
+	SENDENTITY_INT(m_stilettoLungeCharging, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_stilettoLungeCharge, PLAYER_HERO_ACTIONS)
 	SENDENTITY_FLOAT(m_stilettoLungeSeqStrength, PLAYER_STILETTO)
 	SENDENTITY_INT(m_stilettoLungeFlight, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoLungeCooldown, PLAYER_STILETTO)
 	SENDENTITY_INT(m_stilettoLungeLaunch, PLAYER_STILETTO)
+	SENDENTITY_INT(m_archSlam, PLAYER_STILETTO)
+	SENDENTITY_INT(m_archInstallMode, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_archInstall, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_stilettoPrevButtons, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoDoubleJumpCharges, PLAYER_STILETTO)
-	SENDENTITY_FLOAT(m_julietChargeLevel, PLAYER_STILETTO)
-	SENDENTITY_INT(m_julietCharging, PLAYER_STILETTO)
-	SENDENTITY_FLOAT(m_julietDashRecovery, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_julietChargeLevel, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_julietStoredCharge, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_julietReloadSequence, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_julietCharging, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_julietDashRecovery, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_julietMoveLatch, PLAYER_STILETTO)
+
+	SENDENTITY_INT(m_stilettoEchoSequence, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_stilettoEchoKind, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_heroWarpTime, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_heroWarpRecovery, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_heroWarpStart[0], PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_heroWarpStart[1], PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_heroWarpStart[2], PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_heroWarpDestination[0], PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_heroWarpDestination[1], PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_heroWarpDestination[2], PLAYER_HERO_ACTIONS)
 
 	SENDENTITY_INT(m_heroGuardState, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_heroWeaponMode, PLAYER_HERO_ACTIONS)
@@ -3058,8 +3559,10 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_INT(m_heroGuardHPMax, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_drive, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_driveMax, PLAYER_HERO_ACTIONS)
-	SENDENTITY_INT(m_ex, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_ex, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_exMax, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_heroGrooveActionSequence, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_heroGrooveActionKind, PLAYER_HERO_ACTIONS)
 
 	for (int i = 0i; i < MAX_AMMO_TYPES; i++) {
 		SENDENTITY_BYTE(m_ammoTypes[i], PLAYER_AMMOTYPES)
@@ -3260,7 +3763,7 @@ ncPlayer::Spawned(void)
 	vehicle_entnum = 0;
 #endif
 
-	/* Before MakePlayer — it SetSizes from standing mins/maxs. */
+	/* Before MakePlayer â€” it SetSizes from standing mins/maxs. */
 	_UpdatePMoveVars();
 
 #ifdef SERVER
@@ -3274,12 +3777,12 @@ ncPlayer::Spawned(void)
 #endif
 
 	Physics_SetViewParms();
-	/* Relink clip hull — field assigns alone do not update engine size. */
-	SetSize(m_pmoveVars.GetStandingMins(), m_pmoveVars.GetStandingMaxs());
+	/* Relink clip hull â€” field assigns alone do not update engine size. */
+	setsize(this, m_pmoveVars.GetStandingMins(), m_pmoveVars.GetStandingMaxs());
 
 	m_animBackend = GetSpawnFloat("animBackend");
 
-	/* Same as MakePlayer — skeletal backends need act_* resolved too. */
+	/* Same as MakePlayer â€” skeletal backends need act_* resolved too. */
 	RefreshPlayerAnimations();
 }
 
@@ -3400,8 +3903,13 @@ void
 ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float damageScale, vector dmgDir, vector hitLocation)
 {
 #ifdef SERVER
+    if (!PP_Compatible(this, inflictor ? inflictor : attacker)) return;
+#endif
+
+#ifdef SERVER
 	float armorDamage = 0;
 	bool isFriendlyFire = false;
+	bool vanishLethal = false;
 	string damageString = ReadString(damageDecl.GetString("damage"));
 	float damagePoints = (float)rint(stof(damageString) * damageScale);
 	ncSurfacePropEntity ourAttacker = (ncSurfacePropEntity)attacker;
@@ -3410,6 +3918,11 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 
 	/* sanity check */
 	if (is.Alive(this) == false) {
+		return;
+	}
+
+	/* Vanish Install: nothing lands until its own timer kills the boss. */
+	if (ArchInstall_Impervious(this, damageDecl)) {
 		return;
 	}
 
@@ -3448,10 +3961,36 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 		return;
 	}
 
-	damagePoints = HeroActions_ApplyGuardDamageRules(this, attacker, damagePoints);
+	if (damagePoints > 0) {
+		/* Only the internal boss def takes double airborne damage. */
+		if (GetDefFloat("stiletto_arch_boss") && !(flags & FL_ONGROUND)
+		    && !damageDecl.GetBool("bossBackstab") && !damageDecl.GetBool("bossFixedDamage"))
+			damagePoints *= 2;
+		/* A boss in Vanish kills with any connecting hit. Guard and perfect
+		 * parries still stop it; armor cannot cushion it. */
+		if (this != attacker && ArchInstall_LethalAttacker(attacker)) {
+			damagePoints = ceil(GetHealth()) + 1.0f;
+			vanishLethal = true;
+		}
+		float preGuardDamage = damagePoints;
+		/* The boss piledrive kills through Guard and perfect parries. */
+		if (damageDecl.GetBool("unblockable") == false) {
+			damagePoints = HeroActions_ApplyGuardDamageRules(this, attacker, damagePoints,
+				damageDecl.GetBool("guardParry"));
+		}
+		if (damagePoints < preGuardDamage) {
+			HeroGuardImpact_Send(this, attacker, dmgDir, hitLocation);
+		}
+		if (damagePoints <= 0) {
+			/* Absorbed hits must not trigger view punch, ignition, knockback,
+			 * or Pain's invulnerability flash after guard stopped the damage. */
+			StartSoundDef("Player.BlockImpact", CHAN_AUTO, true);
+			return;
+		}
+	}
 
 	/* skip armor */
-	if (damageDecl.GetBool("noArmor") == false) {
+	if (damageDecl.GetBool("noArmor") == false && !vanishLethal) {
 		if (GetArmor() >= 1.0f && damagePoints >= 1.0f) {
 			float postArmorDamage = 0;
 			float armorRatio = GetDefFloat("armorProtection");
@@ -3492,12 +4031,28 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 
 	damagePoints = rint(damagePoints);
 	SetHealth(GetHealth() - damagePoints);
+	if (damagePoints > 0 || armorDamage > 0)
+		MeleeImpact_Send(this, hitLocation, dmgDir, damageDecl.GetFloat("meleeImpact"));
 
 	/* health pacing + tool punish: evaluate punish while the hook/tool is
 	 * still set, then stamp i-frames and always cut the rope. Breaking first
 	 * made OnDamaged miss the tool; breaking only inside OnDamaged skipped
 	 * the rope when punish early-outed. */
 	if (damagePoints > 0) {
+		if (damageDecl.GetBool("bossBackstab") && GetDefFloat("stiletto_arch_boss") && GetHealth() > 0) {
+			m_stilettoBackstabSlowTime = 2.0f;
+			SendFlags |= PLAYER_STILETTO;
+		}
+		if (damageDecl.GetBool("julietOrbDebuff") && GetHealth() > 0) {
+			m_julietOrbDebuffTime = 3.0f;
+			m_julietOrbInside = 1.0f;
+			/* Cancel an active stall/dash; preserve ordinary vertical motion. */
+			m_stilettoAirStallTime = 0.0f;
+			m_stilettoDashAddVel = g_vec_null;
+			SendFlags |= PLAYER_STILETTO;
+		}
+		/* Boss Installs: Rage meter gain, or Vanish at the threshold. */
+		ArchInstall_OnDamaged(this, damagePoints);
 		Stiletto_Combat_OnDamaged(this, damagePoints);
 		if (damageDecl.GetBool("noIFrameStamp") == false) {
 			Stiletto_Combat_StampDamage(this);
@@ -3575,10 +4130,10 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 		AddVelocity(dmgDir * knockBack);
 	}
 
-	/* Knockback runs after OnDamaged; a STANDARD punish must stay a full stop. */
+	/* Knockback must not restore momentum after the downward redirect. */
 	if (m_stilettoPunishState == STILETTO_PUNISH_STANDARD
 	    && m_stilettoPunishTime <= 0.0f) {
-		velocity = g_vec_null;
+		velocity = [0, 0, -STILETTO_PUNISH_FALL_SPEED];
 	}
 
 	/* they died */
@@ -3588,6 +4143,10 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 		string attackerWeapon = damageDecl.GetString("weapon");
 		string deadWeapon = this.m_activeWeapon.declclass;
 		rules.PlayerDeath(this, (ncActor)inflictor, (ncActor)attacker, attackerWeapon);
+		/* An arena rule may replace death with a recoverable frozen body. */
+		if (HasVFlags(VFL_INCAPACITATED)) {
+			return;
+		}
 		Death(inflictor, attacker, (int)damagePoints, dmgDir, hitLocation, 0i);
 		ncStats::Kill(this, (ncEntity)inflictor, (ncEntity)attacker, attacker.frags - attackerOldScore, attackerWeapon, this.frags - deadOldScore, deadWeapon);
 	} else {
@@ -3597,4 +4156,3 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 
 #endif
 }
-

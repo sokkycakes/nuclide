@@ -216,11 +216,14 @@ Cmd_ParseClientCommand(ncClient sender, string cmd, int commandArguments)
 		/* observer list (client VGUI_Observers) picked a player to chase.
 		   Reuses the already-networked spectator target field; no new
 		   protocol, just this command verb on the existing channel. */
-		if (sender.classname != "spectator") {
+		if (!is.Client(sender) ||
+			(!sender.IsRealSpectator() && !sender.IsFakeSpectator())) {
 			break;
 		}
 
 		float wishEntity = stof(argv(1));
+		if (wishEntity < 1 || wishEntity > cvar("sv_playerslots")
+			|| wishEntity != floor(wishEntity)) break;
 		entity wishTarget = edict_num(wishEntity);
 
 		/* must be a live in-game player and not our own client slot */
@@ -314,6 +317,29 @@ Cmd_ParseClientCommand(ncClient sender, string cmd, int commandArguments)
 		if (is.Player(sender)) {
 			HeroActions_RequestSlot((ncPlayer)sender, stoi(argv(1)), argv(2));
 		}
+		break;
+	case "hero_groove_release":
+		if (is.Player(sender)) HeroActions_RequestGrooveRelease((ncPlayer)sender);
+		break;
+	case "infinite_groove":
+		if (cvar("sv_cheats") != 1) {
+			sprint(sender, PRINT_HIGH, "Enable sv_cheats 1 to use infinite_groove.\n");
+			break;
+		}
+		if (!is.Player(sender)) break;
+		if (commandArguments > 2 || (commandArguments == 2 && argv(1) != "0" && argv(1) != "1")) {
+			sprint(sender, PRINT_HIGH, "Usage: infinite_groove [0|1]\n");
+			break;
+		}
+		ncPlayer groovePlayer = (ncPlayer)sender;
+		groovePlayer.m_infiniteGroove = commandArguments == 2
+			? argv(1) == "1" : !groovePlayer.m_infiniteGroove;
+		if (groovePlayer.m_infiniteGroove) {
+			groovePlayer.m_drive = groovePlayer.m_driveMax;
+			groovePlayer.m_ex = groovePlayer.m_exMax;
+		}
+		sprint(sender, PRINT_HIGH, groovePlayer.m_infiniteGroove
+			? "Infinite Groove enabled.\n" : "Infinite Groove disabled.\n");
 		break;
 	case "weapon_mode":
 		if (is.Player(sender)) {

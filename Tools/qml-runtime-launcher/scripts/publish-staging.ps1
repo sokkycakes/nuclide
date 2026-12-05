@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Build a copyparty staging drop for the stiletto playtest updater.
+  Build a download-server staging drop for the stiletto playtest updater.
 
 .DESCRIPTION
   Writes Tools/qml-runtime-launcher/staging-drop/ containing:
@@ -11,12 +11,12 @@
     - base/data/web/ (web UI assets, only if changed)
     - version.txt    (same version string the client stores locally)
 
-  Only files whose SHA256 changed since the previous manifest (if supplied
-  via -PreviousManifest) are included.  Unchanged files are skipped so you
-  don't re-upload DLLs or web assets every build.
+  The manifest always lists the complete gameplay inventory. With
+  -PreviousManifest, only changed payloads are copied for upload; unchanged
+  entries remain in the manifest so clients can catch up after skipped releases.
 
   Upload the contents of staging-drop/ into:
-    https://yhost.heartheartheart.xyz/copyparty/stilettoplaytestbuilds/staging/
+    https://downloads.heartheartheart.xyz/stilettoplaytestbuilds/staging/
 
 .EXAMPLE
   .\scripts\publish-staging.ps1
@@ -33,7 +33,7 @@ param(
 
     [string]$Version,
 
-    [string]$StagingBaseUrl = "https://yhost.heartheartheart.xyz/copyparty/stilettoplaytestbuilds/staging",
+    [string]$StagingBaseUrl = "https://downloads.heartheartheart.xyz/stilettoplaytestbuilds/staging",
 
     [string]$Notes = "",
 
@@ -119,11 +119,13 @@ $out = [System.IO.Path]::GetFullPath($OutputDirectory)
 
 # Load previous manifest for diffing.
 $previousHashes = @{}
+$previousUrls = @{}
 if ($PreviousManifest -and (Test-Path $PreviousManifest -PathType Leaf)) {
     try {
         $prev = Get-Content -Raw -Path $PreviousManifest | ConvertFrom-Json
         foreach ($f in $prev.files) {
             $previousHashes[$f.path] = $f.sha256
+            $previousUrls[$f.path] = $f.url
         }
         Write-Host "Loaded $($previousHashes.Count) previous entries from $PreviousManifest"
     } catch {
@@ -134,88 +136,14 @@ if ($PreviousManifest -and (Test-Path $PreviousManifest -PathType Leaf)) {
 # Build list of [@{source; path}] candidates from the playtest drop allowlist.
 $candidates = @()
 
-foreach ($name in $script:PlaytestRootFiles) {
-    if ($name -eq "fteqw64.exe") {
-        continue
-    }
-    $src = Join-Path $DropRoot $name
-    if (Test-Path $src -PathType Leaf) {
-        $candidates += [PSCustomObject]@{
-            source = $src
-            path   = ($name -replace '\\', '/')
-        }
-    }
+$candidates = @(Get-PlaytestRuntimeFiles -Root $DropRoot | Where-Object { $_.path -notin @('fteqw64.exe', 'stiletto.exe') })
+foreach ($engineName in @('fteqw64.exe', 'stiletto.exe')) {
+    $candidates += [pscustomobject]@{ source = $EngineExe; path = $engineName }
 }
-
-if (Test-Path $EngineExe -PathType Leaf) {
-    $candidates += [PSCustomObject]@{
-        source = $EngineExe
-        path   = "fteqw64.exe"
-    }
-}
-
-$icuRelPath = "resources/icudt67l.dat"
-$icuSource = Join-Path $DropRoot "resources\icudt67l.dat"
-$webcorePresent = (
-    (Test-Path (Join-Path $DropRoot "fteplug_webcore_x64.dll") -PathType Leaf) -or
-    (Test-Path (Join-Path $DropRoot "ftewebcore.dll") -PathType Leaf)
-)
-if (Test-Path $icuSource -PathType Leaf) {
-    $candidates += [PSCustomObject]@{ source = $icuSource; path = $icuRelPath }
-} elseif ($webcorePresent) {
-    throw "WebCore is present but $icuRelPath was not found in the playtest drop. HUD map-load will AV in ftewebcore.dll without it. Copy icudt67l.dat from nuclide\Resources\ or the WebCore build bin\resources\."
-} else {
-    Write-Host "  (not found: $icuRelPath; WebCore not present, skipping)"
-}
-
-foreach ($name in $script:PlaytestBaseFiles) {
-    $src = Join-Path $DropRoot (Join-Path "base" $name)
-    if (Test-Path $src -PathType Leaf) {
-        $candidates += [PSCustomObject]@{
-            source = $src
-            path   = "base/$name"
-        }
-    }
-}
-
-$progsDir = Join-Path $DropRoot "base\progs"
-if (Test-Path $progsDir -PathType Container) {
-    Get-ChildItem -Path $progsDir -Filter "*.dat" -File | ForEach-Object {
-        $rel = $_.FullName.Substring($DropRoot.Length).TrimStart("/", "\")
-        $candidates += [PSCustomObject]@{
-            source = $_.FullName
-            path   = ($rel -replace '\\', '/')
-        }
-    }
-}
-
-$defaultCfgPattern = Join-Path $DropRoot "base\default_*.cfg"
-Get-ChildItem -Path $defaultCfgPattern -File -ErrorAction SilentlyContinue | ForEach-Object {
-    $rel = $_.FullName.Substring($DropRoot.Length).TrimStart("/", "\")
-    $candidates += [PSCustomObject]@{
-        source = $_.FullName
-        path   = ($rel -replace '\\', '/')
-    }
-}
-
-foreach ($relDir in $script:PlaytestRecursiveDirs) {
-    $srcDir = Join-Path $DropRoot $relDir
-    if (-not (Test-Path $srcDir -PathType Container)) {
-        continue
-    }
-    Get-ChildItem -Path $srcDir -File -Recurse | ForEach-Object {
-        $rel = $_.FullName.Substring($DropRoot.Length).TrimStart("/", "\")
-        if (Test-PlaytestRecursiveSkip -RelativePath $rel -LeafName $_.Name) {
-            return
-        }
-        if (Test-PlaytestExcludedLeaf -LeafName $_.Name) {
-            return
-        }
-        $candidates += [PSCustomObject]@{
-            source = $_.FullName
-            path   = ($rel -replace '\\', '/')
-        }
-    }
+$webcorePresent = (Test-Path (Join-Path $DropRoot 'fteplug_webcore_x64.dll')) -or
+    (Test-Path (Join-Path $DropRoot 'ftewebcore.dll'))
+if ($webcorePresent -and -not (Test-Path (Join-Path $DropRoot 'resources/icudt67l.dat'))) {
+    throw 'WebCore is present but resources/icudt67l.dat is missing from the playtest drop.'
 }
 
 $launcherExe = Join-Path $LauncherRoot "NuclideLauncher.exe"
@@ -242,7 +170,7 @@ foreach ($rel in @("app/main.qml", "app/MainForm.ui.qml", "app/config.json")) {
     }
 }
 
-$mediaSegmentPattern = '(^|[\\/])(runtime|maps|models|sound|textures|music)([\\/]|$)'
+$mediaSegmentPattern = '(^|[\\/])(runtime)([\\/]|$)'
 
 foreach ($f in $AdditionalFiles) {
     if ([string]::IsNullOrWhiteSpace($f)) {
@@ -284,42 +212,58 @@ foreach ($f in $AdditionalFiles) {
     }
 }
 
-# Filter to only changed files.
+# Retain every manifest entry; mark only changed payloads for upload.
 $files = @()
 $changedCount = 0
 $skippedCount = 0
+$manifestUrlsChanged = $false
 foreach ($c in $candidates) {
-    if (-not (Test-Path $c.source -PathType Leaf)) {
+    if (-not (Test-Path -LiteralPath $c.source -PathType Leaf)) {
         Write-Host "  skipping $($c.path) (source not found)"
         continue
     }
-    $sha = (Get-FileHash -Algorithm SHA256 $c.source).Hash.ToLowerInvariant()
-    $size = (Get-Item $c.source).Length
+    $sha = (Get-FileHash -LiteralPath $c.source -Algorithm SHA256).Hash.ToLowerInvariant()
+    $size = (Get-Item -LiteralPath $c.source).Length
 
-    if ($previousHashes.ContainsKey($c.path) -and $previousHashes[$c.path] -eq $sha) {
-        Write-Host "  unchanged $($c.path)"
-        $skippedCount++
-        continue
-    }
+    $url = $StagingBaseUrl.TrimEnd("/") + "/" + (ConvertTo-EncodedRelativePath $c.path) + '?mime=application/octet-stream'
+    # A new host/directory needs a complete baseline, even when bytes match.
+    # Query-only changes can reuse payloads already stored at the same path.
+    $locationChanged = $previousUrls.ContainsKey($c.path) -and
+        ([string]$previousUrls[$c.path]).Split('?')[0] -ne $url.Split('?')[0]
+    $changed = $locationChanged -or -not ($previousHashes.ContainsKey($c.path) -and $previousHashes[$c.path] -eq $sha)
+    if ($changed) { $changedCount++ } else { $skippedCount++ }
 
-    $url = $StagingBaseUrl.TrimEnd("/") + "/" + (ConvertTo-EncodedRelativePath $c.path)
+    # Keep CDN HTML rewriting (such as analytics injection) out of game files.
+    if ($previousUrls[$c.path] -ne $url) { $manifestUrlsChanged = $true }
     $files += [PSCustomObject]@{
         source = $c.source
         path   = $c.path
         url    = $url
         sha256 = $sha
         size   = $size
+        changed = $changed
     }
-    $changedCount++
 }
-if ($files.Count -eq 0) {
+if ($changedCount -eq 0 -and $previousHashes.Count -eq $files.Count -and -not $manifestUrlsChanged) {
     Write-Host ""
     Write-Host "Nothing changed — no files to publish."
     return
 }
 
-# Refresh output dir.
-if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+# Never clear a source directory or a parent of one when refreshing staging.
+foreach ($sourceRoot in @($repoRoot, $DropRoot, $LauncherRoot)) {
+    $sourceRoot = [IO.Path]::GetFullPath($sourceRoot).TrimEnd('\', '/')
+    if ($sourceRoot -eq $out.TrimEnd('\', '/') -or
+        $sourceRoot.StartsWith($out.TrimEnd('\', '/') + '\', [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'OutputDirectory must not contain the source or playtest folders.'
+    }
+}
+foreach ($candidate in $candidates) {
+    if ([IO.Path]::GetFullPath($candidate.source).StartsWith($out.TrimEnd('\', '/') + '\', [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'OutputDirectory contains a release source file.'
+    }
+}
+if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out | Out-Null
 
 if ([string]::IsNullOrWhiteSpace($Notes)) {
@@ -329,27 +273,27 @@ if ([string]::IsNullOrWhiteSpace($Notes)) {
 $manifest = [ordered]@{
     version = $Version
     notes   = $Notes
-    files   = $files | ForEach-Object {
+    files   = @($files | ForEach-Object {
         [ordered]@{
             path   = $_.path
             url    = $_.url
             sha256 = $_.sha256
             size   = $_.size
         }
-    }
+    })
 }
 
 $manifestPath = Join-Path $out "manifest.json"
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 -Path $manifestPath
 
 # Copy files to staging drop, preserving directory structure.
-foreach ($f in $files) {
+foreach ($f in $files | Where-Object { $_.changed }) {
     $dest = Join-Path $out $f.path
     $destDir = Split-Path -Parent $dest
     if (-not (Test-Path $destDir -PathType Container)) {
         New-Item -ItemType Directory -Force -Path $destDir | Out-Null
     }
-    Copy-Item -Force $f.source $dest
+    Copy-Item -LiteralPath $f.source -Destination $dest -Force
 }
 
 Set-Content -Encoding ascii -Path (Join-Path $out "version.txt") -Value $Version

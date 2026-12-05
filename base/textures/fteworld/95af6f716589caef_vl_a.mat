@@ -1,0 +1,12 @@
+{
+ sort blend
+ surfaceparm noshadows
+ program defaultwall#VERTEXLIT
+ diffusemap textures/fteworld/95af6f716589caef_vl_a.png
+ {
+  map $diffuse
+  rgbgen vertex
+  alphagen vertex
+  blendfunc gl_src_alpha gl_one_minus_src_alpha
+ }
+}

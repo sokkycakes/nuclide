@@ -14,13 +14,78 @@
  * OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 */
 
+void Grapple_Precache(void);
+
 void
 ncAttack::ncAttack(void)
 {
 #ifdef SERVER
 	m_weaponOwner = __NULL__;
+	/* Spawn definitions set their model before Launch runs. */
+	Grapple_Precache();
 #endif
 }
+
+#ifdef SERVER
+/* One networked endpoint pair; the client draws a continuous rope each frame. */
+void
+Grapple_RemoveRope(entity hook)
+{
+	if (hook.goalentity) remove(hook.goalentity);
+	hook.goalentity = __NULL__;
+}
+
+float
+Grapple_SendRope(entity recipient, float changed)
+{
+	if (!self.owner || !self.enemy) return false;
+	WriteByte(MSG_ENTITY, ENT_GRAPPLE_ROPE);
+	WriteEntity(MSG_ENTITY, self.owner);
+	WriteEntity(MSG_ENTITY, self.enemy);
+	WriteByte(MSG_ENTITY, self.skin);
+	return true;
+}
+
+void
+Grapple_UpdateRope(void)
+{
+	entity hook = self;
+	ncPlayer pl = (ncPlayer)hook.owner;
+	if (!pl || pl.m_hook != hook || pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC)) {
+		Grapple_RemoveRope(hook);
+		if (pl && pl.m_hook == hook) Grapple_Clear(pl);
+		else remove(hook);
+		return;
+	}
+	entity rope = hook.goalentity;
+	float latched = pl.m_pmoveHookVelocity != g_vec_null;
+	if (rope && rope.skin != latched) {
+		rope.skin = latched;
+		rope.SendFlags = 1;
+	}
+	hook.nextthink = time + 0.05;
+}
+
+void
+Grapple_BuildRope(entity hook)
+{
+	entity rope = spawn();
+	rope.classname = "stiletto_grapple_rope";
+	rope.owner = hook.owner;
+	rope.enemy = hook;
+	PP_Inherit(rope, hook);
+	rope.solid = SOLID_NOT;
+	rope.SendEntity = Grapple_SendRope;
+	rope.SendFlags = 1;
+	/* Both endpoints are needed even when the anchor is outside the PVS.
+	 * Parallel Play's inherited dimension masks still isolate each arena. */
+	rope.pvsflags = hook.pvsflags = PVSF_IGNOREPVS;
+	setorigin(rope, hook.origin);
+	hook.goalentity = rope;
+	hook.think = Grapple_UpdateRope;
+	hook.nextthink = time + 0.05;
+}
+#endif
 
 void
 Grapple_Clear(entity ent)
@@ -35,6 +100,7 @@ Grapple_Clear(entity ent)
 	}
 
 	if (act.m_hook != __NULL__) {
+		Grapple_RemoveRope(act.m_hook);
 		act.m_hook.skin = 0;
 		remove(act.m_hook);
 		act.m_hook = __NULL__;
@@ -55,6 +121,11 @@ Grapple_BreakFromHit(entity ent)
 	ncPlayer pl = (ncPlayer)ent;
 
 	Grapple_Clear(ent);
+	/* The boss has no rope and no punish: a hit must not eat the held lunge
+	 * charge, or the release after it would never launch. */
+	if (pl.GetDefFloat("stiletto_arch_boss") > 0.0f) {
+		return;
+	}
 	/* Holding RMB must not keep the latch or re-fire until a fresh press. */
 	pl.m_stilettoGrappleActionHeld = 0;
 }
@@ -62,6 +133,7 @@ Grapple_BreakFromHit(entity ent)
 void
 Grapple_Precache(void)
 {
+	precache_model("models/projectiles/collier_grapple/hook.mdl");
 	precache_sound("sound/hook_fire.wav");
 	precache_sound("sound/hook_hit.wav");
 	precache_sound("sound/hook_retract.wav");
@@ -139,7 +211,6 @@ Grapple_Touch(void)
 void
 ncAttack::Launch(vector startPos, vector launchDir, float fuseOffset, float powerMultiplier, float dmgMultiplier)
 {
-	Grapple_Precache();
 	ncEntity plantedEntity;
 	ncPlayer ourOwner = (ncPlayer)m_weaponOwner.owner;
 	vector forwardDir = g_vec_null;
@@ -222,13 +293,27 @@ ncAttack::Launch(vector startPos, vector launchDir, float fuseOffset, float powe
 			ourOwner.m_hook = spawn();
 			setorigin(ourOwner.m_hook, hookStart);
 			ourOwner.m_hook.owner = ourOwner;
+			PP_Inherit(ourOwner.m_hook, ourOwner);
 			ourOwner.m_hook.velocity = toTarget * hookSpeed;
 			ourOwner.m_hook.movetype = MOVETYPE_FLYMISSILE;
 			ourOwner.m_hook.solid = SOLID_BBOX;
 			ourOwner.m_hook.angles = vectoangles(ourOwner.m_hook.velocity);
 			ourOwner.m_hook.touch = Grapple_Touch;
 			setsize(ourOwner.m_hook, [-4,-4,-4], [4,4,4]);
-			setmodel(ourOwner.m_hook, GetSpawnString("model"));
+			/* Preserve the previous projectile hull when replacing its artwork.
+			 * FTE's setmodelrealbox otherwise changes collision with the mesh. */
+			string collisionModel = GetSpawnString("model_collision");
+			if (STRING_SET(collisionModel)) {
+				precache_model(collisionModel);
+				setmodel(ourOwner.m_hook, collisionModel);
+				vector hookMins = ourOwner.m_hook.mins;
+				vector hookMaxs = ourOwner.m_hook.maxs;
+				setmodel(ourOwner.m_hook, GetSpawnString("model"));
+				setsize(ourOwner.m_hook, hookMins, hookMaxs);
+			} else {
+				setmodel(ourOwner.m_hook, GetSpawnString("model"));
+			}
+			Grapple_BuildRope(ourOwner.m_hook);
 			sound(ourOwner, CHAN_WEAPON, "sound/hook_fire.wav", 1.0f, ATTN_NORM);
 			ourOwner.m_stilettoGrappleCharges -= 1;
 			
@@ -256,6 +341,7 @@ ncAttack_SpawnDef(string entityDef, ncActor theOwner)
 
 	ncAttack rocket = spawn(ncAttack);
 	rocket.owner = theOwner;
+	PP_Inherit(rocket, theOwner);
 	self = rocket;
 	EntityDef_SpawnClassname(entityDef);
 	self = oldself;
@@ -270,6 +356,7 @@ ncAttack_SpawnDefAtPosition(string entityDef, ncActor theOwner, vector vecOrigin
 	entity oldself = self;
 	ncAttack rocket = spawn(ncAttack);
 	rocket.owner = theOwner;
+	PP_Inherit(rocket, theOwner);
 	self = rocket;
 	EntityDef_SpawnClassname(entityDef);
 	self = oldself;
@@ -288,6 +375,7 @@ ncAttack_SpawnDefAttachment(string entityDef, ncActor theOwner, int attachmentID
 	skel_delete(skeletonIndex);
 	ncAttack rocket = spawn(ncAttack);
 	rocket.owner = theOwner;
+	PP_Inherit(rocket, theOwner);
 	self = rocket;
 	EntityDef_SpawnClassname(entityDef);
 	self = oldself;

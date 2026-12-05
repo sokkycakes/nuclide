@@ -1,0 +1,366 @@
+--- a/plugins/webcore/webcore.c
++++ b/plugins/webcore/webcore.c
+@@ -1,5 +1,6 @@
+ #include "../plugin.h"
+ #include "../engine.h"
++#include "../media_texture_upload.h"
+ #include "webcore_abi.h"
+ #include "webcore_helpers.h"
+ 
+@@ -18,6 +19,7 @@
+ static plugaudiofuncs_t *audiofuncs;
+ static plugsubconsolefuncs_t *confuncs;
+ static plugmasterfuncs_t *masterfuncs;
++static media_texture_upload_t *texture_upload;
+ static dllhandle_t *host_dll;
+ static ftewebcore_api_t host;
+ static int webcore_host_initialized;
+@@ -66,8 +68,13 @@
+ 	int desired_width, desired_height;
+ 	int mouse_x, mouse_y;
+ 	int updated;
++    ftewebcore_rect_t pending_dirty;
++    double last_display, upload_seconds, next_profile;
++    size_t upload_bytes, upload_count;
++    int hidden;
+ 	int closing;
+ 	char url[MAX_OSPATH];
++    char last_hud[2048];
+ 	webcore_resource_t *resources;
+ };
+ 
+@@ -1016,6 +1023,11 @@
+ 				width, height, p[2], p[1], p[0], p[3]);
+ 			logged_paint = 1;
+ 		}
++        if (browser->updated) {
++            ftewebcore_rect_t rects[2] = { browser->pending_dirty, dirty };
++            WebCore_CoalesceDirtyRects(width, height, rects, 2, &browser->pending_dirty);
++        } else
++            browser->pending_dirty = dirty;
+ 		browser->updated = 1;
+ 	}
+ 	WEBCORE_MUTEX_UNLOCK(&browser->mutex);
+@@ -1144,6 +1156,7 @@
+ 	browser->callbacks.resource_close = WebCore_ResourceClose;
+ 	browser->callbacks.js_query = WebCore_JSQuery;
+ 	browser->callbacks.paint = WebCore_Paint;
++    if (plugfuncs->GetSeconds) browser->last_display = plugfuncs->GetSeconds();
+ 	browser->view = host.create_view(url, browser->desired_width,
+ 		browser->desired_height, &browser->callbacks);
+ 	if (!browser->view)
+@@ -1165,6 +1178,11 @@
+ 	webcore_browser_t *browser = (webcore_browser_t *)context;
+ 	(void)nosound;
+ 	(void)mediatime;
++    if (plugfuncs->GetSeconds) browser->last_display = plugfuncs->GetSeconds();
++    if (browser->hidden && browser->view && host.execute_javascript) {
++        browser->hidden = 0;
++        host.execute_javascript(browser->view, "__fte_visible:1");
++    }
+ 	WEBCORE_MUTEX_LOCK(&browser->mutex);
+ 	if ((browser->updated || forcevideo) && browser->pixels)
+ 	{
+@@ -1175,8 +1193,21 @@
+ 				browser->width, browser->height);
+ 			logged_upload = 1;
+ 		}
+-		uploadtexture(upload_context, TF_BGRA32, browser->width,
+-			browser->height, browser->pixels, NULL);
++        double start = plugfuncs->GetSeconds ? plugfuncs->GetSeconds() : 0;
++        ftewebcore_rect_t *dirty = &browser->pending_dirty;
++        char fullupload[16];
++        int forcefull = cvarfuncs && cvarfuncs->GetString("webcore_full_upload", fullupload, sizeof(fullupload)) && atoi(fullupload);
++        if (!forcevideo && !forcefull && texture_upload && texture_upload->UpdateBGRA(upload_context,
++            browser->width, browser->height, browser->pixels,
++            dirty->x, dirty->y, dirty->width, dirty->height))
++            browser->upload_bytes += (size_t)dirty->width * dirty->height * 4;
++        else {
++            uploadtexture(upload_context, TF_BGRA32, browser->width,
++                browser->height, browser->pixels, NULL);
++            browser->upload_bytes += (size_t)browser->width * browser->height * 4;
++        }
++        ++browser->upload_count;
++        if (plugfuncs->GetSeconds) browser->upload_seconds += plugfuncs->GetSeconds() - start;
+ 		browser->updated = 0;
+ 	}
+ 	else if (forcevideo && !browser->pixels)
+@@ -1248,8 +1279,10 @@
+ static void VARGS WebCore_CursorMove(void *context, float x, float y)
+ {
+ 	webcore_browser_t *browser = (webcore_browser_t *)context;
+-	browser->mouse_x = (int)(x * browser->desired_width);
+-	browser->mouse_y = (int)(y * browser->desired_height);
++    int mx = (int)(x * browser->desired_width), my = (int)(y * browser->desired_height);
++    if (mx == browser->mouse_x && my == browser->mouse_y) return;
++    browser->mouse_x = mx;
++    browser->mouse_y = my;
+ 	if (browser->view)
+ 		host.mouse_move(browser->view, browser->mouse_x, browser->mouse_y);
+ }
+@@ -1393,8 +1426,10 @@
+ 		"window.WebCoreHud_Receive&&window.WebCoreHud_Receive(%s);", json);
+ 	for (browser = browsers; browser; browser = browser->next)
+ 	{
+-		if (browser->view && strstr(browser->url, "/data/web/hud/"))
+-			host.execute_javascript(browser->view, script);
++        if (browser->view && !browser->hidden && strstr(browser->url, "/data/web/hud/") && strcmp(browser->last_hud, json)) {
++            memcpy(browser->last_hud, json, json_size + 1);
++            host.execute_javascript(browser->view, script);
++        }
+ 	}
+ }
+ 
+@@ -1404,6 +1439,24 @@
+ 	if (webcore_host_initialized && !webcore_update_active &&
+ 		WEBCORE_THREAD_IS_CURRENT(&engine_thread))
+ 	{
++        webcore_browser_t *browser;
++        double now = plugfuncs->GetSeconds ? plugfuncs->GetSeconds() : 0;
++        char profile[16];
++        int profiling = cvarfuncs && cvarfuncs->GetString("webcore_profile", profile, sizeof(profile)) && atoi(profile);
++        for (browser = browsers; browser; browser = browser->next) {
++            if (plugfuncs->GetSeconds && !browser->hidden && now - browser->last_display > 0.5 && host.execute_javascript) {
++                browser->hidden = 1;
++                host.execute_javascript(browser->view, "__fte_visible:0");
++            }
++            if (profiling && now >= browser->next_profile) {
++                char stats[384] = {0};
++                if (host.get_property) host.get_property(browser->view, "frame_stats", stats, sizeof(stats));
++                Con_Printf("WebCore profile %s: %s uploads=%u MB=%.3f upload_ms=%.3f hidden=%d\n",
++                    browser->url, stats, (unsigned)browser->upload_count, browser->upload_bytes / 1000000.0,
++                    browser->upload_seconds * 1000, browser->hidden);
++                browser->next_profile = now + 2;
++            }
++        }
+ 		webcore_update_active = 1;
+ 		WebCore_PushHudState();
+ 		host.update();
+@@ -1482,6 +1535,7 @@
+ 	static media_decoder_funcs_t decoder;
+ 
+ 	WEBCORE_THREAD_CAPTURE(&engine_thread);
++    texture_upload = (media_texture_upload_t *)plugfuncs->GetEngineInterface(media_texture_upload_name, sizeof(*texture_upload));
+ 	fsfuncs = (plugfsfuncs_t *)plugfuncs->GetEngineInterface(
+ 		plugfsfuncs_name, sizeof(*fsfuncs));
+ 	clientfuncs = (plugclientfuncs_t *)plugfuncs->GetEngineInterface(
+--- a/engine/common/plugin.c
++++ b/engine/common/plugin.c
+@@ -8,6 +8,7 @@
+ #include "com_bih.h"
+ #define FTEENGINE
+ #include "../plugins/plugin.h"
++#include "../plugins/media_texture_upload.h"
+ 
+ #ifdef PLUGINS
+ 
+@@ -1903,6 +1904,14 @@
+ 
+ static void *QDECL PlugBI_GetEngineInterface(const char *interfacename, size_t structsize)
+ {
++#if defined(HAVE_MEDIA_DECODER) && !defined(SERVERONLY)
++    if (!strcmp(interfacename, media_texture_upload_name) && structsize == sizeof(media_texture_upload_t)) {
++        extern qboolean QDECL Media_UpdateTextureBGRA(void *, int, int, const void *, int, int, int, int);
++        static media_texture_upload_t funcs = { Media_UpdateTextureBGRA };
++        return &funcs;
++    }
++#endif
++
+ 	if (!strcmp(interfacename, plugcorefuncs_name))
+ 	{
+ 		if (structsize == sizeof(plugcorefuncs))
+--- a/engine/client/m_mp3.c
++++ b/engine/client/m_mp3.c
+@@ -2664,6 +2664,52 @@
+ 		TEXASSIGN(cin->texture, Image_CreateTexture("***cin***", NULL, IF_CLAMP|IF_NOMIPMAP));
+ 	Image_Upload(cin->texture, fmt, data, palette, width, height, 1, IF_CLAMP|IF_NOMIPMAP|IF_NOGAMMA);
+ }
++// Update existing UI textures without running full image conversion/reallocation.
++// Other renderers and old GL contexts use the normal complete-image path.
++qboolean QDECL Media_UpdateTextureBGRA(void *ctx, int width, int height,
++    const void *pixels, int x, int y, int rectwidth, int rectheight)
++{
++#ifdef GLQUAKE
++    cin_t *cin = ctx;
++    GLint rowlength, alignment, skiprows, skippixels, unpackbuffer = 0;
++    GLint physicalwidth, physicalheight;
++    if (qrenderer != QR_OPENGL || gl_config.gles || gl_config.glversion < 1.2 || !cin || !pixels ||
++        width <= 0 || height <= 0 || x < 0 || y < 0 || rectwidth <= 0 || rectheight <= 0 ||
++        rectwidth > width || rectheight > height || x > width - rectwidth || y > height - rectheight ||
++        !TEXVALID(cin->texture) || cin->texture->status != TEX_LOADED ||
++        cin->texture->width != width || cin->texture->height != height ||
++        (cin->texture->format != PTI_BGRA8 && cin->texture->format != PTI_RGBA8))
++        return false;
++    GL_MTBind(0, GL_TEXTURE_2D, cin->texture);
++    qglGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &physicalwidth);
++    qglGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &physicalheight);
++    if (physicalwidth != width || physicalheight != height) return false;
++    qglGetIntegerv(GL_UNPACK_ROW_LENGTH, &rowlength);
++    qglGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
++    qglGetIntegerv(GL_UNPACK_SKIP_ROWS, &skiprows);
++    qglGetIntegerv(GL_UNPACK_SKIP_PIXELS, &skippixels);
++    if (gl_config.glversion >= 2.1 && qglBindBufferARB) {
++        qglGetIntegerv(0x88EF /* GL_PIXEL_UNPACK_BUFFER_BINDING */, &unpackbuffer);
++        qglBindBufferARB(GL_PIXEL_UNPACK_BUFFER_ARB, 0);
++    }
++    qglPixelStorei(GL_UNPACK_ROW_LENGTH, width);
++    qglPixelStorei(GL_UNPACK_ALIGNMENT, 4);
++    qglPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
++    qglPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
++    qglTexSubImage2D(GL_TEXTURE_2D, 0, x, y, rectwidth, rectheight, GL_BGRA_EXT, GL_UNSIGNED_BYTE,
++        (const qbyte *)pixels + ((size_t)y * width + x) * 4);
++    qglPixelStorei(GL_UNPACK_ROW_LENGTH, rowlength);
++    qglPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
++    qglPixelStorei(GL_UNPACK_SKIP_ROWS, skiprows);
++    qglPixelStorei(GL_UNPACK_SKIP_PIXELS, skippixels);
++    if (gl_config.glversion >= 2.1 && qglBindBufferARB)
++        qglBindBufferARB(GL_PIXEL_UNPACK_BUFFER_ARB, unpackbuffer);
++    return true;
++#else
++    return false;
++#endif
++}
++
+ texid_tf Media_UpdateForShader(cin_t *cin)
+ {
+ 	float mediatime;
+--- a/engine/client/m_webcore_menu.c
++++ b/engine/client/m_webcore_menu.c
+@@ -742,7 +742,24 @@
+ 
+ 	R2D_ImageColours(1, 1, 1, 1);
+ 	R2D_Image(0, 0, (float)sw, (float)sh, 0, 0, 1, 1, wm->shader);
+-	WebcoreMenu_DrawHeroPreview(wm);
++    {
++        static cvar_t *profile;
++        static double nextReport, previewSeconds;
++        static unsigned previewFrames;
++        double start;
++        if (!profile) profile = Cvar_Get("webcore_profile", "0", 0, "WebCore");
++        start = profile->ival ? Sys_DoubleTime() : 0;
++        WebcoreMenu_DrawHeroPreview(wm);
++        if (profile->ival && wm->preview_model[0]) {
++            previewSeconds += Sys_DoubleTime() - start;
++            ++previewFrames;
++            if (realtime >= nextReport) {
++                Con_Printf("WebCore preview: frames=%u cpu_ms=%.3f avg_ms=%.3f\n",
++                    previewFrames, previewSeconds*1000, previewSeconds*1000/previewFrames);
++                nextReport = realtime + 2;
++            }
++        }
++    }
+ }
+ 
+ static void WebcoreMenu_Release(menu_t *menu, qboolean forced)
+--- /dev/null
++++ b/plugins/media_texture_upload.h
+@@ -0,0 +1,12 @@
++#ifndef FTE_MEDIA_TEXTURE_UPLOAD_H
++#define FTE_MEDIA_TEXTURE_UPLOAD_H
++/* Optional engine extension. Older engines/plugins retain full-frame uploads.
++ * Only call during decodeframe with its engine-provided upload context.
++ * Input is a complete tightly packed BGRA8 image, rect is in image pixels.
++ * False means unsupported/unallocated: use the ordinary upload callback. */
++typedef struct {
++    qboolean (QDECL *UpdateBGRA)(void *context, int width, int height,
++        const void *pixels, int x, int y, int rectwidth, int rectheight);
++} media_texture_upload_t;
++#define media_texture_upload_name "Media_TextureUpload_v1"
++#endif
+--- a/plugins/webcore/tests/webcore_plugin_test.c
++++ b/plugins/webcore/tests/webcore_plugin_test.c
+@@ -1,5 +1,6 @@
+ #include "../../plugin.h"
+ #include "../../engine.h"
++#include "../../media_texture_upload.h"
+ #include "../webcore_abi.h"
+ 
+ #include <assert.h>
+@@ -25,6 +26,28 @@
+ static media_decoder_funcs_t *exported_decoder;
+ static qintptr_t (*exported_tick)(qintptr_t *);
+ static qintptr_t (*exported_shutdown)(qintptr_t *);
++
++static int full_uploads, partial_uploads, partial_supported = 1;
++static int uploaded_rect[4];
++static unsigned char uploaded_pixels[64];
++static double test_time;
++static double QDECL TestSeconds(void) { return test_time; }
++static qboolean QDECL PartialUpload(void *ctx, int width, int height, const void *pixels,
++    int x, int y, int w, int h)
++{
++    assert(ctx == (void *)123 && width == 4 && height == 4);
++    ++partial_uploads;
++    uploaded_rect[0]=x; uploaded_rect[1]=y; uploaded_rect[2]=w; uploaded_rect[3]=h;
++    memcpy(uploaded_pixels, pixels, 64);
++    return partial_supported;
++}
++static media_texture_upload_t texture_upload = {PartialUpload};
++static void QDECL FullUpload(void *ctx, uploadfmt_t fmt, int width, int height, void *pixels, void *palette)
++{
++    assert(ctx == (void *)123 && fmt == TF_BGRA32 && width == 4 && height == 4);
++    ++full_uploads;
++    memcpy(uploaded_pixels, pixels, 64);
++}
+ 
+ static int HostInitialize(void) { return 1; }
+ static void HostShutdown(void) { host_shutdown = 1; }
+@@ -220,6 +243,7 @@
+ static void *QDECL FakeGetEngineInterface(const char *name, size_t size)
+ {
+ 	(void)size;
++	if (!strcmp(name, media_texture_upload_name)) return &texture_upload;
+ 	if (!strcmp(name, plugcmdfuncs_name)) return &fake_cmd;
+ 	if (!strcmp(name, plugcvarfuncs_name)) return &fake_cvar;
+ 	if (!strcmp(name, plugfsfuncs_name)) return &fake_fs;
+@@ -337,6 +361,7 @@
+ {
+ 	memset(core, 0, sizeof(*core));
+ 	core->GetEngineInterface = FakeGetEngineInterface;
++    core->GetSeconds = TestSeconds;
+ 	core->ExportFunction = FakeExportFunction;
+ 	core->ExportInterface = FakeExportInterface;
+ 	core->Print = FakePrint;
+@@ -386,6 +411,42 @@
+ 		"\"timer\":\"01:23\",\"speed\":321,\"scoreLeft\":4,\"scoreRight\":6,\"duelWarmup\":false,"
+ 		"\"exLevel\":\"3\",\"reload\":\"0.0\",\"player1\":\"Alice \\\"Ace\\\"\","
+ 		"\"player2\":\"Bob\\\\Two\"});"));
++    {
++        unsigned char pixels[64] = {0};
++        ftewebcore_rect_t rect = {0,0,4,4};
++        // First upload is complete; subsequent paints must retain untouched pixels.
++        host_callbacks.paint(host_callbacks.userdata, pixels,4,4,16,&rect,1);
++        exported_decoder->decodeframe(browser,0,1,0,FullUpload,(void *)123);
++        assert(full_uploads == 1 && partial_uploads == 0);
++        pixels[0] = 11; rect.x=0; rect.y=0; rect.width=1; rect.height=1;
++        host_callbacks.paint(host_callbacks.userdata,pixels,4,4,16,&rect,1);
++        pixels[60] = 22; rect.x=3; rect.y=3;
++        host_callbacks.paint(host_callbacks.userdata,pixels,4,4,16,&rect,1);
++        exported_decoder->decodeframe(browser,0,0,0,FullUpload,(void *)123);
++        assert(partial_uploads == 1 && full_uploads == 1);
++        assert(uploaded_rect[0]==0 && uploaded_rect[1]==0 && uploaded_rect[2]==4 && uploaded_rect[3]==4);
++        assert(uploaded_pixels[0]==11 && uploaded_pixels[60]==22 && uploaded_pixels[20]==0);
++        // No upload at all when no pixels changed.
++        exported_decoder->decodeframe(browser,0,0,0,FullUpload,(void *)123);
++        assert(partial_uploads == 1 && full_uploads == 1);
++        rect.x=2; rect.y=1; pixels[24]=33;
++        host_callbacks.paint(host_callbacks.userdata,pixels,4,4,16,&rect,1);
++        exported_decoder->decodeframe(browser,0,0,0,FullUpload,(void *)123);
++        assert(uploaded_rect[0]==2 && uploaded_rect[1]==1 && uploaded_rect[2]==1 && uploaded_rect[3]==1);
++        assert(uploaded_pixels[0]==11 && uploaded_pixels[24]==33 && uploaded_pixels[60]==22);
++        // Unsupported renderer falls back to the full upload; texture reset forces it too.
++        partial_supported=0;
++        host_callbacks.paint(host_callbacks.userdata,pixels,4,4,16,&rect,1);
++        exported_decoder->decodeframe(browser,0,0,0,FullUpload,(void *)123);
++        assert(full_uploads==2);
++        exported_decoder->decodeframe(browser,0,1,0,FullUpload,(void *)123);
++        assert(full_uploads==3);
++        test_time=1;
++        exported_tick(NULL);
++        assert(!strcmp(executed_script,"__fte_visible:0"));
++        exported_decoder->decodeframe(browser,0,0,0,FullUpload,(void *)123);
++        assert(!strcmp(executed_script,"__fte_visible:1"));
++    }
+ 	exported_decoder->shutdown(browser);
+ 	assert(host_destroyed);
+ 	exported_shutdown(NULL);

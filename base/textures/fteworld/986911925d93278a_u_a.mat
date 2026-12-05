@@ -1,0 +1,12 @@
+{
+ sort blend
+ surfaceparm noshadows
+ program unlit
+ diffusemap textures/fteworld/986911925d93278a_u_a.png
+ {
+  map $diffuse
+  rgbgen identity
+  alphagen identity
+  blendfunc gl_src_alpha gl_one_minus_src_alpha
+ }
+}

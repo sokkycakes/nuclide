@@ -1,5 +1,6 @@
 #include weapons/weapon_melee_base.def
 #include weapons/hero_collier_melee.def
+#include weapons/hero_juliet_melee.def
 #include weapons/hero_vagrant_melee.def
 #include weapons/hero_archstiletto_melee.def
 #include weapons/hero_clazy_melee.def
@@ -20,3 +21,4 @@
 #include weapons/stiletto.def
 #include weapons/archstiletto.def
 #include weapons/juliet_charge.def
+#include weapons/ex_double_laser.def

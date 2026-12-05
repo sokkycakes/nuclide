@@ -10,11 +10,17 @@ $script:PlaytestExcludeLeafs = @(
     "conhistory.txt",
     "installed.lst",
     "lobby_snapshot.json",
-    "fte.cfg"
+    "fte.cfg",
+    "config.cfg",
+    "q3config.cfg",
+    "parallel_probe.dat",
+    "freezetag_probe.dat",
+    "parallel_stagger.dat"
 )
 
 $script:PlaytestRootFiles = @(
     "fteqw64.exe",
+    "base.fmf",
     "fteplug_webcore_x64.dll",
     "ftewebcore.dll",
     "fteplug_cef_x64.dll",
@@ -28,6 +34,9 @@ $script:PlaytestRootFiles = @(
     "fontconfig-1.dll",
     "freetype.dll",
     "libexpat.dll",
+    "libjpeg.dll",
+    "libgcc_s_seh-1.dll",
+    "libwinpthread-1.dll",
     "libogg-0.dll",
     "libpng16.dll",
     "libvorbis-0.dll",
@@ -40,19 +49,58 @@ $script:PlaytestRootFiles = @(
 
 $script:PlaytestBaseFiles = @(
     "progs.dat",
+    "default.cfg",
     "csprogs.dat",
     "menu.dat",
     "hud.dat",
     "autoexec.cfg",
+    "play-duel-vs-bot.cfg",
+    "play-arch-vs-bots.cfg",
     "quake.rc",
     "liblist.gam",
     "motd.txt",
-    "mapcycle.txt"
+    "mapcycle.txt",
+    "icon.tga",
+    "readme.txt"
 )
 
+# base\logos is deliberately absent: it holds players' own spray images, so the
+# updater and archives leave that folder alone.
 $script:PlaytestRecursiveDirs = @(
     "base\decls",
-    "base\data\web"
+    "base\data\web",
+    "base\cfg",
+    "base\env",
+    "base\fonts",
+    "base\gfx",
+    "base\glsl",
+    "base\id1",
+    "base\lights",
+    "base\models",
+    "base\music",
+    "base\overviews",
+    "base\particles",
+    "base\progs",
+    "base\resource",
+    "base\scripts",
+    "base\sound",
+    "base\sprites",
+    "base\textures",
+    "base\ui",
+    "base\video",
+    "base\web"
+)
+
+# Gameplay levels, title backdrop, and BSP pickup models. Development/test
+# maps are intentionally absent. Add a shipped level here with its sidecars.
+# A listed name ships as .ftew when that file exists; its .bsp is then omitted.
+$script:PlaytestMapNames = @(
+    "aerowalk", "arch_alley", "arch_nucleus", "background02", "duel_alley", "duel_terraces_counter", "ft_alley", "lean",
+    "mge_training_v8_beta4b", "the_climb", "start",
+    "e0m1", "e0m2", "e0m3", "e0m4", "e0m5", "e0m6", "e0m7", "e0m8",
+    "lqdm1", "lqdm3", "lqdm4", "lqdm6", "lqdm7", "lqdm8", "lqdm9", "lqdm10",
+    "b_batt0", "b_batt1", "b_bh10", "b_bh100", "b_bh25", "b_exbox2", "b_explob",
+    "b_nail0", "b_nail1", "b_rock0", "b_rock1", "b_shell0", "b_shell1"
 )
 
 function Test-PlaytestExcludedLeaf {
@@ -65,10 +113,83 @@ function Test-PlaytestRecursiveSkip {
         [string]$RelativePath,
         [string]$LeafName
     )
-    if ($LeafName.EndsWith('.qc', [StringComparison]::OrdinalIgnoreCase)) {
+    $extension = [IO.Path]::GetExtension($LeafName).ToLowerInvariant()
+    # Shader headers are loaded by the renderer at runtime, unlike QC headers.
+    if ($extension -eq '.h' -and $RelativePath -notmatch '^base[\\/]glsl[\\/]') { return $true }
+    if ($extension -in @('.qc', '.src', '.lno', '.map', '.bak', '.tmp', '.partial',
+        '.old', '.log', '.ztmp', '.xcf', '.psd', '.blend', '.smd', '.import', '.tres',
+        '.ts', '.md', '.ps1', '.py', '.bat', '.cmd', '.7z', '.zip', '.pfx')) {
         return $true
     }
-    return $RelativePath -match '(^|[\\/])(logs|autosave|autosaves|mapsrc)([\\/]|$)'
+    if ($LeafName.EndsWith('~') -or $LeafName -like '_stiletto_preview*') { return $true }
+    if ($RelativePath -match '^base[\\/]data[\\/]players([\\/]|$)') { return $true }
+    return $RelativePath -match '(^|[\\/])(logs|autosave|autosaves|mapsrc|modelsrc|src|saves|csprogsvers|node_modules|\.git|stiletto_particle_preview)([\\/]|$)'
+}
+
+function Get-PlaytestRuntimeFiles {
+    param([Parameter(Mandatory = $true)][string]$Root)
+    $contentRoot = [IO.Path]::GetFullPath($Root).TrimEnd('\', '/')
+    $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($name in $script:PlaytestRootFiles) { [void]$paths.Add($name) }
+    foreach ($name in $script:PlaytestBaseFiles) { [void]$paths.Add("base/$name") }
+    [void]$paths.Add('resources/icudt67l.dat')
+    Get-ChildItem -Path (Join-Path $contentRoot 'base/default_*.cfg') -File -ErrorAction SilentlyContinue |
+        ForEach-Object { [void]$paths.Add('base/' + $_.Name) }
+    foreach ($directory in $script:PlaytestRecursiveDirs) {
+        $sourceDirectory = Join-Path $contentRoot $directory
+        if (-not (Test-Path -LiteralPath $sourceDirectory -PathType Container)) { continue }
+        foreach ($file in Get-ChildItem -LiteralPath $sourceDirectory -File -Recurse) {
+            $relative = $file.FullName.Substring($contentRoot.Length).TrimStart('\', '/') -replace '\\', '/'
+            if (Test-PlaytestExcludedLeaf $file.Name) { continue }
+            if (Test-PlaytestRecursiveSkip $relative $file.Name) { continue }
+            [void]$paths.Add($relative)
+        }
+    }
+    $mapRoot = Join-Path $contentRoot 'base/maps'
+    if (Test-Path -LiteralPath $mapRoot -PathType Container) {
+        $mapFiles = @(Get-ChildItem -LiteralPath $mapRoot -File)
+        $ftewNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        foreach ($file in $mapFiles) {
+            if ($file.Extension -ne '.ftew') { continue }
+            $mapName = $file.Name.Split('.')[0]
+            if ($mapName -in $script:PlaytestMapNames) { [void]$ftewNames.Add($mapName) }
+        }
+        foreach ($file in $mapFiles) {
+            $mapName = $file.Name.Split('.')[0]
+            if ($mapName -notin $script:PlaytestMapNames) { continue }
+            $extension = $file.Extension.ToLowerInvariant()
+            if ($ftewNames.Contains($mapName) -and $extension -in @('.bsp', '.lit', '.lux')) { continue }
+            if ($extension -notin @('.bsp', '.ftew', '.dat', '.lit', '.lux', '.ent', '.add', '.way', '.nav', '.cfg', '.txt')) { continue }
+            [void]$paths.Add('base/maps/' + $file.Name)
+        }
+    }
+    # Engine-provided sys/ and cvar/ includes are virtual files. Every other
+    # shader include must exist in the shipped inventory, including headers.
+    foreach ($relative in $paths) {
+        if ($relative -notmatch '^base/glsl/' -or [IO.Path]::GetExtension($relative) -notin @('.glsl', '.h')) { continue }
+        $shaderSource = Join-Path $contentRoot $relative
+        if (-not (Test-Path -LiteralPath $shaderSource -PathType Leaf)) { continue }
+        $includes = [regex]::Matches([IO.File]::ReadAllText($shaderSource), '(?m)^\s*#include\s+"([^"]+)"')
+        foreach ($include in $includes) {
+            $includePath = $include.Groups[1].Value.Replace('\', '/')
+            if ($includePath -match '^(sys|cvar)/') { continue }
+            $dependency = 'base/' + $includePath
+            if (-not $paths.Contains($dependency) -or -not (Test-Path -LiteralPath (Join-Path $contentRoot $dependency) -PathType Leaf)) {
+                throw "Missing runtime shader include: $relative requires $dependency"
+            }
+        }
+    }
+    foreach ($relative in $paths | Sort-Object) {
+        $source = Join-Path $contentRoot $relative
+        if (Test-Path -LiteralPath $source -PathType Leaf) {
+            [pscustomobject]@{ source = $source; path = $relative }
+        }
+    }
+    # Both launch names must receive engine updates, including through the updater.
+    $engine = Join-Path $contentRoot 'fteqw64.exe'
+    if (Test-Path -LiteralPath $engine -PathType Leaf) {
+        [pscustomobject]@{ source = $engine; path = 'stiletto.exe' }
+    }
 }
 
 function Copy-PlaytestAllowlistFile {
@@ -118,55 +239,8 @@ function Copy-PlaytestAllowlist {
         New-Item -ItemType Directory -Force -Path $DropRoot | Out-Null
     }
 
-    foreach ($name in $script:PlaytestRootFiles) {
-        $src = Join-Path $RepoRoot $name
-        if (Test-Path $src -PathType Leaf) {
-            Copy-PlaytestAllowlistFile -SourcePath $src -DestPath (Join-Path $DropRoot $name)
-        }
-    }
-
-    foreach ($name in $script:PlaytestBaseFiles) {
-        $src = Join-Path $RepoRoot (Join-Path "base" $name)
-        if (Test-Path $src -PathType Leaf) {
-            $rel = Join-Path "base" $name
-            Copy-PlaytestAllowlistFile -SourcePath $src -DestPath (Join-Path $DropRoot $rel)
-        }
-    }
-
-    $defaultCfgPattern = Join-Path $RepoRoot "base\default_*.cfg"
-    Get-ChildItem -Path $defaultCfgPattern -File -ErrorAction SilentlyContinue | ForEach-Object {
-        $rel = "base\" + $_.Name
-        Copy-PlaytestAllowlistFile -SourcePath $_.FullName -DestPath (Join-Path $DropRoot $rel)
-    }
-
-    $progsDir = Join-Path $RepoRoot "base\progs"
-    if (Test-Path $progsDir -PathType Container) {
-        Get-ChildItem -Path $progsDir -Filter "*.dat" -File | ForEach-Object {
-            $rel = $_.FullName.Substring($RepoRoot.Length).TrimStart("\", "/")
-            Copy-PlaytestAllowlistFile -SourcePath $_.FullName -DestPath (Join-Path $DropRoot $rel)
-        }
-    }
-
-    foreach ($relDir in $script:PlaytestRecursiveDirs) {
-        $srcDir = Join-Path $RepoRoot $relDir
-        if (-not (Test-Path $srcDir -PathType Container)) {
-            continue
-        }
-        Get-ChildItem -Path $srcDir -File -Recurse | ForEach-Object {
-            $rel = $_.FullName.Substring($RepoRoot.Length).TrimStart("\", "/")
-            if (Test-PlaytestRecursiveSkip -RelativePath $rel -LeafName $_.Name) {
-                return
-            }
-            if (Test-PlaytestExcludedLeaf -LeafName $_.Name) {
-                return
-            }
-            $dest = Join-Path $DropRoot $rel
-            $destParent = Split-Path -Parent $dest
-            if (-not (Test-Path $destParent)) {
-                New-Item -ItemType Directory -Force -Path $destParent | Out-Null
-            }
-            Copy-Item -Force -LiteralPath $_.FullName -Destination $dest
-        }
+    foreach ($entry in Get-PlaytestRuntimeFiles -Root $RepoRoot) {
+        Copy-PlaytestAllowlistFile -SourcePath $entry.source -DestPath (Join-Path $DropRoot $entry.path)
     }
 
     $icuDest = Join-Path $DropRoot "resources\icudt67l.dat"

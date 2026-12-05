@@ -1,0 +1,8 @@
+{
+ program defaultwall#VERTEXLIT
+ diffusemap textures/fteworld/duel_alley/9076086d0f25f074.png
+ {
+  map $diffuse
+  rgbgen vertex
+ }
+}

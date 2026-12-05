@@ -123,6 +123,7 @@ ncTrigger::UseTargets(entity act, int state, float triggerDelay)
 		ncTrigger eTimer = spawn(ncTrigger);
 		eTimer.netname = sprintf("%s_%d_target_trigger", classname, num_for_edict(this));
 		eTimer.owner = act;
+		PP_Inherit(eTimer, this);
 		eTimer.think = Entities_UseTargets_Think;
 		eTimer.target = target;
 		eTimer.nextthink = time + triggerDelay;
@@ -534,6 +535,9 @@ ncTrigger::_TouchEnded(void)
 void
 ncTrigger::_TouchHandler(void)
 {
+#ifdef SERVER
+	if (!PP_Compatible(this, other)) return;
+#endif
 	m_touchPosition = trace_endpos;
 	m_touchNormal = trace_plane_normal;
 	m_touchingEntity = other;

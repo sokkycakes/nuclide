@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Studio.DesignEffects
-
+import QtQuick.VectorImage
 
 Rectangle {
     id: root
@@ -21,8 +21,26 @@ Rectangle {
     property string actionLabel: "Update"
     property bool actionEnabled: false
     property bool actionVisible: false
+    property bool playEnabled: true
 
     property alias updateButton: button
+    property alias playButton: play
+    property alias verifyChecksums: checksumCheck.checked
+
+    CheckBox {
+        id: checksumCheck
+        text: qsTr("Verify checksums")
+        checked: true
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 25
+        anchors.bottomMargin: 25
+        visible: !root.downloading && !root.busy
+        font.family: "standard 07_57"
+        palette.windowText: "#b0b0b0"
+        ToolTip.visible: hovered
+        ToolTip.text: qsTr("Check downloaded files for corruption. Uncheck to skip the extra disk read.")
+    }
 
     Image {
         id: the
@@ -101,12 +119,23 @@ Rectangle {
     Button {
         id: button
         text: root.actionLabel
+        anchors.right: play.left
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: 8
+        anchors.bottomMargin: 25
+        enabled: root.actionEnabled
+        visible: root.actionVisible
+        font.family: "standard 07_57"
+    }
+
+    Button {
+        id: play
+        text: qsTr("Play")
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.rightMargin: 25
         anchors.bottomMargin: 25
-        enabled: root.actionEnabled
-        visible: root.actionVisible
+        enabled: root.playEnabled
         font.family: "standard 07_57"
     }
 

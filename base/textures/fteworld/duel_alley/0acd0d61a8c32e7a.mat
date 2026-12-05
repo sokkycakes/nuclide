@@ -1,0 +1,8 @@
+{
+ program defaultwall#VERTEXLIT
+ diffusemap textures/kenney_prototype_textures/dark/texture_07.png
+ {
+  map $diffuse
+  rgbgen vertex
+ }
+}

@@ -1,16 +1,24 @@
 @tool
 extends EditorPlugin
 const Exporter = preload("exporter.gd")
+const ThumbnailExport = preload("thumbnail_export.gd")
 const WorldType = preload("nodes/world.gd")
 const EntityGizmo = preload("entity_gizmo.gd")
+const ParticleEditor = preload("particle_editor.gd")
+var particle_editor: Control
 var entity_gizmo: EditorNode3DGizmoPlugin
 var panel: VBoxContainer
 var status: RichTextLabel
 var source: CodeEdit
 var source_path: String = ""
 var dirty := false
+var exporting := false
 
 func _enter_tree() -> void:
+	particle_editor = ParticleEditor.new()
+	get_editor_interface().get_editor_main_screen().add_child(particle_editor)
+	particle_editor.hide()
+	add_tool_menu_item("Stiletto: Particle editor", open_particles)
 	entity_gizmo = EntityGizmo.new()
 	add_node_3d_gizmo_plugin(entity_gizmo)
 	panel = VBoxContainer.new()
@@ -24,6 +32,7 @@ func _enter_tree() -> void:
 		buttons.add_child(button)
 	status = RichTextLabel.new()
 	status.custom_minimum_size.y = 75
+	status.selection_enabled = true
 	status.text = "Stiletto native world tools\nOpen maps/editor_lab.tscn, export, then play in FTE."
 	panel.add_child(status)
 	source = CodeEdit.new()
@@ -42,6 +51,10 @@ func _enter_tree() -> void:
 	add_tool_menu_item("Stiletto: Export + Play",play_current)
 
 func _exit_tree() -> void:
+	remove_tool_menu_item("Stiletto: Particle editor")
+	if is_instance_valid(particle_editor):
+		particle_editor.preview.stop()
+		particle_editor.queue_free()
 	remove_node_3d_gizmo_plugin(entity_gizmo)
 	remove_tool_menu_item("Stiletto: Export world")
 	remove_tool_menu_item("Stiletto: Export + Play")
@@ -49,15 +62,34 @@ func _exit_tree() -> void:
 	panel.queue_free()
 
 func _get_unsaved_status(_for_scene: String) -> String:
-	return "Unsaved native MapC changes: " + source_path if dirty else ""
+	var pending := "Unsaved native MapC changes: " + source_path if dirty else ""
+	if is_instance_valid(particle_editor) and (particle_editor.dirty or particle_editor.raw_dirty):
+		pending += "\nUnsaved FTE particle changes: " + particle_editor.file_path
+	return pending.strip_edges()
 
 func _save_external_data() -> void:
 	if dirty: save_source()
+	if is_instance_valid(particle_editor) and not particle_editor.file_path.is_empty() and (particle_editor.dirty or particle_editor.raw_dirty):
+		particle_editor.save_file()
+
+func _has_main_screen() -> bool:
+	return true
+
+func _get_plugin_name() -> String:
+	return "FTE Particles"
+
+func _make_visible(visible: bool) -> void:
+	if is_instance_valid(particle_editor): particle_editor.visible = visible
+
+func open_particles() -> void:
+	get_editor_interface().set_main_screen_editor("FTE Particles")
 
 func project_path(setting: String, fallback: String) -> String:
 	return ProjectSettings.globalize_path("res://").path_join(str(ProjectSettings.get_setting(setting,fallback))).simplify_path()
 
 func show_status(message: String) -> void:
+	# Apply to an existing panel after this tool script is hot-reloaded as well.
+	status.selection_enabled = true
 	status.text = message
 	make_bottom_panel_item_visible(panel)
 	print("Stiletto: " + message)
@@ -76,21 +108,36 @@ func current() -> Node3D:
 	return scene
 
 func export_current() -> Dictionary:
+	if exporting: return {"ok":false,"errors":["An export is already in progress."]}
 	var scene := current()
 	if scene == null: return {"ok":false}
+	exporting = true
 	show_status("Exporting world…")
 	var save_error := get_editor_interface().save_scene()
 	if save_error != OK:
 		var failure := {"ok":false,"errors":["Scene could not be saved: " + error_string(save_error)]}
 		show_status(JSON.stringify(failure,"  "))
+		exporting = false
 		return failure
-	var result: Dictionary = Exporter.new().export_world(scene,project_path("stiletto/runtime_directory","..").path_join("base"))
+	var output_dir := project_path("stiletto/runtime_directory","..").path_join("base")
+	var result: Dictionary = Exporter.new().export_world(scene,output_dir)
 	if not result.has("ok"):
 		result = {"ok":false,"errors":["Exporter stopped unexpectedly. Check Godot's Output panel for the script error."]}
+	if result.get("ok",false):
+		show_status("World exported. Capturing OverviewCamera for the lobby…")
+		var thumbnail: Dictionary = await ThumbnailExport.capture(scene,self,output_dir)
+		result["thumbnail"] = thumbnail
+		if thumbnail.get("ok",false) and thumbnail.has("path"):
+			result.files.append(thumbnail.path)
+			result.files.append(thumbnail.data_path)
+		elif not thumbnail.get("ok",false):
+			result.warnings.append("World exported, but lobby thumbnail was not updated: " + str(thumbnail.get("error","Unknown capture error.")))
+	exporting = false
 	show_status(JSON.stringify(result,"  "))
 	return result
 
 func play_current() -> void:
+	if exporting: return
 	show_status("Preparing Export + Play…")
 	var scene := current()
 	if scene == null: return
@@ -101,7 +148,7 @@ func play_current() -> void:
 	if dirty and not save_source(): return
 	var staged_script := ProjectSettings.globalize_path("res://build/play/" + scene.map_name + ".dat")
 	if not scene.map_script.is_empty() and not compile_map(scene,staged_script): return
-	var result := export_current()
+	var result: Dictionary = await export_current()
 	if not result.get("ok",false): return
 	var runtime := project_path("stiletto/runtime_directory","..")
 	if not scene.map_script.is_empty():

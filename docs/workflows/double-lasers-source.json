@@ -1,0 +1,102 @@
+{
+  "source_project": "C:\\Users\\sokky\\Documents\\code\\ghidra projects\\phantomdust",
+  "skill_record": 45,
+  "name": "Double Lasers",
+  "number": 69,
+  "action_record": 45,
+  "effect_id": 45,
+  "motion": 67,
+  "recovery_frames": 25,
+  "arc_bend_degrees": -25,
+  "roll_degrees": [
+    -15,
+    -165
+  ],
+  "speed_raw": 160,
+  "speed_multiplier_per_frame": 0.09259258955717087,
+  "original_fps": 60,
+  "fte_units_per_pd_unit": 0.4,
+  "fte_damage_per_laser": 1,
+  "skill_record_hex": "2d0045000a002d000200000000000100020002002d0035010000000000000000000000005b02fd01020000000000000000000000000000000000000000000000000000000000000000000000020000000f00000001000000010000000000000000000000000000000000000000002e00020003000000000000000600b0ffa0000800e7fff1ff020000006aff00000000",
+  "action_record_hex": "010001002d00f5000100000003000a0000001e0003000a00140019000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004300000000000000000019000000000000000000000000000000000000000000000000000000",
+  "sources": [
+    {
+      "path": "disc/gstorage/gsdata_en.dat",
+      "sha256": "f2fb40a3f05fdac2c3ca7f2cd24167f09ea7b5292ca3d3e7f678be0ce8bc71a5"
+    },
+    {
+      "path": "disc/Effect/e.i",
+      "sha256": "5cd9324d10f18b5c324ddd4b6b15ecc02759f021d2ef8e990a2ad8a739708eb6"
+    },
+    {
+      "path": "exports/default/decompiled/0012b1b0.c",
+      "sha256": "4b862b4cc9b002a755d710c52793e82878ea092a4b050ed14781713e5b7d9e95"
+    },
+    {
+      "path": "exports/default/decompiled/0012d860.c",
+      "sha256": "5f1833dd3680805fd7c33f7c9a4623b05ccfb2eec2df525b388ae54d0741f630"
+    },
+    {
+      "path": "exports/default/decompiled/0012dd70.c",
+      "sha256": "905758019410af15309c74c1d96d0bf7eb22ddcb2751abbd9b0a8d5fa971f061"
+    },
+    {
+      "path": "native/src/preview.cpp",
+      "sha256": "6f117d1df889651a13a6aaa602680699f271068c1e2c29ba24bd9474ee8e64d2"
+    }
+  ],
+  "textures": [
+    {
+      "path": "base/textures/phantom_dust/pd_double_laser_0.tga",
+      "sha256": "a94c5706c792c358f3add7e534b90c8383b5abc30026faca24960755100f75a4"
+    },
+    {
+      "path": "base/textures/phantom_dust/pd_double_laser_1.tga",
+      "sha256": "db7060c3c4676371c242c03eb02fbf4cf03e61b5e5fcbcdd5301962bdb13cd73"
+    },
+    {
+      "path": "base/textures/phantom_dust/pd_double_laser_10.tga",
+      "sha256": "f403a8b36e6f5206108bc07236abc685ef876914eb63f46a39b0a45b7a347b02"
+    },
+    {
+      "path": "base/textures/phantom_dust/pd_double_laser_11.tga",
+      "sha256": "92ab19391d80729c334d53172283a231e215afe51a6c89e3753a46335ee7f31e"
+    },
+    {
+      "path": "base/textures/phantom_dust/pd_double_laser_12.tga",
+      "sha256": "74a1b3ce86f8baa1fa2fdf0b2d9405d9c8b2c96791fe177875ee4cbbbcd0e056"
+    },
+    {
+      "path": "base/textures/phantom_dust/pd_double_laser_2.tga",
+      "sha256": "7b677cd8aff73ab7ae2c2cb764167794d09db4b027fc44cd8cbfc384c449341d"
+    },
+    {
+      "path": "base/textures/phantom_dust/pd_double_laser_3.tga",
+      "sha256": "76928eeb17cf20da320f5ea422fdab5bf1fa88b0378c10bf914ae2e6012e6225"
+    },
+    {
+      "path": "base/textures/phantom_dust/pd_double_laser_4.tga",
+      "sha256": "411524175d5969fcbaa86dc9be1a572c208160a5d11853f6e5972d0271433b57"
+    },
+    {
+      "path": "base/textures/phantom_dust/pd_double_laser_5.tga",
+      "sha256": "a0a85549fed8b2ed79199ab748469a2a69cad4fe147156edbb3bbdb950393487"
+    },
+    {
+      "path": "base/textures/phantom_dust/pd_double_laser_6.tga",
+      "sha256": "fefd455d8125700f311e41f902c900dd9d31b848d371acfbb3705a9b29eaad09"
+    },
+    {
+      "path": "base/textures/phantom_dust/pd_double_laser_7.tga",
+      "sha256": "8829cbc52e61984999939b19446879a015f49521264da95a465c5deeefef2c33"
+    },
+    {
+      "path": "base/textures/phantom_dust/pd_double_laser_8.tga",
+      "sha256": "53351b50fc9fcebd2aa86038d82d71bcea34172f104bb02af98634b6a1a3df10"
+    },
+    {
+      "path": "base/textures/phantom_dust/pd_double_laser_9.tga",
+      "sha256": "2f2268a0708a71a6d0dbe129897ba8379396eacef211eb6184ccd084c9e06822"
+    }
+  ]
+}

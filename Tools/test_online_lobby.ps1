@@ -1,7 +1,7 @@
-param([switch]$PrivateCandidates, [int]$TimeoutSeconds = 75)
+param([switch]$PrivateCandidates, [int]$TimeoutSeconds = 75, [switch]$LowercaseRoomCode, [string]$Exe = 'fteqw64.exe')
 $ErrorActionPreference = 'Stop'
 $gameRoot = Split-Path $PSScriptRoot -Parent
-$gameExe = Join-Path $gameRoot 'fteqw64.exe'
+$gameExe = Join-Path $gameRoot $Exe
 $runId = 'join_' + (Get-Date -Format 'yyyyMMdd_HHmmss')
 $runRoot = Join-Path $gameRoot "_lobby_diag\$runId"
 $testProcesses = @()
@@ -41,7 +41,9 @@ try {
     } until (($hostState -and $hostState.phase -eq 'WAITING') -or (Get-Date) -ge $deadline)
     if (!$hostState -or $hostState.phase -ne 'WAITING') { throw 'Host did not register with the broker.' }
     Write-Output 'Host registered; joining its room code with a second client.'
-    $clientProcess = Start-TestClient 'client' @('+lobby_join', $hostState.roomCode)
+    $joinCode = $hostState.roomCode
+    if ($LowercaseRoomCode) { $joinCode = $joinCode.ToLowerInvariant() }
+    $clientProcess = Start-TestClient 'client' @('+lobby_join', $joinCode)
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     do {
         Start-Sleep -Milliseconds 250

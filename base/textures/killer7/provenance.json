@@ -1,0 +1,26 @@
+{
+  "source": "D:\\Documents\\killer7\\killer7\\Data\\3DData\\Common\\Model\\Chara\\Dan\\Dan_M00.dat",
+  "sha256": "e94b0a3bcdc95efe7ecf047da361aa920a6d805136c99253be98141e4331fde7",
+  "images": {
+    "toon": {
+      "symbol": "_Dan_M04_Root_Dan_4_ToonGraded_surfaceShader_toon_rampimage",
+      "offset": 127488,
+      "width": 4,
+      "height": 256,
+      "gx_format": 5,
+      "flags": "0x530014",
+      "mag_filter": 0,
+      "sha256": "ceba87c943eee5a209748d144717cf970b1b4a990bf7f9f1800ab36c174d7fd4"
+    },
+    "gradation": {
+      "symbol": "_Dan_M04_Root_Dan_4_ToonGraded_surfaceShader_grad_rampimage",
+      "offset": 129536,
+      "width": 4,
+      "height": 480,
+      "gx_format": 6,
+      "flags": "0x510015",
+      "mag_filter": 1,
+      "sha256": "641e7e3062a76775d6374a9159959cd16abc17fe8cbf80499538880cd852df35"
+    }
+  }
+}

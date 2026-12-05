@@ -21,6 +21,9 @@
 
 entityDef player
 {
+	"def_exProjectile" "projectile_ex_double_laser"
+	"fx_exCast" "ex_double_laser.cast"
+	"snd_exCast" "weapon_ex_double_laser.windup"
 	"spawnclass"			"ncPlayer"
 	"health"				"100"
 	"maxarmor"				"100"

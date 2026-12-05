@@ -219,7 +219,7 @@ vertically or commit an occupied/startsolid position.
  * Nuclide's own sit at the hull centre. Set while placing at those. */
 static float g_spawnFeetOrigin;
 
-static bool
+bool
 Spawn_PlaceAtSpot(entity targetEnt, entity spawnPoint)
 {
 	vector testorg;
@@ -229,6 +229,22 @@ Spawn_PlaceAtSpot(entity targetEnt, entity spawnPoint)
 
 	if (!spawnPoint) {
 		return (false);
+	}
+
+	/* An intermission point is an authored camera, often suspended in the air.
+	 * Observers must retain its exact pose instead of searching for a floor. */
+	if (spawnPoint.classname == "info_intermission" && is.Client(targetEnt)) {
+		ncSpectator observer = (ncSpectator)targetEnt;
+		if (observer.IsFakeSpectator() || observer.IsRealSpectator()) {
+			observer.Unspectate();
+			targetEnt.velocity = g_vec_null;
+			targetEnt.angles = spawnPoint.angles;
+			targetEnt.v_angle = spawnPoint.angles;
+			setorigin(targetEnt, spawnPoint.origin);
+			targetEnt.SendFlags |= (PLAYER_ORIGIN | PLAYER_ANGLES | PLAYER_VELOCITY | PLAYER_SPECTATE);
+			Spawn_SendAngles(targetEnt, spawnPoint);
+			return (true);
+		}
 	}
 
 	/* Slot 0 is the authored origin. If it is occupied, try three horizontal

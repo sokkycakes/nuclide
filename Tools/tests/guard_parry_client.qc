@@ -1,0 +1,62 @@
+/* Check local input vs delayed snapshots in the native client VM. */
+int parryClientChecks;
+bool parryClientRan;
+static void ParryClientExpect(bool result, string label) {
+    if (!result) error(strcat("GUARD_PARRY_CLIENT_FAIL: ", label));
+    parryClientChecks++;
+}
+__wrap void CSQC_UpdateView(float w, float h, float focus) {
+    prior(w, h, focus);
+    if (parryClientRan) return;
+    CSQC_UpdateSeat();
+    parryClientRan = true;
+    entity savedPlayer = pSeat->m_ePlayer;
+    bool savedHeld = pSeat->m_iInputHeroGuard;
+    ncPlayer localPlayer = spawn(ncPlayer);
+    ncPlayer remotePlayer = spawn(ncPlayer);
+    localPlayer.health = remotePlayer.health = 10;
+    pSeat->m_ePlayer = localPlayer;
+    pSeat->m_iInputHeroGuard = true;
+    localPlayer.m_heroGuardState = 0;
+    ParryClientExpect(HeroActions_IsGuardActive(localPlayer), "press predicts before guard snapshot");
+    ParryClientExpect(!HeroActions_CanAttack(localPlayer), "local held input locks attack");
+    localPlayer.m_heroGuardState = 1;
+    pSeat->m_iInputHeroGuard = false;
+    ParryClientExpect(HeroActions_IsGuardActive(localPlayer), "normal release waits through authoritative guard linger");
+    ParryClientExpect(!HeroActions_CanAttack(localPlayer), "normal released guard still blocks attacks");
+    localPlayer.m_heroGuardState = HERO_GUARD_LINGER;
+    ParryClientExpect(HeroActions_IsGuardActive(localPlayer), "released linger remains active on client");
+    localPlayer.m_heroGuardState = HERO_GUARD_OFF;
+    ParryClientExpect(HeroActions_CanAttack(localPlayer), "server linger expiry unlocks local attack");
+    localPlayer.m_heroGuardState = HERO_GUARD_PARRIED;
+    ParryClientExpect(!HeroActions_IsGuardActive(localPlayer) && HeroActions_CanAttack(localPlayer), "confirmed perfect parry releases locally at once");
+    ParryClientExpect(localPlayer.m_heroGuardState == HERO_GUARD_PARRIED, "prediction preserves authoritative snapshot");
+    pSeat->m_iInputHeroGuard = true;
+    ParryClientExpect(HeroActions_IsGuardActive(localPlayer), "held guard remains active after perfect parry");
+    pSeat->m_iInputHeroGuard = false;
+    remotePlayer.m_heroGuardState = 1;
+    ParryClientExpect(HeroActions_IsGuardActive(remotePlayer), "remote guard uses snapshot");
+    ParryClientExpect(!HeroActions_CanAttack(remotePlayer), "remote attack gate still guarded");
+    remotePlayer.m_heroGuardState = HERO_GUARD_LINGER;
+    ParryClientExpect(HeroActions_IsGuardActive(remotePlayer), "remote release linger stays visible");
+    remotePlayer.m_heroGuardState = HERO_GUARD_PARRIED;
+    ParryClientExpect(HeroActions_IsGuardActive(remotePlayer), "remote held parry unaffected by local release");
+    pSeat->m_iInputHeroGuard = true;
+    remotePlayer.m_heroGuardState = 0;
+    ParryClientExpect(!HeroActions_IsGuardActive(remotePlayer), "local hold cannot guard remote target");
+    localPlayer.m_julietDashRecovery = 0.2;
+    ParryClientExpect(!HeroActions_IsGuardActive(localPlayer) && !HeroActions_CanAttack(localPlayer), "dash recovery remains enforced");
+    localPlayer.m_julietDashRecovery = 0;
+    localPlayer.health = 0;
+    ParryClientExpect(!HeroActions_IsGuardActive(localPlayer), "dead local player cannot predict guard");
+    localPlayer.health = 10;
+    localPlayer.AddVFlags(VFL_FAKESPEC);
+    ParryClientExpect(!HeroActions_IsGuardActive(localPlayer), "spectator cannot predict guard");
+    pSeat->m_ePlayer = savedPlayer;
+    pSeat->m_iInputHeroGuard = savedHeld;
+    localPlayer.Destroy();
+    remotePlayer.Destroy();
+    pSeat = __NULL__;
+    print(sprintf("GUARD_PARRY_CLIENT_PASS: %i native assertions\n", parryClientChecks));
+    localcmd("quit\n");
+}

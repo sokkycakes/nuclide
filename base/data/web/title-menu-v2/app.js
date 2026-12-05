@@ -14,6 +14,14 @@
 
   var stage = document.getElementById("stage");
   var titleChrome = document.getElementById("title-chrome");
+  /* Supplied by the running engine when it opens the title menu. */
+  var buildMatch = /[?&]engine_build=([^&]*)/.exec(window.location.search);
+  if (buildMatch) {
+    try {
+      var engineBuild = decodeURIComponent(buildMatch[1]);
+      if (engineBuild) document.getElementById("engine-build").textContent = "engine: " + engineBuild;
+    } catch (e) { /* Leave the line empty for a malformed preview URL. */ }
+  }
   var focusBar = document.getElementById("focus-bar");
   var items = Array.prototype.slice.call(document.querySelectorAll(".menu-item"));
   var selected = 0;
@@ -22,6 +30,16 @@
   var joinConnect = document.getElementById("join-connect");
   var selectedAddr = null;
   var joinOpen = false;
+  var creating = false;
+  var createAttempt = 0;
+  var lanRefreshAttempt = 0;
+
+  function createStatus(message, busy) {
+    creating = busy;
+    document.getElementById("create-status").textContent = message;
+    document.getElementById("create-online").disabled = busy;
+    document.getElementById("create-lan").disabled = busy;
+  }
   var transitioning = true;
 
   function q(req) {
@@ -82,10 +100,18 @@
   function openJoin(create) {
     document.getElementById("join-title").textContent = create ? "Create Lobby" : "Join Lobby";
     document.getElementById("create-options").style.display = create ? "block" : "none";
-    Array.prototype.forEach.call(joinDialog.querySelectorAll(".join-lan, .join-addr, .join-code"), function (el) {
+    Array.prototype.forEach.call(joinDialog.querySelectorAll(".join-split"), function (el) {
       el.style.display = create ? "none" : "";
     });
+    /* Join uses the wide two-column layout; Create keeps the narrow panel. */
+    var joinPanel = joinDialog.querySelector(".join-dialog__panel");
+    if (joinPanel) {
+      if (create) joinPanel.classList.remove("is-split");
+      else joinPanel.classList.add("is-split");
+    }
     if (transitioning || joinOpen) return;
+    createAttempt++;
+    createStatus("", false);
     transitioning = true;
     joinOpen = true;
     selectedAddr = null;
@@ -103,6 +129,9 @@
 
   function closeJoin(playBack) {
     if (transitioning || !joinOpen) return;
+    lanRefreshAttempt++;
+    createAttempt++;
+    createStatus("", false);
     transitioning = true;
     if (playBack !== false) localsound(SND_BACK);
     setDialogAvailable(false);
@@ -112,6 +141,23 @@
       setTitleHidden(false);
       afterTransition(function () { transitioning = false; });
     });
+  }
+
+  /* Settings: WebCore port of the VGUI Options sheet (../settings/). */
+  function settingsOpen() {
+    return !!(window.FteSettings && window.FteSettings.isOpen());
+  }
+  var SETTINGS_SOUNDS = { nav: SND_NAV, ok: SND_OK, back: SND_BACK };
+  function settingsOptions() {
+    return {
+      sound: function (kind) { localsound(SETTINGS_SOUNDS[kind]); },
+      onClose: function () { transitioning = false; }
+    };
+  }
+  function openSettings() {
+    if (transitioning || joinOpen || !window.FteSettings) return;
+    localsound(SND_OK);
+    window.FteSettings.open(settingsOptions());
   }
 
   function leaveTitle(cmd) {
@@ -149,18 +195,33 @@
     }
     joinList.innerHTML = shown
       ? html
-      : "<li class=\"is-empty\">No LAN lobbies found — try Address join (127.0.0.1:27501)</li>";
-    selectedAddr = null;
-    joinConnect.disabled = true;
+      : "<li class=\"is-empty\">No LAN lobbies found — enter the host PC's LAN address and port 27501.</li>";
+    var selectedFound = false;
+    Array.prototype.forEach.call(joinList.querySelectorAll("li[data-addr]"), function (li) {
+      var on = li.getAttribute("data-addr") === selectedAddr;
+      li.classList.toggle("is-selected", on);
+      selectedFound = selectedFound || on;
+    });
+    if (!selectedFound) selectedAddr = null;
+    joinConnect.disabled = !selectedFound;
   }
 
   function refreshLan() {
+    var attempt = ++lanRefreshAttempt, polls = 0, previous = null;
     q("hostcache_refresh");
-    var raw = q("gethostcache");
-    var rows = [];
-    try { rows = JSON.parse(raw || "[]"); } catch (e) { rows = []; }
-    if (!Array.isArray(rows)) rows = [];
-    renderLan(rows);
+    function poll() {
+      if (!joinOpen || attempt !== lanRefreshAttempt) return;
+      var raw = q("gethostcache");
+      if (raw !== null && raw !== previous) {
+        var rows = [];
+        try { rows = JSON.parse(raw || "[]"); } catch (e) {}
+        if (Array.isArray(rows)) { renderLan(rows); previous = raw; }
+      }
+      if (++polls < 20) window.setTimeout(function () {
+        window.requestAnimationFrame(poll);
+      }, 150);
+    }
+    poll();
   }
 
   function joinAddr(addr) {
@@ -172,6 +233,7 @@
     }
     localsound(SND_OK);
     setDialogAvailable(false);
+    lanRefreshAttempt++;
     cbuf("menu_webcore_lobby");
   }
 
@@ -189,7 +251,7 @@
 
   function activate() {
     var el = items[selected];
-    if (!el || transitioning || joinOpen) return;
+    if (!el || transitioning || joinOpen || settingsOpen()) return;
     if (el.getAttribute("data-action") === "create-lobby") {
       openJoin(true);
       return;
@@ -199,13 +261,17 @@
       openJoin();
       return;
     }
+    if (el.getAttribute("data-action") === "settings") {
+      openSettings();
+      return;
+    }
     leaveTitle(el.getAttribute("data-cmd"));
   }
 
   items.forEach(function (el, i) {
-    el.addEventListener("mouseenter", function () { if (!joinOpen && !transitioning) select(i); });
+    el.addEventListener("mouseenter", function () { if (!joinOpen && !transitioning && !settingsOpen()) select(i); });
     el.addEventListener("click", function () {
-      if (transitioning || joinOpen) return;
+      if (transitioning || joinOpen || settingsOpen()) return;
       select(i, false);
       activate();
     });
@@ -225,9 +291,30 @@
   });
 
   function createLobby(online) {
-    if (cbuf(online ? "lobby_create_online" : "lobby_create_lan")) {
-      cbuf("menu_webcore_lobby");
+    if (creating) return;
+    var attempt = ++createAttempt;
+    var polls = 0;
+    createStatus("Creating lobby…", true);
+    if (!cbuf(online ? "lobby_create_online" : "lobby_create_lan")) {
+      createStatus("Could not create the lobby. Please try again.", false);
+      return;
     }
+    function check() {
+      if (attempt !== createAttempt || !joinOpen) return;
+      var state = null;
+      try { state = JSON.parse(q("getlobby") || "null"); } catch (e) {}
+      if (state && state.active && state.isHost && state.players && state.players.length) {
+        createStatus("", false);
+        cbuf("menu_webcore_lobby");
+      } else if (state && !state.active && state.error) {
+        createStatus(state.error, false);
+      } else if (++polls >= 50) {
+        createStatus("The lobby did not open. Please try again.", false);
+      } else {
+        window.setTimeout(check, 100);
+      }
+    }
+    window.setTimeout(check, 100);
   }
   document.getElementById("create-online").addEventListener("click", function () { createLobby(true); });
   document.getElementById("create-lan").addEventListener("click", function () { createLobby(false); });
@@ -253,6 +340,7 @@
 
   document.addEventListener("keydown", function (e) {
     var key = e.key;
+    if (settingsOpen()) return;
     if (transitioning) {
       if (key === "Enter" || key === " " || key === "Escape" || key.indexOf("Arrow") === 0) e.preventDefault();
       return;
@@ -274,7 +362,7 @@
   });
 
   document.addEventListener("wheel", function (e) {
-    if (joinOpen || transitioning) return;
+    if (joinOpen || transitioning || settingsOpen()) return;
     if (e.deltaY > 0) select(selected + 1);
     else if (e.deltaY < 0) select(selected - 1);
   }, { passive: true });
@@ -282,6 +370,10 @@
   select(0, false);
   window.setTimeout(function () {
     setTitleHidden(false);
-    afterTransition(function () { transitioning = false; });
+    afterTransition(function () {
+      transitioning = false;
+      /* vid_restart may recreate this page mid-confirmation: resume it. */
+      if (window.FteSettings) window.FteSettings.resumeIfPending(settingsOptions());
+    });
   }, 0);
 })();

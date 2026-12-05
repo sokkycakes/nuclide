@@ -43,7 +43,7 @@ Assert-File "fteqw64.exe" "engine-bytes"
 Assert-File "stiletto.exe" "engine-bytes"
 Assert-File "base\progs.dat" "progs-bytes"
 Assert-File "base\progs\duel.dat" "duel-bytes"
-if (Test-Path (Join-Path $drop "base\progs\hero.mdl")) { throw "hero.mdl must not sync" }
+Assert-File "base\progs\hero.mdl" "mdl-bytes"
 Assert-File "base\decls\hero.def" "def-bytes"
 Assert-File "base\data\web\hud\index.html" "hud"
 Assert-File "base\autoexec.cfg" "ae"
@@ -61,7 +61,15 @@ $engineHash = (Get-FileHash (Join-Path $drop "fteqw64.exe") -Algorithm SHA256).H
 $aliasHash = (Get-FileHash (Join-Path $drop "stiletto.exe") -Algorithm SHA256).Hash
 if ($engineHash -ne $aliasHash) { throw "stiletto.exe must match fteqw64.exe" }
 
-Remove-Item -Recurse -Force $repo, $drop
+function Remove-SyncFixture([string]$Path) {
+    $resolved = [IO.Path]::GetFullPath($Path)
+    $tempRoot = [IO.Path]::GetFullPath($env:TEMP).TrimEnd('\') + '\'
+    if (-not $resolved.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase) -or
+        [IO.Path]::GetFileName($resolved) -notmatch '^sync-(repo|drop)-[a-f0-9]{32}$') { throw 'Unsafe fixture path' }
+    Remove-Item -LiteralPath $resolved -Recurse -Force
+}
+Remove-SyncFixture $repo
+Remove-SyncFixture $drop
 
 # missing progs.dat must throw
 $repo2 = Join-Path $env:TEMP ("sync-repo-" + [guid]::NewGuid().ToString("n"))
@@ -77,6 +85,7 @@ try {
     $threw = $true
 }
 if (-not $threw) { throw "expected throw for missing base/progs.dat" }
-Remove-Item -Recurse -Force $repo2, $drop2
+Remove-SyncFixture $repo2
+Remove-SyncFixture $drop2
 
 Write-Host "test-sync-playtest-drop ok"

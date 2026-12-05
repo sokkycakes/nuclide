@@ -61,6 +61,7 @@ FindXRInput(entity playerEntity, xrinput_t inputType)
 		if (inputList.GetType() != inputType) {
 			continue;
 		}
+		inputList.SetParentSpace(FindXRSpace(playerEntity));
 		return (inputList);
 	}
 

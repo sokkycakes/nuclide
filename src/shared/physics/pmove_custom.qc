@@ -464,6 +464,9 @@ PMoveCustom_DoTouch(entity tother)
 
 	/* Goomba stomp: impact on another solid while falling (server-only inside). */
 	GoombaStomp_OnTouch(self, tother);
+
+	/* Boss piledrive: a lunge that hits an opponent grabs them (server-only inside). */
+	ArchSlam_OnTouch(self, tother);
 }
 
 /* bounce us back off a place normal */

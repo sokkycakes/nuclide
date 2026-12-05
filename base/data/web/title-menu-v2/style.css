@@ -265,6 +265,12 @@ html, body {
   z-index: 4;
 }
 
+.engine-build {
+  display: block;
+  margin-top: 8px;
+}
+.engine-build:empty { display: none; }
+
 .tp-logo {
   position: absolute;
   left: calc(100% * 265 / 1024);
@@ -277,7 +283,8 @@ html, body {
   z-index: 4;
 }
 
-/* ── Join Lobby dialog (same basemod chrome as v1) ──────────────────── */
+/* ── Join Lobby dialog (same basemod chrome as v1) ─────────────────── */
+/* Colours, fonts and borders come from ../theme/theme.css (--ui-*). */
 .join-dialog {
   position: absolute;
   inset: 0;
@@ -294,7 +301,7 @@ html, body {
 .join-dialog__backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--ui-backdrop);
 }
 
 .join-dialog__panel {
@@ -306,19 +313,19 @@ html, body {
   max-height: 80%;
   display: flex;
   flex-direction: column;
-  background: rgba(42, 42, 42, 0.92);
-  border: 2px solid #666;
-  font-family: "Trade Gothic", "Trade Gothic LT Std", "Arial Narrow", "Segoe UI", Arial, sans-serif;
+  background: var(--ui-panel-bg);
+  border: var(--ui-panel-frame);
+  font-family: var(--ui-font);
 }
 
 .panel-bm__head {
   padding: 10px 14px;
-  border-bottom: 1px solid #666;
+  border-bottom: var(--ui-line);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   font-size: 13px;
-  color: #ccc;
+  color: var(--ui-panel-title-fg);
 }
 
 .panel-bm__body {
@@ -338,9 +345,9 @@ html, body {
   flex: 1;
   min-width: 0;
   padding: 6px 8px;
-  border: 1px solid #555;
-  background: #1a1a1acc;
-  color: #eee;
+  border: var(--ui-field-frame);
+  background: var(--ui-field-bg);
+  color: var(--ui-field-fg);
   font: inherit;
   user-select: text;
   -webkit-user-select: text;
@@ -363,27 +370,27 @@ html, body {
   list-style: none;
   margin: 8px 0;
   padding: 0;
-  border: 1px solid #666;
-  background: rgba(0, 0, 0, 0.25);
+  border: var(--ui-line);
+  background: var(--ui-list-bg);
   max-height: 180px;
   overflow: auto;
   min-height: 72px;
 }
 .join-lan__list li {
   padding: 8px 10px;
-  border-bottom: 1px solid rgba(102, 102, 102, 0.45);
+  border-bottom: var(--ui-line-soft);
   cursor: pointer;
   font-size: 13px;
 }
 .join-lan__list li:last-child { border-bottom: none; }
 .join-lan__list li.is-empty {
-  color: #888;
+  color: var(--ui-text-disabled);
   font-style: italic;
   cursor: default;
 }
 .join-lan__list li.is-selected {
-  background: rgba(74, 153, 153, 0.28);
-  border-color: #4a9;
+  background: var(--ui-list-selected-bg);
+  border-color: var(--ui-accent);
 }
 
 .btn-bm {
@@ -393,14 +400,14 @@ html, body {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   padding: 8px 12px;
-  border: 1px solid #666;
-  background: rgba(60, 60, 60, 0.95);
-  color: #e0e0e0;
+  border: var(--ui-button-frame);
+  background: var(--ui-button-bg);
+  color: var(--ui-button-fg);
   cursor: pointer;
   align-self: flex-start;
 }
-.btn-bm:hover:not(:disabled) { border-color: #4a9; }
-.btn-bm:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-bm:hover:not(:disabled) { border-color: var(--ui-button-hover-border); }
+.btn-bm:disabled { opacity: var(--ui-button-disabled-opacity); cursor: not-allowed; }
 .btn-bm--ghost { background: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -408,4 +415,46 @@ html, body {
   .join-dialog {
     transition-duration: 0.01ms;
   }
+}
+
+/* ── Join Lobby: split layout (LAN browser left, direct-connect fields right) ── */
+.join-dialog__panel.is-split { width: min(760px, 94%); }
+.join-split {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  min-height: 0;
+}
+.join-split__browser {
+  flex: 1 1 58%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.join-split__browser .join-lan__list {
+  flex: 1;
+  min-height: 220px;
+  max-height: none;
+}
+.join-split__fields {
+  flex: 1 1 42%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-left: 16px;
+  border-left: var(--ui-line);
+}
+.join-split__fields .join-lan__label { display: block; margin-bottom: 6px; }
+.join-dialog__foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+  border-top: var(--ui-line-soft);
+}
+.join-dialog__foot .btn-bm { align-self: auto; }
+@media (max-width: 640px) {
+  .join-split { flex-direction: column; }
+  .join-split__fields { padding-left: 0; border-left: none; padding-top: 12px; border-top: var(--ui-line); }
+  .join-split__browser .join-lan__list { min-height: 120px; }
 }

@@ -1,0 +1,72 @@
+--- a/engine/common/lobby_session.c
++++ b/engine/common/lobby_session.c
+@@ -198,7 +198,8 @@
+     const char *p;
+     if (!mode || strncmp(map, mode->prefix, strlen(mode->prefix)) || !map[strlen(mode->prefix)]) return false;
+     for (p = map; *p; p++)
+-        if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '_' || *p == '-')) return false;
++        if (*p == '.' && p > map + strlen(mode->prefix) && !strcmp(p, ".map")) break;
++        else if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '_' || *p == '-')) return false;
+     return !strstr(map, "test") && !strstr(map, "dev") && !strstr(map, "prototype") && !strstr(map, "incomplete");
+ }
+ 
+@@ -209,7 +210,8 @@
+     size_t len;
+     int i, pos;
+     if (strncmp(fname, "maps/", 5) || !ext || size <= 0) return true;
+-    len = ext - (fname + 5);
++    /* Raw maps need the extension in the launch command to avoid the BSP. */
++    len = !strcmp(ext, ".map") ? strlen(fname + 5) : (size_t)(ext - (fname + 5));
+     if (!len || len >= sizeof(map)) return true;
+     memcpy(map, fname + 5, len); map[len] = 0;
+     if (!Lobby_MapNameEligible(lobby_catalog.mode, map)) return true;
+@@ -233,12 +235,15 @@
+     if (!mode) return;
+     COM_EnumerateFiles(va("maps/%s*.bsp", mode->prefix), Lobby_CollectMap, NULL);
+     COM_EnumerateFiles(va("maps/%s*.ftew", mode->prefix), Lobby_CollectMap, NULL);
++    COM_EnumerateFiles(va("maps/%s*.map", mode->prefix), Lobby_CollectMap, NULL);
+ }
+ 
+ static qboolean Lobby_MapEligible(const lobby_mode_t *mode, const char *map)
+ {
+-    return Lobby_MapNameEligible(mode, map) &&
+-        (FS_FLocateFile(va("maps/%s.bsp", map), FSLF_IFFOUND, NULL) ||
++    if (!Lobby_MapNameEligible(mode, map)) return false;
++    if (strchr(map, '.'))
++        return FS_FLocateFile(va("maps/%s", map), FSLF_IFFOUND, NULL) != 0;
++    return (FS_FLocateFile(va("maps/%s.bsp", map), FSLF_IFFOUND, NULL) ||
+          FS_FLocateFile(va("maps/%s.ftew", map), FSLF_IFFOUND, NULL));
+ }
+ 
+--- a/plugins/webcore/webcore.c
++++ b/plugins/webcore/webcore.c
+@@ -779,6 +779,8 @@
+ 			n = strlen(map);
+ 			if (n >= 64)
+ 				return 0;
++			/* Only a terminal .map suffix is valid; keep it in the command. */
++			if (n > 4 && !strcmp(map + n - 4, ".map")) n -= 4;
+ 			for (i = 0; i < n; ++i)
+ 			{
+ 				char c = map[i];
+--- a/plugins/webcore/tests/webcore_plugin_test.c
++++ b/plugins/webcore/tests/webcore_plugin_test.c
+@@ -80,7 +80,8 @@
+ 			const char *command;
+ 		} actions[] = {
+ 			{ "lobby_action:ready", "lobby_ready 1\n" },
+-			{ "lobby_action:setmap:envtest", "lobby_set map envtest\n" },
++			{ "lobby_action:setmap:duel_alley.map", "lobby_set map duel_alley.map\n" },
++            { "lobby_action:setmap:envtest", "lobby_set map envtest\n" },
+ 			{ "lobby_action:close", "lobby_close\n" },
+             { "lobby_action:setruleset:DUEL", "lobby_set ruleset DUEL\n" },
+             { "lobby_action:setruleset:ARCHSTILETTO", "lobby_set ruleset ARCHSTILETTO\n" },
+@@ -103,7 +104,7 @@
+ 		}
+ 	}
+ 	{
+-        const char *invalid[] = { "lobby_action:setruleset:DEATHMATCH", "lobby_action:setruleset:TEAMDM", "lobby_action:setruleset:DOMINATION", "lobby_action:chat:", "lobby_action:chat:1", "lobby_action:chat:zz", "lobby_action:chat:41;quit", "lobby_action:setlimits:181:0", "lobby_action:setlimits:1:2:3", "lobby_action:setlimits:1:-2", "lobby_action:setruleset:DUEL;quit" };
++        const char *invalid[] = { "lobby_action:setmap:duel_alley.map;quit", "lobby_action:setmap:duel_alley.map.bak", "lobby_action:setmap:duel_alley..map", "lobby_action:setruleset:DEATHMATCH", "lobby_action:setruleset:TEAMDM", "lobby_action:setruleset:DOMINATION", "lobby_action:chat:", "lobby_action:chat:1", "lobby_action:chat:zz", "lobby_action:chat:41;quit", "lobby_action:setlimits:181:0", "lobby_action:setlimits:1:2:3", "lobby_action:setlimits:1:-2", "lobby_action:setruleset:DUEL;quit" };
+         size_t k, before = strlen(commands);
+         for (k = 0; k < countof(invalid); k++)
+             assert(!host_callbacks.js_query(host_callbacks.userdata, invalid[k], reply, sizeof(reply)));

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#182124">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Stiletto Swift">
+  <title>Stiletto Swift · Web</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="canvas" tabindex="0" aria-label="Stiletto game"></canvas>
+  <iframe id="hud" title="Game HUD" tabindex="-1" hidden></iframe>
+  <iframe id="arena" title="Arena menu" hidden></iframe>
+  <main id="front">
+    <section class="panel">
+      <p class="eyebrow">STILETTO SWIFT / WEB BUILD</p>
+      <h1>Get into the fight.</h1>
+      <div class="app-actions">
+        <button id="fullscreen" class="quiet">Fullscreen</button>
+        <button id="install" class="quiet" hidden>Install app</button>
+      </div>
+      <p id="install-hint" class="hint" role="status"></p>
+      <p id="status" role="status">Play in your browser with a keyboard and mouse.</p>
+      <div id="launch">
+        <label for="map">Arena</label><select id="map"></select>
+        <button id="play" disabled>Play against a bot</button>
+        <label for="server">Join a server</label>
+        <div class="row"><input id="server" placeholder="ws://localhost:27500" aria-label="WebSocket server address"><button id="join" disabled>Connect</button></div>
+        <p class="hint">Servers must accept WebSocket connections. On HTTPS, use wss://.</p>
+      </div>
+      <div id="pause" hidden>
+        <button id="resume">Return to game</button>
+        <button id="choose">Arena / choose hero</button>
+        <button id="leave">Leave game</button>
+      </div>
+      <p class="controls">WASD move · Mouse aim · Space jump · Right click tool<br>E melee · Q guard · Shift groove · M arena · ` console<br>Escape releases the mouse / opens the menu</p>
+      <details><summary>Build log</summary><pre id="log"></pre></details>
+    </section>
+  </main>
+  <div id="capture" hidden><button id="capture-button">Click to return to game</button></div>
+  <script src="pwa.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

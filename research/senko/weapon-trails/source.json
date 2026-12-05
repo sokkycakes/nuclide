@@ -1,0 +1,8 @@
+{
+  "game": "Senko no Ronde SP / GDL-0038",
+  "image_base": "0x8c020000",
+  "main_sh4_sha256": "f9fd26535f0fa54a835fdbcf191ce643b7486f3aa78bbbc266c709a28f2ea66c",
+  "atlas": "base\\textures\\vfx\\senko_melee\\common_g02_t004.png",
+  "atlas_sha256": "4c9626b3fa0e97572edbeb5f388fab45593a0f482b22e6c42acfe822950edb93",
+  "original_atlas_sha256": "4c9626b3fa0e97572edbeb5f388fab45593a0f482b22e6c42acfe822950edb93"
+}

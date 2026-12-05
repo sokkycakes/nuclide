@@ -53,3 +53,4 @@
 #define VFL_STILETTO_WALL		(1<<17)
 #define VFL_STILETTO_PARRY		(1<<18)
 #define VFL_SLIDING			(1<<19) /**< Entity is sliding (crouch-slide ala Deadlock). */
+#define VFL_INCAPACITATED		(1<<20) /**< Rules-owned frozen body; no movement, actions or death teardown. */

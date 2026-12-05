@@ -85,6 +85,13 @@ public:
 	nonvirtual void ForceWeaponAttack(vector, float);
 
 	virtual void SetName(string);
+
+	/* Stiletto arena brain (StilettoBot.qc). Replaces RunAI for hero_* players. */
+	nonvirtual bool StilettoBotEnabled(void);
+	virtual void StilettoRunAI(void);
+	nonvirtual entity StilettoBotFindTarget(void);
+	nonvirtual vector StilettoBotPickRoamGoal(void);
+	nonvirtual void StilettoBotOnPain(entity);
 #endif
 
 
@@ -117,6 +124,41 @@ private:
 	vector m_vecLastPOI;
 	float m_flForceWeaponAttack;
 	vector m_vecForceWeaponAttackPos;
+
+	/* stiletto brain state */
+	float m_stbNextScan;		/* next enemy scan (reaction time) */
+	vector m_stbGoal;			/* current movement goal */
+	float m_stbGoalTime;		/* when the goal expires */
+	vector m_stbLastSeen;		/* last known enemy position */
+	float m_stbLastSeenTime;
+	float m_stbStrafeDir;		/* -1 / 0 / 1 */
+	float m_stbStrafeTime;		/* when to re-roll the strafe */
+	float m_stbStuckTime;		/* accumulated low-speed time while wanting to move */
+	float m_stbNextRanged;
+	float m_stbNextMelee;
+	float m_stbNextHop;
+	float m_stbNextTool;
+	string m_stbToolClass;		/* classname the cached tool kind was resolved for */
+	int m_stbToolKind;			/* STB_TOOL_* for m_stbToolClass */
+	float m_stbJumpTime;		/* last frame we tapped jump */
+	float m_stbAirDashTime;
+	vector m_stbAimError;
+	float m_stbAimErrorTime;
+	float m_stbPainTime;
+	float m_stbLastHealth;
+	/* phase 2 */
+	float m_stbNextThreatScan;
+	vector m_stbThreatFrom;
+	float m_stbThreatMelee;
+	float m_stbGuardUntil;
+	float m_stbNextGuard;
+	float m_stbGuardActive;
+	float m_stbToolHoldUntil;
+	vector m_stbToolAim;
+	int m_stbJulietState;
+	float m_stbJulietWant;
+	float m_stbChargeStart;
+	float m_stbNextReload;
 #endif
 };
 

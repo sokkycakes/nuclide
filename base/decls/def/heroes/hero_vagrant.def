@@ -3,6 +3,7 @@
 entityDef hero_vagrant
 {
 	"inherit"				"hero_base"
+	"snd_death"				"Player.VagrantDeath"
 
 	"model"					"models/player/joker.iqm"
 	/* Visual size is baked into the IQM (export Scale 4.0). Player ents do not

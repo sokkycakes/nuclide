@@ -184,6 +184,14 @@ VGUI_MOTD_KeyDown(float key)
 	return (false);
 }
 
+/* arena modes skip the MOTD and open their own selector; mark auto-MOTD done
+   so VGUI_MOTD_DeferPicker does not hold back picker commands indefinitely */
+void
+VGUI_MOTD_MarkDone(void)
+{
+	g_motdAutoDone = true;
+}
+
 /* on connect: show it only to someone joining another person's server */
 void
 VGUI_AutoMOTD(void)

@@ -18,6 +18,33 @@ public:
 
 	/** Deferred hit after melee_hit_delay (think callback). */
 	nonvirtual void _MeleeHitThink(void);
+	/* Optional animation-socket sweeps, sampled across the active window. */
+	nonvirtual void _MeleeSweepThink(void);
+	nonvirtual void _MeleeSweepTrace(vector, vector, float);
+	entity m_meleeSweepOwner;
+	float m_meleeSweepModel;
+	float m_meleeSweepAnim;
+	float m_meleeSweepStart;
+	float m_meleeSweepSample;
+	float m_meleeSweepEnd;
+	float m_meleeSweepRadius;
+	float m_meleeSweepTagA;
+	float m_meleeSweepTagB;
+	bool m_meleeSweepHasPrevious;
+	vector m_meleeSweepPreviousA;
+	vector m_meleeSweepPreviousB;
+	int m_meleeSweepHitCount;
+	entity m_meleeSweepHits[64];
+	/* Optional second swept segment (the shaft): same window, its own
+	 * damage and push. Head segment traces first, so the sweet spot wins ties. */
+	float m_meleeShaftTagA;
+	float m_meleeShaftTagB;
+	float m_meleeShaftRadius;
+	bool m_meleeShaftHasPrevious;
+	vector m_meleeShaftPreviousA;
+	vector m_meleeShaftPreviousB;
+	bool m_meleeSweepOnShaft;
+	nonvirtual void _ApplyMeleeHit(entity, vector, vector, float, float);
 
 	/* Apply damage + push to a single entity. */
 	virtual void ApplyMeleeDamage(entity, vector, vector);

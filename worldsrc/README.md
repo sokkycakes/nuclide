@@ -4,6 +4,10 @@ Godot 4.5 authors the scene; FTE runs the compiled world and native QuakeC. Open
 
 This is an experimental foundation for the larger authoring workspace described in [the proposal](../docs/brainstorms/2026-09-13-godot-fte-authoring-workspace.md). It does not yet replace a complete level, model, material, and particle toolset.
 
+**Duel Alley** is available as `maps/duel_alley.tscn`, reconstructed from the
+playable FTEW with textures, solid collision, player starts, and ladders. Open
+it and use **Export + Play**; see [the Alley editing notes](maps/duel_alley-ftew.md).
+
 To play the already-exported lab directly, double-click `play-editor-lab.cmd` in the Nuclide root. It selects `fteqw-world.exe` and the matching editor gamecode. `Unrecognised model format FTEW` means the running engine lacks the new loader; the normal `fteqw64.exe` cannot load this file yet.
 
 ## What works
@@ -14,19 +18,24 @@ To play the already-exported lab directly, double-click `play-editor-lab.cmd` in
 | Reused meshes, scene placements, rotations, scale and mirroring | Shared mesh records with independent transforms; current renderer expands instances |
 | FTEWorldMesh3D | Visual + collision, visual only, or collision only |
 | StaticBody3D + BoxShape3D | Native convex collision |
+| StaticBody3D + FTEConvexShape3D | Imported convex planes, including native hull bevels |
 | FTEEntity3D with native classname/properties | Nuclide entities; explicit stable IDs become targetnames |
 | CollisionShape3D under FTEEntity3D | Native inline collision model for trigger volumes |
 | FTEConnection resources | Native entity outputs with target, action, parameter, delay and fire count |
 | OmniLight3D | Native `light_dynamic`: Light Energy → brightness multiplier; Omni Range → distance |
 | DirectionalLight3D | Native parallel-ray sunlight: rotation, color, energy, visibility, and optional shadows |
 | AudioStreamPlayer | Nonpositional native audio: autoplay, volume, pitch, whole-file looping and entity I/O |
-| Opaque albedo StandardMaterial3D | Content-addressed PNG + individual native `.mat` files |
+| Opaque or Alpha-transparent albedo StandardMaterial3D | Content-addressed PNG + individual native `.mat` files; Alpha uses native blending |
 | WorldEnvironment color, panorama or procedural gradient | Native sky panorama and map-default `skyname` |
 | Explicit Environment ambient color | Approximate static vertex tint on generated lit materials |
 | FTEWorldMesh3D `fte_material` override | Existing native material path, including richer FTE materials |
 | MapC `.qc` source in the bottom panel | FTEQCC compilation to `maps/<world>.dat` |
 
 The addon uses editor-only GDScript. Exported gameplay contains no GDScript and does not require Godot at runtime. Godot's regular Run button is not the FTE playtest button.
+
+Paige's **Plot Armor** shield is integrated with the native player guard action.
+Hold the current guard binding (**Q**) during a playtest; no map emitter is
+required. See [the asset port, controls, and rebuild steps](../docs/workflows/paige-plot-armor-guard.md).
 
 ## Try the lab
 
@@ -39,6 +48,37 @@ The addon uses editor-only GDScript. Exported gameplay contains no GDScript and 
 Editor gizmos show entity origins, facing and output links. Targets are node paths relative to the entity owning the connection. Explicit `entity_id` values survive renames; omitted IDs are derived from scene paths and therefore change if those paths change. The editor does not yet provide a searchable entity schema or a logic graph.
 
 The runtime uses this project's current Nuclide rules, HUD, hero selection and player assets. Existing player-model warnings and menu behavior can therefore appear in the lab. Environment export covers the subset described below; FTE remains the lighting reference.
+
+## Arena overview and lobby thumbnail camera
+
+Add one **Camera3D** named **OverviewCamera** anywhere in the map scene. Frame
+the map with this camera (select it and use **Ctrl + Alt + M** to align it to
+the editor view). Both **Export world** and **Export + Play** save a fresh lobby
+thumbnail after a successful world export. Camera position, rotation, field of
+view/projection and environment are used; it does not need to be the current
+game camera. The capture is **1044 × 350**, matching the lobby's wide image
+panel, and excludes editor gizmos.
+
+The same camera exports as a native `info_intermission` point. Duel uses its
+exact position and rotation for the waiting view behind the arena entry UI,
+including when joining a match already in progress. Selecting Spectate or a
+hero leaves this view. The in-game view uses the player's normal perspective
+FOV; the thumbnail uses the camera's authored projection. Re-export the map
+and reload it in FTE after moving the camera.
+
+The output is `base/data/web/lobby-menu/thumbnails/<map_name>.png` plus a `.js`
+image-data pack for the embedded WebCore renderer. Include both with the map's
+web assets. The lobby loads the pack for the selected map without rebuilding
+its JavaScript bundle; switching away and back to the map or reopening the
+lobby reloads the latest image. The plain panel remains for maps without one.
+
+Scenes without OverviewCamera keep any existing thumbnail and the runtime's
+existing spawn fallback. Multiple cameras with that name reject world export;
+a failed capture reports a warning and keeps the previous lobby image.
+Rendering requires the graphical editor; the command-line world
+compiler remains usable headlessly without generating a thumbnail. This is a
+Godot scene render, so native FTE-only sky/material effects may differ from
+the playtest.
 
 ## Environment and live sky changes
 
@@ -81,6 +121,19 @@ The opt-in native path extends `ambient_generic` with `_nonpositional`, `_autopl
 
 ## Build and reproduce
 
+### VFX zoo
+
+The **FTE Particles** main workspace provides visual native particle editing and an FTE-rendered preview inside Godot. See [particle-editor.md](particle-editor.md) for controls, preview scope, and testing. Reopen the project after updating the plugin.
+
+The **FTE Particles** main workspace provides visual native particle editing and an FTE-rendered preview inside Godot. See [particle-editor.md](particle-editor.md) for controls, preview scope, and testing. Reopen the project after updating the plugin.
+
+`maps/vfx_zoo.tscn` is a four-station native FTE particle gallery: explosion,
+Juliet-inspired charge orb, GoldSrc-style bullet impact, and fire. Run
+`play-vfx-zoo.cmd` from the Nuclide root for the dedicated singleplayer preview.
+The scene uses existing `FTEEntity3D` emitters and native particle definitions;
+Godot GPU particle conversion/visual particle-resource editing remains future work.
+See [the zoo's controls and editable files](maps/vfx_zoo.md).
+
 Run these from the Nuclide root. The Windows helper scripts currently use this machine's installed MinGW/MSYS2, ccache and FTEQCC. Python 3.10+ is required for the installer and test helpers.
 
 ```powershell
@@ -116,8 +169,8 @@ Failed validation leaves the last published world intact. Failed native compilat
 - Rendering currently reuses FTE's terrain patch batches, one degenerate quad per triangle, with flat normals. Collision uses FTE's shared BIH triangle/convex routines. Resource sharing in the file is not GPU instancing.
 - The initial hard limit is 50,000 expanded triangles. Large-world streaming, baked visibility, lightmaps, smooth mesh normals and large-scene optimization are not implemented.
 - Triangle collision is a surface shell, not a watertight BSP volume. Use explicit boxes where solid-volume contents are important. Axis-aligned trigger boxes are tested; rotated-volume player sweeps still need dedicated coverage.
-- Supported explicit shapes are BoxShape3D. Moving entity render meshes, skeletal animation export, doors with moving geometry, particles, arbitrary Godot shaders and shader conversion are not implemented. The exporter rejects unsupported gameplay nodes; mark an editor-only subtree with metadata `fte_ignore = true` to omit it deliberately.
-- Basic material export covers opaque albedo and unshaded/vertex-lit rendering. Lighting is approximate in the Godot viewport. Native materials remain the way to use richer FTE effects; a dedicated native material editor is future work.
+- Supported explicit shapes are BoxShape3D and FTEConvexShape3D. Moving entity render meshes, skeletal animation export, doors with moving geometry, particles, arbitrary Godot shaders and shader conversion are not implemented. The exporter rejects unsupported gameplay nodes; mark an editor-only subtree with metadata `fte_ignore = true` to omit it deliberately.
+- Basic material export covers opaque and Alpha-transparent albedo, with unshaded/vertex-lit rendering. Choose **Transparency > Alpha** and **Blend Mode > Mix**; exported opacity multiplies the texture alpha by **Albedo Color > A**. Transparent surfaces blend after opaque surfaces, do not cast opaque shadows, and retain authored collision. Refraction, alpha scissor/hash/depth pre-pass, normal maps, emission and other blend modes still require native materials. Lighting and transparency sorting can differ from the Godot viewport; intersecting transparent surfaces are not order-independent. A dedicated native material editor is future work.
 - One connection per event is supported. Native relays can provide fan-out. Native event/action names and property values must match the entity implementation; the addon validates references and serialization, not every entity's semantic schema.
 - A removed MapC source does not automatically delete an older `maps/<world>.dat`; remove that compiled file explicitly if abandoning the script. Mesh visibility is not an export switch; use the explicit mesh export mode or `fte_ignore`. Light visibility sets its initial native on/off state.
 - Builds target the default desktop OpenGL path. Other renderers, platform distributions, legacy compatibility modes, and the combined client's `-dedicated` mode have not been qualified; use the separate server executable.

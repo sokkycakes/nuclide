@@ -578,6 +578,9 @@ void
 ncEntity::SetOwner(entity newOwner)
 {
 	owner = newOwner;
+#ifdef SERVER
+	PP_Inherit(this, newOwner);
+#endif
 }
 
 void

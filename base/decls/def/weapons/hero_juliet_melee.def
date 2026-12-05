@@ -1,0 +1,47 @@
+// Auxiliary melee spends the offloaded charge, not the gun's current charge.
+entityDef hero_juliet_psycho_knife
+{
+	"inherit" "weapon_melee_base"
+	"spawnclass" "ncWeaponBaseMelee"
+	"inv_name" "Psycho Knife"
+	"act_attack" "pd_psycho_knife"
+	"act_attack_crouch" "pd_psycho_knife"
+	"melee_range" "64"
+	"melee_damage" "2"
+	"melee_push" "100"
+	// Authored active window (source frames 12-24), not recovered PD collision.
+	"melee_hit_delay" "0.2"
+	"melee_active_end" "0.4"
+	"melee_socket_sweep" "1"
+	"melee_sweep_tag_a" "ArmR"
+	"melee_sweep_tag_b" "HandR"
+	"melee_sweep_tip_offset" "18"
+	"melee_sweep_length" "48"
+	"melee_sweep_radius" "4"
+	"melee_shaft_tag_a" "ArmR"
+	"melee_shaft_tag_b" "HandR"
+	"melee_shaft_tip_offset" "18"
+	"melee_shaft_radius" "7"
+	"melee_shaft_damage" "1"
+	"melee_shaft_push_scale" "0.5"
+	"melee_cancel_on_interrupt" "1"
+	"melee_anim_ease_out" "0.05"
+	"fireRate" "0.7166667"
+	"snd_hit" "Weapon_Axe.Melee_Hit"
+	"snd_failed" "Weapon_Axe.Miss"
+}
+
+entityDef hero_juliet_psycho_blade
+{
+	"inherit" "hero_juliet_psycho_knife"
+	"inv_name" "Psycho Blade"
+	"act_attack" "pd_psycho_blade"
+	"act_attack_crouch" "pd_psycho_blade"
+	"melee_damage" "3"
+	"melee_anim_speed" "0.8"
+	"melee_anim_ease_out" "0"
+	// Source frames 24-38 at 0.8x playback.
+	"melee_hit_delay" "0.5"
+	"melee_active_end" "0.7916667"
+	"fireRate" "1.125"
+}

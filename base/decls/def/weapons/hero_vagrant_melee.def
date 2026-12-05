@@ -5,6 +5,12 @@ entityDef hero_vagrant_melee
 	"spawnclass"			"ncWeaponVagrantMelee"
 
 	"inv_name"				"Vagrant Melee"
+	// Use the held knife for ALT instead of hiding it during the swing.
+	"model_view"			"models/v_coldsteel.mdl"
+	"act_fire"				"midslash1,midslash2"
+	"act_backstab"			"stab"
+	"melee_forward_trail"	"1"
+	"senko_weapon_trail"		"1"
 	"melee_range"			"89"
 	"melee_damage"			"1"
 	"melee_push"			"50"
