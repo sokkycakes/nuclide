@@ -12,3 +12,4 @@ all:
 	$(QCC) $(CFLAGS) dm_lobby.src
 	$(QCC) $(CFLAGS) freezetag.src
 	$(QCC) $(CFLAGS) archstiletto.src
+	$(QCC) $(CFLAGS) hub.src
