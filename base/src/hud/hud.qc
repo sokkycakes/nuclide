@@ -5,6 +5,9 @@
 
 HLWeaponSelect weaponSelectionHUD;
 var bool g_spritesLoaded;
+/* HudC is a separate module; resolve the client's per-arena info helpers. */
+var string(string key) ArenaInfo_String;
+var int(string key) ArenaInfo_Integer;
 
 #define SPRITE_OK(s) ((s) > 0)
 #define SPRFRAME_OK(s) ((s) != "" && (s) != __NULL__)
@@ -206,6 +209,8 @@ HLHUD_BigNums(vector pos, string numString, float alpha)
 void
 HUD_Init(void)
 {
+	ArenaInfo_String = linkToClientProgs("ArenaViewInfo_String");
+	ArenaInfo_Integer = linkToClientProgs("ArenaViewInfo_Integer");
 	for (int i = 0; i < 61i; i++) {
 		g_spriteSheets[i] = atlasPic.Load(g_hlSpriteNames[i]);
 	}
@@ -216,9 +221,13 @@ HUD_Init(void)
 	g_spriteCrosshair = -1i;
 }
 
+void WebCoreHud_RendererRestarted(void);
+
 void
 HUD_ReloadVideoResources(void)
 {
+	/* vid_restart / video mode changes rebuild every shader. */
+	WebCoreHud_RendererRestarted();
 	font.Load("fonts/font20.font", FONT_20);
 	font.Load("fonts/chat.font", FONT_CHAT);
 
@@ -430,13 +439,44 @@ var float autocvar_webcore_hud = 1;
 var string autocvar_webcore_hud_url = "fte://data/web/hud/index.html?v=9";
 var float g_webcoreHudAlive;
 
+/* The HUD view lives in a cinematic shader. drawpic() registers that name
+ * again every frame, so its use count never drops back to zero: after a
+ * renderer restart (vid_restart, video mode change) the same name comes back
+ * as a plain missing-image shader (checkerboard) and gecko_create() on it
+ * just returns that stub. Each (re)creation therefore uses a fresh name. */
+var string g_webcoreHudShader = "webcore_hud";
+var float g_webcoreHudGeneration;
+var float g_webcoreHudRetryTime;
+
 void
 WebCoreHud_Shutdown(void)
 {
+	cvar_set("webcore_hud_duel_warmup", "0");
 	if (g_webcoreHudAlive) {
-		gecko_destroy("webcore_hud");
+		gecko_destroy(g_webcoreHudShader);
 		g_webcoreHudAlive = 0;
 	}
+}
+
+/* Drop the current view and move to a new shader name. */
+void
+WebCoreHud_Invalidate(void)
+{
+	if (g_webcoreHudAlive)
+		gecko_destroy(g_webcoreHudShader);
+	g_webcoreHudAlive = 0;
+	string previous = g_webcoreHudShader;
+	g_webcoreHudGeneration++;
+	g_webcoreHudShader = strzone(sprintf("webcore_hud_%d", g_webcoreHudGeneration));
+	if (g_webcoreHudGeneration > 1)
+		strunzone(previous);
+	g_webcoreHudRetryTime = 0;
+}
+
+void
+WebCoreHud_RendererRestarted(void)
+{
+	WebCoreHud_Invalidate();
 }
 
 void
@@ -444,18 +484,52 @@ WebCoreHud_Ensure(void)
 {
 	string media;
 
-	if (g_webcoreHudAlive)
+	/* Self-heal: a live cinematic always reports a nonzero size. */
+	if (g_webcoreHudAlive) {
+		vector extent = gecko_get_texture_extent(g_webcoreHudShader);
+		if (extent[0] > 0 && extent[1] > 0)
+			return;
+		WebCoreHud_Invalidate();
+	}
+
+	/* Don't burn a shader slot per frame if the plugin is unavailable. */
+	if (time < g_webcoreHudRetryTime && g_webcoreHudRetryTime - time <= 1)
 		return;
 
 	media = sprintf("webcore:%s", autocvar_webcore_hud_url);
-	if (gecko_create("webcore_hud", media)) {
-		gecko_navigate("webcore_hud", "cmd:transparent");
+	if (gecko_create(g_webcoreHudShader, media)) {
+		gecko_navigate(g_webcoreHudShader, "cmd:transparent");
 		g_webcoreHudAlive = 1;
+	} else {
+		WebCoreHud_Invalidate();
+		g_webcoreHudRetryTime = time + 1;
 	}
 }
 
+/* Push state as well as exposing getarena: HUD animation callbacks can run
+ * outside the native query window. Resend occasionally until the page is ready. */
+var string g_webcoreBossSnapshot;
+var float g_webcoreBossNextPush;
+var float g_webcoreHudNextPublish;
+
 void
-WebCoreHud_Draw(void)
+WebCoreHud_PushArena(bool countdownOnly)
+{
+    /* Use the complete client snapshot so a boss-only push cannot erase the
+     * countdown. The spectator lane draws just this number over its own HUD. */
+    string snapshot = cvar_string("webcore_arena_snapshot");
+    if (!STRING_SET(snapshot)) snapshot = "{\"active\":false}";
+    snapshot = strcat(substring(snapshot, 0, strlen(snapshot) - 1),
+        ",\"countdownOnly\":", countdownOnly ? "true" : "false", "}");
+    if (snapshot != g_webcoreBossSnapshot || time >= g_webcoreBossNextPush || time < g_webcoreBossNextPush - 1) {
+        gecko_navigate(g_webcoreHudShader, strcat("javascript:window.WebCoreHud_ReceiveArena&&window.WebCoreHud_ReceiveArena(", snapshot, ");"));
+        g_webcoreBossSnapshot = snapshot;
+        g_webcoreBossNextPush = time + 1;
+    }
+}
+
+void
+WebCoreHud_Draw(bool countdownOnly)
 {
 	float showtime;
 	float minutes, secs;
@@ -474,14 +548,30 @@ WebCoreHud_Draw(void)
 	}
 
 	/* Drive/EX/guard cvars are published from CSQC (see Client_PublishHeroHud). */
+	cvar_set("webcore_hud_duel_warmup",
+		(serverinfo.GetString("mode") == "duel" && ArenaInfo_String("arena_state") == "WARMUP") ? "1" : "0");
 
-	WebCoreHud_Ensure();
-	if (!g_webcoreHudAlive)
+	/* Browser builds reuse this publisher with an HTML overlay (no DLL decoder). */
+	bool browserHud = (autocvar_webcore_hud == 2);
+	if (!browserHud)
+		WebCoreHud_Ensure();
+	if (!browserHud && !g_webcoreHudAlive)
 		return;
+
+	/* Publishing at every rendered frame (250 fps caps) allocated a stream of QC
+	   temp strings (ftos/itos/sprintf/serverinfo lookups) that pushed the
+	   engine's temp-string garbage collector into main-thread stalls. The page
+	   polls these at its own tick anyway; 30 Hz keeps the HUD responsive. */
+	if (time >= g_webcoreHudNextPublish || time < g_webcoreHudNextPublish - 1) {
+	g_webcoreHudNextPublish = time + (1.0 / 30.0);
+
+	if (!browserHud)
+		WebCoreHud_PushArena(countdownOnly);
 
 	/* Publish live fields for plugin fte_query("gethud") — STAT_TIME is often
 	   unset in Nuclide, so drive the clock from CSQC time like Slint does. */
-	showtime = time;
+	bool bossMode = serverinfo.GetString("mode") == "archstiletto";
+	showtime = bossMode ? max(0, serverinfo.GetInteger("arch_remaining")) : time;
 	if (showtime < 0)
 		showtime = -showtime;
 	minutes = floor(showtime / 60);
@@ -499,13 +589,13 @@ WebCoreHud_Draw(void)
 	score2 = 0;
 	name1 = "";
 	name2 = "";
-	if (serverinfo.GetString("mode") == "duel") {
+	if (serverinfo.GetString("mode") == "duel" || serverinfo.GetString("mode") == "freezetag" || serverinfo.GetString("mode") == "archstiletto") {
 		/* Arena_BroadcastState publishes these from g_arenaPoints. Reading them
 		 * directly avoids fragile name matching and delayed player-key frags. */
-		score1 = serverinfo.GetInteger("arena_score1");
-		score2 = serverinfo.GetInteger("arena_score2");
-		name1 = serverinfo.GetString("arena_name1");
-		name2 = serverinfo.GetString("arena_name2");
+		score1 = ArenaInfo_Integer("arena_score1");
+		score2 = ArenaInfo_Integer("arena_score2");
+		name1 = ArenaInfo_String("arena_name1");
+		name2 = ArenaInfo_String("arena_name2");
 	} else {
 		for (i = 0; i < 32; i++) {
 			pname = getplayerkeyvalue(i, "name");
@@ -528,9 +618,23 @@ WebCoreHud_Draw(void)
 	cvar_set("webcore_hud_score_right", itos(score2));
 	cvar_set("webcore_hud_player1", name1);
 	cvar_set("webcore_hud_player2", name2);
+	if (browserHud) {
+		vector size = screen.Size();
+		cvar_set("web_hud_rect", sprintf("%g %g %g %g", g_hudMins[0] / max(1, size[0]),
+			g_hudMins[1] / max(1, size[1]), g_hudRes[0] / max(1, size[0]), g_hudRes[1] / max(1, size[1])));
+	}
+	} /* throttled publish */
+	if (browserHud)
+		return;
 
-	gecko_resize("webcore_hud", g_hudRes[0], g_hudRes[1]);
-	drawpic(g_hudMins, "webcore_hud", g_hudRes, [1, 1, 1], 1, 0);
+	/* Draw coordinates follow the safe HUD rect, but its texture must use
+	 * physical pixels even when console scaling or 3D render scale is reduced. */
+	vector physicalSize = (vector)getviewprop(VF_SCREENPSIZE);
+	vector virtualSize = (vector)getviewprop(VF_SCREENVSIZE);
+	float pixelWidth = rint(g_hudRes[0] * physicalSize[0] / max(1, virtualSize[0]));
+	float pixelHeight = rint(g_hudRes[1] * physicalSize[1] / max(1, virtualSize[1]));
+	gecko_resize(g_webcoreHudShader, max(1, pixelWidth), max(1, pixelHeight));
+	drawpic(g_hudMins, g_webcoreHudShader, g_hudRes, [1, 1, 1], 1, 0);
 }
 
 void
@@ -626,7 +730,7 @@ HUD_Draw(void)
 	/* WebCore primary HUD — skip HL sprite chrome (same role as Slint). */
 	if (autocvar_webcore_hud > 0) {
 		HLHUD_ClampTimers();
-		WebCoreHud_Draw();
+		WebCoreHud_Draw(false);
 		return;
 	}
 
@@ -678,7 +782,11 @@ HUD_Draw(void)
 void
 HUD_DrawSpectator(void)
 {
-
+	if (autocvar_webcore_hud > 0 && ArenaInfo_String("arena_state") == "COUNTDOWN") {
+		g_hudMins = screen.HUDMins();
+		g_hudRes = screen.HUDSize();
+		WebCoreHud_Draw(true);
+	}
 }
 
 void

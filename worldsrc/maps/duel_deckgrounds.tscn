@@ -1,0 +1,381 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/stiletto_tools/nodes/world.gd" id="1_j2k6e"]
+[ext_resource type="Script" path="res://addons/stiletto_tools/nodes/entity.gd" id="2_a6suv"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5k34h"]
+resource_name = "LowerFloor"
+albedo_color = Color(0.38431373, 0.42352942, 0.47058824, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xbqda"]
+resource_name = "Boundary"
+albedo_color = Color(0.25882354, 0.29411766, 0.34901962, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xjx0n"]
+resource_name = "SightlineScreen"
+albedo_color = Color(0.49019608, 0.5294118, 0.5803922, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_3nou6"]
+resource_name = "UpperDeck"
+albedo_color = Color(0.3254902, 0.5176471, 0.6431373, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_plajo"]
+resource_name = "BridgeShortcut"
+albedo_color = Color(0.84705883, 0.60784316, 0.29411766, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qmvws"]
+resource_name = "Ramps"
+albedo_color = Color(0.3019608, 0.62352943, 0.5764706, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nd0k0"]
+resource_name = "Grid"
+albedo_color = Color(0.47058824, 0.50980395, 0.54509807, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_uqx7x"]
+resource_name = "RearRoute"
+albedo_color = Color(0.53333336, 0.53333336, 0.4627451, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q2dbv"]
+resource_name = "EdgeMarks"
+albedo_color = Color(0.74509805, 0.84313726, 0.85490197, 1)
+
+[sub_resource type="Environment" id="Environment_edpvi"]
+background_mode = 1
+background_color = Color(0.101960786, 0.14117648, 0.2, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.8509804, 0.8862745, 0.9372549, 1)
+ambient_light_energy = 0.5
+tonemap_mode = 2
+
+[node name="Deckgrounds" type="Node3D" unique_id=212566232]
+script = ExtResource("1_j2k6e")
+map_name = "duel_deckgrounds"
+title = "Deckgrounds - blockout"
+world_properties = Dictionary[String, String]({
+"_sun": "1",
+"message": "Deckgrounds - blockout"
+})
+native_sky = "workshop"
+
+[node name="01_FloorAndBoundary" type="Node3D" parent="." unique_id=1733330868]
+
+[node name="ContinuousCatchFloor" type="CSGBox3D" parent="01_FloorAndBoundary" unique_id=593870780]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+use_collision = true
+size = Vector3(48, 1, 44)
+material = SubResource("StandardMaterial3D_5k34h")
+
+[node name="WestBoundary" type="CSGBox3D" parent="01_FloorAndBoundary" unique_id=1964237006]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24.5, 5.5, 0)
+use_collision = true
+size = Vector3(1, 13, 46)
+material = SubResource("StandardMaterial3D_xbqda")
+
+[node name="EastBoundary" type="CSGBox3D" parent="01_FloorAndBoundary" unique_id=481547591]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.5, 5.5, 0)
+use_collision = true
+size = Vector3(1, 13, 46)
+material = SubResource("StandardMaterial3D_xbqda")
+
+[node name="NorthBoundary" type="CSGBox3D" parent="01_FloorAndBoundary" unique_id=842764997]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.5, -22.5)
+use_collision = true
+size = Vector3(48, 13, 1)
+material = SubResource("StandardMaterial3D_xbqda")
+
+[node name="SouthBoundary" type="CSGBox3D" parent="01_FloorAndBoundary" unique_id=1658509470]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.5, 22.5)
+use_collision = true
+size = Vector3(48, 13, 1)
+material = SubResource("StandardMaterial3D_xbqda")
+
+[node name="02_RearRouteScreens" type="Node3D" parent="." unique_id=108975522]
+
+[node name="NorthSightlineScreen" type="CSGBox3D" parent="02_RearRouteScreens" unique_id=741317085]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 4, -9)
+use_collision = true
+size = Vector3(29, 8, 2)
+material = SubResource("StandardMaterial3D_xjx0n")
+
+[node name="WestSightlineScreen" type="CSGBox3D" parent="02_RearRouteScreens" unique_id=1396801979]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.5, 4, 0)
+use_collision = true
+size = Vector3(3, 8, 16)
+material = SubResource("StandardMaterial3D_xjx0n")
+
+[node name="03_UpperUGallery" type="Node3D" parent="." unique_id=763239739]
+
+[node name="NorthGallery" type="CSGBox3D" parent="03_UpperUGallery" unique_id=1282801603]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 3.75, -5)
+use_collision = true
+size = Vector3(32, 0.5, 6)
+material = SubResource("StandardMaterial3D_3nou6")
+
+[node name="WestGallery" type="CSGBox3D" parent="03_UpperUGallery" unique_id=1172970762]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 3.75, 3)
+use_collision = true
+size = Vector3(6, 0.5, 10)
+material = SubResource("StandardMaterial3D_3nou6")
+
+[node name="EastGallery_Landing" type="CSGBox3D" parent="03_UpperUGallery" unique_id=1831864639]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 3.75, 3)
+use_collision = true
+size = Vector3(6, 0.5, 10)
+material = SubResource("StandardMaterial3D_3nou6")
+
+[node name="04_BridgeShortcut" type="Node3D" parent="." unique_id=740525221]
+
+[node name="BridgeStub_MoveEndToTuneGap" type="CSGBox3D" parent="04_BridgeShortcut" unique_id=1887044383]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.75, 3.5)
+use_collision = true
+size = Vector3(12, 0.5, 5)
+material = SubResource("StandardMaterial3D_plajo")
+
+[node name="05_WalkableRamps" type="Node3D" parent="." unique_id=817182690]
+
+[node name="WestRamp_10mRun_4mRise" type="CSGPolygon3D" parent="05_WalkableRamps" unique_id=685339999]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -6, 0, 18)
+use_collision = true
+polygon = PackedVector2Array(0, -0.5, 10, -0.5, 10, 4, 0, 0)
+depth = 6.0
+material = SubResource("StandardMaterial3D_qmvws")
+
+[node name="EastRamp_10mRun_4mRise" type="CSGPolygon3D" parent="05_WalkableRamps" unique_id=1967765750]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 20, 0, 18)
+use_collision = true
+polygon = PackedVector2Array(0, -0.5, 10, -0.5, 10, 4, 0, 0)
+depth = 6.0
+material = SubResource("StandardMaterial3D_qmvws")
+
+[node name="RearRamp_12mRun_4mRise" type="CSGPolygon3D" parent="05_WalkableRamps" unique_id=219126191]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 14, 0, -20)
+use_collision = true
+polygon = PackedVector2Array(0, -0.5, 12, -0.5, 12, 4, 0, 0)
+depth = 6.0
+material = SubResource("StandardMaterial3D_qmvws")
+
+[node name="06_SurfaceMarkings_VisualOnly" type="Node3D" parent="." unique_id=2020130406]
+
+[node name="FloorGridX_4" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=387602124]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0.011, 0)
+size = Vector3(0.049999237, 0.006, 44)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridX_8" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=1978494926]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0.011, 0)
+size = Vector3(0.049999237, 0.006, 44)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridX_12" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=367332944]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0.011, 0)
+size = Vector3(0.049999237, 0.006, 44)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridX_16" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=1480404508]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.011, 0)
+size = Vector3(0.049999714, 0.006, 44)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridX_20" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=1875008897]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.011, 0)
+size = Vector3(0.05000019, 0.006, 44)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridX_24" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=1516236252]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.011, 0)
+size = Vector3(0.05, 0.006, 44)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridX_28" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=451756673]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.011, 0)
+size = Vector3(0.05000019, 0.006, 44)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridX_32" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=89595076]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.011, 0)
+size = Vector3(0.049999714, 0.006, 44)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridX_36" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=90559977]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0.011, 0)
+size = Vector3(0.049999237, 0.006, 44)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridX_40" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=1648759757]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0.011, 0)
+size = Vector3(0.049999237, 0.006, 44)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridX_44" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=711305834]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.011, 0)
+size = Vector3(0.049999237, 0.006, 44)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridZ_2" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=1391593266]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.011, -20)
+size = Vector3(48, 0.006, 0.049999237)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridZ_6" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=445917430]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.011, -16)
+size = Vector3(48, 0.006, 0.049999237)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridZ_10" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=859238794]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.011, -12)
+size = Vector3(48, 0.006, 0.049999237)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridZ_14" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=84718090]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.011, -8)
+size = Vector3(48, 0.006, 0.049999714)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridZ_18" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=2089750820]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.011, -4)
+size = Vector3(48, 0.006, 0.05000019)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridZ_22" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=1901420810]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.011, 0)
+size = Vector3(48, 0.006, 0.05)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridZ_26" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=424257110]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.011, 4)
+size = Vector3(48, 0.006, 0.05000019)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridZ_30" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=1247292271]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.011, 8)
+size = Vector3(48, 0.006, 0.049999714)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridZ_34" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=652150597]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.011, 12)
+size = Vector3(48, 0.006, 0.049999237)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridZ_38" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=487740258]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.011, 16)
+size = Vector3(48, 0.006, 0.049999237)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="FloorGridZ_42" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=495668432]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.011, 20)
+size = Vector3(48, 0.006, 0.049999237)
+material = SubResource("StandardMaterial3D_nd0k0")
+
+[node name="RearRouteWestStripe" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=1190984906]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0.021499999, 0.5)
+size = Vector3(0.29999924, 0.007000001, 33)
+material = SubResource("StandardMaterial3D_uqx7x")
+
+[node name="RearRouteNorthStripe" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=1493744028]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.021499999, -16)
+size = Vector3(34, 0.007000001, 0.29999924)
+material = SubResource("StandardMaterial3D_uqx7x")
+
+[node name="BridgeLip" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=376396705]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.85, 4.0109997, 3.5)
+size = Vector3(0.3000002, 0.006000042, 5)
+material = SubResource("StandardMaterial3D_q2dbv")
+
+[node name="LandingLip" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=281885789]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.15, 4.0109997, 3.5)
+size = Vector3(0.3000002, 0.006000042, 5)
+material = SubResource("StandardMaterial3D_plajo")
+
+[node name="NorthInnerLip" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=1418135707]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 4.0109997, -2.1)
+size = Vector3(20, 0.006000042, 0.20000005)
+material = SubResource("StandardMaterial3D_q2dbv")
+
+[node name="WestInnerLip" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=359167204]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.1, 4.0109997, -0.5)
+size = Vector3(0.19999981, 0.006000042, 3)
+material = SubResource("StandardMaterial3D_q2dbv")
+
+[node name="WestInnerLipSouth" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=64441660]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.1, 4.0109997, 7)
+size = Vector3(0.19999981, 0.006000042, 2)
+material = SubResource("StandardMaterial3D_q2dbv")
+
+[node name="EastInnerLipNorth" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=536918215]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.1, 4.0109997, -0.5)
+size = Vector3(0.19999981, 0.006000042, 3)
+material = SubResource("StandardMaterial3D_q2dbv")
+
+[node name="EastInnerLipSouth" type="CSGBox3D" parent="06_SurfaceMarkings_VisualOnly" unique_id=2109470275]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.1, 4.0109997, 7)
+size = Vector3(0.19999981, 0.006000042, 2)
+material = SubResource("StandardMaterial3D_q2dbv")
+
+[node name="07_PlayerStarts" type="Node3D" parent="." unique_id=1269708513]
+
+[node name="DuelStartWest" type="Node3D" parent="07_PlayerStarts" unique_id=1692540832]
+transform = Transform3D(0.6866235, 0, -0.7270132, 0, 1, 0, 0.7270132, 0, 0.6866235, -9, 1.5, 20)
+script = ExtResource("2_a6suv")
+entity_id = "duel_start_west"
+
+[node name="DuelStartEast" type="Node3D" parent="07_PlayerStarts" unique_id=459466160]
+transform = Transform3D(0.70710677, 0, 0.70710677, 0, 1, 0, -0.70710677, 0, 0.70710677, 17, 1.5, 20)
+script = ExtResource("2_a6suv")
+entity_id = "duel_start_east"
+
+[node name="SinglePlayerStart" type="Node3D" parent="07_PlayerStarts" unique_id=453304813]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.5, 17)
+script = ExtResource("2_a6suv")
+classname = "info_player_start"
+entity_id = "single_player_start"
+
+[node name="08_EditorLabels_NotExported" type="Node3D" parent="." unique_id=1311285629]
+metadata/fte_ignore = true
+
+[node name="AtriumLabel" type="Label3D" parent="08_EditorLabels_NotExported" unique_id=990463181]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.7, 12)
+pixel_size = 0.014
+billboard = 1
+modulate = Color(0.9490196, 0.9098039, 0.8352941, 1)
+text = "LOWER ATRIUM"
+font_size = 80
+
+[node name="UpperLabel" type="Label3D" parent="08_EditorLabels_NotExported" unique_id=482664731]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 4.7, -5)
+pixel_size = 0.014
+billboard = 1
+modulate = Color(0.9490196, 0.9098039, 0.8352941, 1)
+text = "UPPER LOOP  +4m"
+font_size = 80
+
+[node name="ShortcutLabel" type="Label3D" parent="08_EditorLabels_NotExported" unique_id=69263949]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 5.5, 3.5)
+pixel_size = 0.014
+billboard = 1
+modulate = Color(0.9490196, 0.9098039, 0.8352941, 1)
+text = "8m GAP / SAFE FLOOR"
+font_size = 80
+
+[node name="RearLabel" type="Label3D" parent="08_EditorLabels_NotExported" unique_id=1958587879]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.8, -16)
+pixel_size = 0.014
+billboard = 1
+modulate = Color(0.9490196, 0.9098039, 0.8352941, 1)
+text = "SCREENED REAR ROUTE"
+font_size = 80
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=184959597]
+environment = SubResource("Environment_edpvi")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=461993792]
+transform = Transform3D(0.8480481, 0.45892358, -0.2649596, 0, 0.49999997, 0.86602545, 0.52991927, -0.7344312, 0.42402402, 0, 0, 0)
+light_color = Color(1, 0.9411765, 0.84313726, 1)
+light_energy = 0.6
+shadow_enabled = true
+directional_shadow_max_distance = 160.0
+
+[node name="OverviewCamera" type="Camera3D" parent="." unique_id=1385355818]
+transform = Transform3D(0.8574929, -0.4510386, 0.24752799, 0, 0.4811079, 0.8766614, -0.5144958, -0.751731, 0.4125466, 24, 85, 40)
+current = true
+fov = 48.0
+far = 300.0

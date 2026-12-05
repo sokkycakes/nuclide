@@ -1,23 +1,43 @@
-// Archstiletto primary: melee swing derived from the Quake axe (weapon_axe).
-// Uses the CSO v_skullaxe.mdl viewmodel (GoldSrc format). All activity mappings
-// currently default to sequence 0; update these indices once the skullaxe model's
-// sequence layout is known (idle/draw/swing/hit). Placeholder tuning -- the boss
-// kit is undesigned (see hero_archstiletto); to be deepened in a later pass.
+// Archstiletto primary: full-body weapon_11_015 with axe-head socket sweeps.
+// First-person slash2 is retimed to the same windup/contact/recovery windows.
 entityDef weapon_archstiletto
 {
+	"melee_impact"		"2"
 	"inherit"			"weapon_axe"
 
 	"editor_usage"		"Archstiletto melee (axe-derived) + lunge"
 
 	"model_view"		"models/v_skullaxe.mdl"
 	"inv_name"			"Archstiletto"
+	"dirge_weapon_trail"	"1"
+	"viewmodel_melee_sync"	"1"
+	"viewmodel_attack_sequence" "slash2"
+	// Source frames 34..45 contain the broad swing; 60 finishes at idle (30 FPS).
+	"viewmodel_attack_times" "1.1333333333 1.5 2.0"
 
 	// melee override: boss kit hits hard, double range, cleave enabled
-	// TF2-style AABB swing (line then ±18 hull); never gate on line-only aim
-	"melee_damage"		"1"
+	// Socket sweep replaces the forward trace; never gate on line-only aim.
+	"melee_damage"		"2"
 	"melee_range"		"128"
 	"melee_cleave"		"1"
-	"melee_hit_delay"	"0.16"
+	// weapon_11_015: native frames 0..104 at 60 FPS. Active swing 26..42.
+	"act_attack"		"weapon_11_015"
+	"act_attack_crouch"	"weapon_11_015"
+	"fireRate"			"1.75"
+	"failRate"			"1.75"
+	"melee_hit_delay"	"0.4333333333"
+	"melee_active_end"	"0.7"
+	"melee_socket_sweep"	"1"
+	"melee_sweep_tag_a"	"axe_head_a"
+	"melee_sweep_tag_b"	"axe_head_b"
+	"melee_sweep_radius"	"21"
+	// Whole weapon is live. The head above is the sweet spot; pommel-to-head
+	// shaft is the sour spot: 1 HP, 120% knockback. First contact decides.
+	"melee_shaft_tag_a"	"axe_pommel_b"
+	"melee_shaft_tag_b"	"axe_head_b"
+	"melee_shaft_radius"	"14"
+	"melee_shaft_damage"	"1"
+	"melee_shaft_push_scale"	"1.2"
 	"melee_bounds_mins"	"-18 -18 -18"
 	"melee_bounds_maxs"	"18 18 18"
 	"testDistance"		"0"
@@ -25,10 +45,11 @@ entityDef weapon_archstiletto
 	// sound
 	"snd_swing"			"Melee_Swing"
 
-	// GoldSrc mdl sequence indices are unknown; all map to 0 as placeholder.
-	// Check v_skullaxe.mdl sequence order and set the correct indices here.
+	// The client overlays the retimed attack using the hunter gesture clock.
+	// Keep the underlying sequence idle so recovery/cancellation cannot replay it.
 	"act_idle"			"0"
-	"act_draw"			"0"
+	// Sequence 0 is a looping idle, not an equip animation. Do not lock attacks for it.
+	"act_draw"			"-1"
 	"act_fireFailed"	"0"
 	"act_fire"			"0"
 }
@@ -36,5 +57,5 @@ entityDef weapon_archstiletto
 entityDef projectile_archstiletto_melee
 {
 	"inherit"			"projectile_axe"
-	"damage"			"1"
+	"damage"			"2"
 }

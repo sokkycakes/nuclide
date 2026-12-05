@@ -8,7 +8,7 @@ entityDef weapon_collier_sidearm
 
 	"spawnclass"		"ncWeapon"
 	"model"				"progs/g_nail.mdl"
-	"model_view"		"models/v_kingcobra.mdl"
+	"model_view"		"models/v_kingcobra_right.mdl"
 	"snd_acquire"		"weapon.pickup"
 	"snd_respawn"		"item.respawn"
 	"spin"			"1"
@@ -27,7 +27,8 @@ entityDef weapon_collier_sidearm
 
 	"act_fire"			"0"
 	"act_idle"			"0"
-	"act_draw"			"0"
+	// Sequence 0 is a looping idle, not an equip animation. Do not lock attacks for it.
+	"act_draw"			"-1"
 
 	"snd_fire"			"weapon_collier_sidearm.shoot"
 	"snd_empty"			"weapon.empty"
@@ -59,10 +60,14 @@ entityDef damage_collierDirect
 entityDef projectile_collier
 {
 	"inherit"		"projectile_nail"
+	"model"			"models/projectiles/collier_bullet.iqm"
+	"smoke_fly"		"weapon_hltrail.trail"
 	"def_damage"	"damage_collierDirect"
 	"offset"		"20 0 -7"
 	"velocity"		"1200"
-	"modelscale"	"3"
-	"mins"			"0 -1.143 -1.143"
-	"maxs"			"10.356 1.143 1.143"
+	"modelscale"	"1"
+	// Exported solid capsule bounds; the additive flare is visual only.
+	"mins"			"0.000000 -12.426654 -12.426654"
+	"maxs"			"49.706615 12.426654 12.426654"
+	"rotate_collision_bounds"	"1"
 }

@@ -833,9 +833,65 @@ ncSoundScape::DebugDraw(void)
 }
 
 var bool autocvar_s_al_use_reverb = true;
+/* Global reverb preset forced in every map, over map soundscapes and
+   s_al_use_reverb. Set to "" or "off" to fall back to map-authored zones. */
+var string autocvar_s_reverb_global = "drugged";
 ncSoundScape g_efxConsolePreset;
+ncSoundScape g_efxGlobalPreset;
 ncSoundScape g_efxLastScape;
+string g_efxGlobalPresetName;
 bool g_efxConsolePresetActive;
+bool g_efxGlobalPresetApplied;
+
+static bool
+EFX_GlobalPresetEnabled(void)
+{
+	string presetName = autocvar_s_reverb_global;
+	return (STRING_SET(presetName) && presetName != "off" && presetName != "0");
+}
+
+/* Applies s_reverb_global when it changed or was overridden; false if unusable. */
+static bool
+EFX_ApplyGlobalPreset(void)
+{
+	reverbinfo_t reverbInfo;
+	string presetName = autocvar_s_reverb_global;
+
+	if (presetName != g_efxGlobalPresetName) {
+		if (g_efxGlobalPresetName) {
+			strunzone(g_efxGlobalPresetName);
+		}
+
+		g_efxGlobalPresetName = strzone(presetName);
+		g_efxGlobalPresetApplied = false;
+
+		if (!g_efxGlobalPreset) {
+			g_efxGlobalPreset = spawn(ncSoundScape);
+			/* Not a map soundscape candidate. */
+			g_efxGlobalPreset.classname = "__global_reverb";
+		}
+
+		/* A bad name stays unusable until the cvar changes, without retrying every frame. */
+		if (!g_efxGlobalPreset.LoadFromEFX(presetName)) {
+			g_efxGlobalPreset.classname = "__global_reverb_invalid";
+			return (false);
+		}
+
+		g_efxGlobalPreset.classname = "__global_reverb";
+	}
+
+	if (g_efxGlobalPreset.classname != "__global_reverb") {
+		return (false);
+	}
+
+	if (!g_efxGlobalPresetApplied) {
+		g_efxGlobalPreset.SetupEFXReverb(&reverbInfo);
+		setup_reverb(12, &reverbInfo, sizeof(reverbinfo_t));
+		g_efxGlobalPresetApplied = true;
+	}
+
+	return (true);
+}
 
 bool
 EFX_SetConsolePreset(string presetName)
@@ -864,6 +920,7 @@ EFX_ClearConsolePreset(void)
 	g_efxConsolePresetActive = false;
 	/* Make the next listener update select and apply the map's effect anew. */
 	g_efxLastScape = __NULL__;
+	g_efxGlobalPresetApplied = false;
 }
 
 void
@@ -873,6 +930,11 @@ EFX_UpdateSoundScape(ncSoundScape scape)
 
 	/* ignore any refresh requests from non-active soundscapes. */
 	if (g_view.m_soundScape != scape) {
+		return;
+	}
+
+	/* console/global presets own the effect slot. */
+	if (g_efxConsolePresetActive || (g_efxGlobalPresetApplied && EFX_GlobalPresetEnabled())) {
 		return;
 	}
 
@@ -895,6 +957,18 @@ EFX_UpdateListener(ncView playerView)
 	if (g_efxConsolePresetActive) {
 		SetListener(camPos, v_forward, v_right, v_up, 12);
 		return;
+	}
+
+	/* s_reverb_global is always on in every map, over map zones. */
+	if (EFX_GlobalPresetEnabled()) {
+		if (EFX_ApplyGlobalPreset()) {
+			SetListener(camPos, v_forward, v_right, v_up, 12);
+			return;
+		}
+	} else if (g_efxGlobalPresetApplied) {
+		/* global preset switched off: re-select the map's soundscape. */
+		g_efxGlobalPresetApplied = false;
+		g_efxLastScape = __NULL__;
 	}
 
 	if (autocvar_s_al_use_reverb == false) {

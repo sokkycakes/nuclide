@@ -52,6 +52,9 @@ typedef struct
 	@param visiblePosition is the position they may be able to see
 	@return when `true`, they're in each other their potentially-visible-set. */
 	bool InPVS(entity lookingEntity, vector visiblePosition);
+	/** True if a solid-world/entity trace from the viewer's eyes reaches target.
+	 * Run in the server VM because FTE writes trace globals in that VM. */
+	bool LineOfSight(entity lookingEntity, entity targetEntity);
 	/** Check whether a file is present in the virtual filesystem.
 
 	@param fileName specifies the file to look for relative to the game directory. E.g. "maps/start.bsp"
@@ -284,6 +287,16 @@ typedef struct
 
 localinfoAPI_t localinfo; /**< Access localinfoAPI_t functions using this variable. */
 
+typedef struct {
+    bool Init(void);
+    bool Acquire(int instance);
+    void Assign(entity client, int instance);
+    bool Place(entity client, string spawnClass, int slot);
+    void Reset(int instance);
+    void Frame(void);
+} parallelAPI_t;
+var parallelAPI_t parallel;
+
 __variant
 linkToServerProgs(string funcName)
 {
@@ -305,6 +318,12 @@ linkToServerProgs(string funcName)
 void
 _server_main(void)
 {
+    parallel.Init = linkToServerProgs("SVPF_parallel_Init");
+    parallel.Acquire = linkToServerProgs("SVPF_parallel_Acquire");
+    parallel.Assign = linkToServerProgs("SVPF_parallel_Assign");
+    parallel.Place = linkToServerProgs("SVPF_parallel_Place");
+    parallel.Reset = linkToServerProgs("SVPF_parallel_Reset");
+    parallel.Frame = linkToServerProgs("SVPF_parallel_Frame");
 	game.EndMap = linkToServerProgs("SVPF_game_EndMap");
 	game.EndMapDelayed = linkToServerProgs("SVPF_game_EndMapDelayed");
 	game.LoadNextMap = linkToServerProgs("SVPF_game_LoadNextMap");
@@ -354,6 +373,7 @@ _server_main(void)
 	exists.InMap = linkToServerProgs("SVPF_exists_InMap");
 	exists.InVFS = linkToServerProgs("SVPF_exists_InVFS");
 	exists.InPVS = linkToServerProgs("SVPF_exists_InPVS");
+	exists.LineOfSight = linkToServerProgs("SVPF_exists_LineOfSight");
 
 	motd.LoadDefault = linkToServerProgs("MOTD_LoadDefault");
 	motd.LoadFromFile = linkToServerProgs("MOTD_LoadFromFile");

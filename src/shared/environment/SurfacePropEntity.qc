@@ -303,6 +303,10 @@ ncSurfacePropEntity::ParentUpdate(void)
 void
 ncSurfacePropEntity::Damage(entity inflictor, entity attacker, ncDict damageDecl, float damageScale, vector dmgDir, vector hitLocation)
 {
+#ifdef SERVER
+    if (!PP_Compatible(this, inflictor ? inflictor : attacker)) return;
+#endif
+
 	ncSurfacePropEntity ourAttacker;
 	float damagePoints = 0.0f;
 	float randomDamage = 0.0f;
@@ -344,6 +348,10 @@ ncSurfacePropEntity::Damage(entity inflictor, entity attacker, ncDict damageDecl
 
 	if (damagePoints != 0) {
 		SetHealth(rint(GetHealth() - damagePoints));
+#ifdef SERVER
+		if (damagePoints > 0)
+			MeleeImpact_Send(this, hitLocation, dmgDir, damageDecl.GetFloat("meleeImpact"));
+#endif
 
 		if (GetHealth() < halfHealth && oldHealth > halfHealth) {
 			UseOutput(attacker, m_outputOnHalfHealth);

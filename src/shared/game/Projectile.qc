@@ -14,6 +14,12 @@
  * OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 */
 
+#ifdef CLIENT
+/* Vagrant throwknife trail (implemented in src/client/vagrant_projectile_trail.qc). */
+void VagrantTrail_Queue(ncProjectile pr, vector right, vector up);
+void VagrantTrail_Clear(ncProjectile pr);
+#endif
+
 void
 ncProjectile::ncProjectile(void)
 {
@@ -68,6 +74,8 @@ ncProjectile::ncProjectile(void)
 	m_flSpawnFrame = 0;
 	m_vecSpawnOrigin = g_vec_null;
 	m_thrustHandler = __NULL__;
+	m_damageVolumeTimer = __NULL__;
+	m_damageVolumeInterval = 0;
 
 	/* ETQW-additions */
 	m_bIsBullet = false;
@@ -557,9 +565,38 @@ ncProjectile::Spawned(void)
 		m_outputOnDetonate = CreateOutput(m_outputOnDetonate);
 	}
 		
-	SetMovetype(MOVETYPE_FLYMISSILE);
-	SetSolid(SOLID_BBOX);
+	m_damageVolumeInterval = max(0, GetDefFloat("damage_volume_interval"));
+	SetMovetype(m_damageVolumeInterval > 0 ? MOVETYPE_FLY : MOVETYPE_FLYMISSILE);
+	SetSolid(m_damageVolumeInterval > 0 ? SOLID_TRIGGER : SOLID_BBOX);
 	SetSize(m_vecSpawnMins, m_vecSpawnMaxs);
+	if (GetDefBool("unscaled_collision"))
+		setsize(this, m_vecSpawnMins, m_vecSpawnMaxs);
+}
+
+void
+ncProjectile::_WarpAttachThink(void)
+{
+	if (!owner || wasfreed(owner)) {
+		Destroy();
+		return;
+	}
+	if (owner.health <= 0) {
+		Destroy();
+		return;
+	}
+	if (!m_warpAttachedPlayer || wasfreed(m_warpAttachedPlayer)) {
+		Destroy();
+		return;
+	}
+	ncPlayer target = (ncPlayer)m_warpAttachedPlayer;
+	if (target.health <= 0 || target.HasVFlags(VFL_FAKESPEC)) {
+		Destroy();
+		return;
+	}
+	makevectors(target.angles);
+	SetOrigin(target.origin + v_forward * m_warpAttachOffset[0]
+		+ v_right * m_warpAttachOffset[1] + v_up * m_warpAttachOffset[2]);
+	ScheduleThink(_WarpAttachThink, 0.01f);
 }
 
 void
@@ -567,6 +604,18 @@ ncProjectile::Touch(entity eToucher)
 {
 	/* MOVE_MISSILE traces skip owner; LinkEdict overlap still Touch()es. */
 	if (eToucher == owner) {
+		return;
+	}
+
+	if (m_warpAttachedPlayer) return;
+
+	/* Damage volumes pass through actors. World/brush contact still ends them. */
+	if (m_damageVolumeInterval > 0) {
+		if (eToucher == world || eToucher.solid == SOLID_BSP) {
+			m_vecImpactPos = trace_endpos;
+			m_lastPlaneNormal = trace_plane_normal;
+			if (m_bDetonateOnWorld) _Explode(eToucher);
+		}
 		return;
 	}
 
@@ -595,6 +644,21 @@ ncProjectile::Touch(entity eToucher)
 		m_eMultiTarget = (ncSurfacePropEntity)eToucher;
 		m_iMultiValue = GetSubDefInt(m_defDamage, "damage");
 		_ApplyDamage();
+	}
+
+	/* Warpknife follows the struck player's local attachment point. It no
+	 * longer collides or repeats impact damage once attached. */
+	if (classname == "projectile_vagrant_warpknife" && eToucher.flags & FL_CLIENT
+		&& eToucher.health > 0) {
+		m_warpAttachedPlayer = eToucher;
+		vector offset = origin - eToucher.origin;
+		makevectors(eToucher.angles);
+		m_warpAttachOffset = [offset * v_forward, offset * v_right, offset * v_up];
+		SetVelocity(g_vec_null);
+		SetMovetype(MOVETYPE_NONE);
+		SetSolid(SOLID_NOT);
+		ScheduleThink(_WarpAttachThink, 0.01f);
+		return;
 	}
 
 	if (flags & FL_GODMODE) {
@@ -895,6 +959,7 @@ ncProjectile::_Explode(entity explodedOn)
 		rocket.SetOrigin(trace_endpos);
 		rocket.SetAngles(portalAngle);
 		rocket.owner = this;
+		PP_Inherit(rocket, this);
 		rocket.Spawn();
 #endif
 	}
@@ -970,6 +1035,13 @@ ncProjectile::_ApplyDamage(void)
 
 	damageDecl.AddKey("hitbody", itos(trace_surface_id));
 	damageDecl.AddKey("damage", itos(m_iMultiValue));
+	/* Direct shots can perfect-parry; splash uses a separate damage dictionary.
+	 * Physical bullets opt in without changing their movement to hitscan. */
+	if (GetDefBool("is_bullet") || GetDefBool("guardParry")) {
+		damageDecl.AddKey("guardParry", "1");
+	} else {
+		damageDecl.AddKey("guardParry", "0");
+	}
 
 	if (STRING_SET(weaponName)) {
 		damageDecl.AddKey("weapon", GetWeaponOwner().classname);
@@ -1013,8 +1085,12 @@ ncProjectile::_FireSingle(vector vecPos, vector vecAngles, float flDamage, float
 	#warning TODO: add bubble trail when underwater
 
 	range = (vecAngles * m_flRange);
-	owner.dimension_solid = 255;
-	owner.dimension_hit = 255;
+	float savedDimensionSolid = owner.dimension_solid;
+	float savedDimensionHit = owner.dimension_hit;
+	if (!owner.pp_generation) {
+		owner.dimension_solid = 255;
+		owner.dimension_hit = 255;
+	}
 
 	/* make sure we can gib corpses */
 	int oldhitcontents = owner.hitcontentsmaski;
@@ -1026,8 +1102,8 @@ ncProjectile::_FireSingle(vector vecPos, vector vecAngles, float flDamage, float
 	m_hitLocation = trace_endpos;
 	flRange -= distance(vecPos, m_hitLocation);
 
-	owner.dimension_solid = 254;
-	owner.dimension_hit = 254;
+	owner.dimension_solid = owner.pp_generation ? savedDimensionSolid : 254;
+	owner.dimension_hit = owner.pp_generation ? savedDimensionHit : 254;
 
 	m_iMultiBody |= trace_surface_id;
 
@@ -1174,13 +1250,99 @@ ncProjectile::_ThrustThink(void)
 	SetVelocity(newVelocity);
 }
 
+bool
+ncProjectile::DamageVolumeContains(entity target)
+{
+	if (!owner || wasfreed(owner) || removed || m_damageVolumeInterval <= 0) return false;
+	if (target == owner || target == this || target.takedamage == DAMAGE_NO || target.health <= 0) return false;
+	if (!PP_Compatible(target, this)) return false;
+	vector volumeMin = origin + mins;
+	vector volumeMax = origin + maxs;
+	vector targetMin = target.origin + target.mins;
+	vector targetMax = target.origin + target.maxs;
+	if (targetMin[0] > volumeMax[0] || targetMax[0] < volumeMin[0]
+	    || targetMin[1] > volumeMax[1] || targetMax[1] < volumeMin[1]
+	    || targetMin[2] > volumeMax[2] || targetMax[2] < volumeMin[2]) return false;
+	vector contact = [bound(targetMin[0], origin[0], targetMax[0]),
+	    bound(targetMin[1], origin[1], targetMax[1]),
+	    bound(targetMin[2], origin[2], targetMax[2])];
+	traceline(origin, contact, MOVE_NOMONSTERS, this);
+	return !trace_startsolid && (trace_fraction == 1 || trace_ent == target);
+}
+
+/* Poll overlap independently of Touch: stationary players must take ticks,
+ * and touching several players in a frame must not share one cooldown. */
+void
+ncProjectile::_VolumeDamageThink(void)
+{
+	if (!owner || wasfreed(owner) || m_damageVolumeInterval <= 0) return;
+	for (entity target = world; (target = nextent(target));) {
+		if (!DamageVolumeContains(target)) continue;
+		int slot = -1;
+		int freeSlot = -1;
+		for (int i = 0; i < 64; i++) {
+			if (m_damageVolumeTargets[i] == target) { slot = i; break; }
+			if (freeSlot < 0 && (!m_damageVolumeTargets[i] || m_damageVolumeNextHit[i] <= time)) freeSlot = i;
+		}
+		if (slot >= 0) {
+			if (m_damageVolumeNextHit[slot] > time) continue;
+		}
+		if (slot < 0) slot = freeSlot;
+		if (slot < 0) continue;
+		m_damageVolumeTargets[slot] = target;
+		m_damageVolumeNextHit[slot] = time + m_damageVolumeInterval;
+		m_hitLocation = target.origin;
+		m_eMultiTarget = (ncSurfacePropEntity)target;
+		m_iMultiValue = GetSubDefInt(m_defDamage, "damage");
+		_ApplyDamage();
+	}
+}
+
+/* Timer owns no external resources. Unlink it without a nested virtual
+ * destructor, which changes the QC class receiver during orb destruction. */
+static void Projectile_DestroyVolumeTimer(ncTimer timer)
+{
+	timer.nextthink = 0;
+	timer.think = __NULL__;
+	timer.removed = true;
+	remove(timer);
+}
+
 void
 ncProjectile::OnRemoveEntity(void)
 {
+	if (m_damageVolumeTimer) {
+		Projectile_DestroyVolumeTimer(m_damageVolumeTimer);
+		m_damageVolumeTimer = __NULL__;
+	}
 	if (m_thrustHandler) {
 		m_thrustHandler.Destroy(); /* invalidate */
 		m_thrustHandler = 0;
 	}
+}
+
+void
+ncProjectile::UpdateRotatedCollisionBounds(void)
+{
+	if (!GetDefBool("rotate_collision_bounds")) return;
+	vector savedForward = v_forward, savedRight = v_right, savedUp = v_up;
+	makevectors(angles);
+	vector localMin = m_vecSpawnMins * scale;
+	vector localMax = m_vecSpawnMaxs * scale;
+	vector worldMin = [999999,999999,999999];
+	vector worldMax = [-999999,-999999,-999999];
+	for (int i = 0; i < 8; i++) {
+		/* Model +Y is left; makevectors returns right. */
+		vector corner = v_forward * ((i & 1) ? localMax[0] : localMin[0])
+			- v_right * ((i & 2) ? localMax[1] : localMin[1])
+			+ v_up * ((i & 4) ? localMax[2] : localMin[2]);
+		for (int axis = 0; axis < 3; axis++) {
+			worldMin[axis] = min(worldMin[axis], corner[axis]);
+			worldMax[axis] = max(worldMax[axis], corner[axis]);
+		}
+	}
+	setsize(this, worldMin, worldMax);
+	v_forward = savedForward; v_right = savedRight; v_up = savedUp;
 }
 
 void
@@ -1190,6 +1352,36 @@ ncProjectile::Launch(vector startPos, vector launchDir, float fuseOffset, float 
 	vector projPos = g_vec_null;
 	SetAngles(launchDir);
 	SetSize(m_vecSpawnMins, m_vecSpawnMaxs);
+	if (GetDefBool("unscaled_collision"))
+		setsize(this, m_vecSpawnMins, m_vecSpawnMaxs);
+
+	UpdateRotatedCollisionBounds();
+
+	/* Opt-in FreeHL-style eye-relative muzzle, converging on the sight trace.
+	 * Compute the socket in the original aim basis before turning the projectile. */
+	if (GetDefBool("aim_from_muzzle")) {
+		vector eyePos = startPos;
+		vector aimForward = anglesToForward(launchDir);
+		vector muzzlePos = eyePos + aimForward * m_vecSpawnOrigin[0]
+		    + anglesToRight(launchDir) * m_vecSpawnOrigin[1]
+		    + anglesToUp(launchDir) * m_vecSpawnOrigin[2];
+		traceline(eyePos, eyePos + aimForward * 8192, MOVE_NORMAL, owner);
+		vector aimTarget = trace_endpos;
+		/* A target behind the socket must not send a shot back into its owner. */
+		if ((aimTarget - muzzlePos) * aimForward > 1) {
+			launchDir = vectoangles(aimTarget - muzzlePos);
+			SetAngles(launchDir);
+			UpdateRotatedCollisionBounds();
+		}
+		tracebox(eyePos, mins, maxs, muzzlePos, MOVE_NORMAL, owner);
+		startPos = trace_startsolid ? eyePos : trace_endpos;
+		/* Re-converge after cover has shortened the eye-to-muzzle sweep. */
+		if ((aimTarget - startPos) * aimForward > 1) {
+			launchDir = vectoangles(aimTarget - startPos);
+			SetAngles(launchDir);
+			UpdateRotatedCollisionBounds();
+		}
+	}
 
 	if (dmgMultiplier <= 0.0) {
 		dmgMultiplier = 1.0f;
@@ -1207,9 +1399,11 @@ ncProjectile::Launch(vector startPos, vector launchDir, float fuseOffset, float 
 	moveVel += (m_vecLaunchVelocity[2] * powerMultiplier) * anglesToUp(launchDir);
 
 	projPos = startPos;
+	if (!GetDefBool("aim_from_muzzle")) {
 	projPos += anglesToForward(launchDir) * m_vecSpawnOrigin[0];
 	projPos += anglesToRight(launchDir) * m_vecSpawnOrigin[1];
 	projPos += anglesToUp(launchDir) * m_vecSpawnOrigin[2];
+	}
 
 	/* prevent from spawning in-walls */
 	traceline(startPos, projPos, MOVE_NORMAL, owner);
@@ -1262,6 +1456,14 @@ ncProjectile::Launch(vector startPos, vector launchDir, float fuseOffset, float 
 		SetMovetype(MOVETYPE_FLYMISSILE);
 	}
 
+	if (m_damageVolumeInterval > 0) {
+		/* FLY + TRIGGER clips against brushes, never against player bodies. */
+		SetMovetype(MOVETYPE_FLY);
+		SetSolid(SOLID_TRIGGER);
+		if (m_damageVolumeTimer) Projectile_DestroyVolumeTimer(m_damageVolumeTimer);
+		m_damageVolumeTimer = ncTimer::TemporaryTimer(this, _VolumeDamageThink, 0.025f, true);
+	}
+
 	if (STRING_SET(m_partSmokeFly)) {
 		traileffectnum = particleeffectnum(m_partSmokeFly);
 	}
@@ -1312,7 +1514,14 @@ ncProjectile::Launch(vector startPos, vector launchDir, float fuseOffset, float 
 		SetFrame(m_flSpawnFrame);
 	}
 
-	SetScale(GetSpawnFloat("modelscale"));
+	/* Opt-in cosmetic scaling: ncEntity::SetScale also scales collision. */
+	if (GetDefBool("unscaled_collision")) {
+		scale = GetSpawnFloat("modelscale");
+		setsize(this, m_vecSpawnMins, m_vecSpawnMaxs);
+	} else {
+		SetScale(GetSpawnFloat("modelscale"));
+	}
+	UpdateRotatedCollisionBounds();
 	SetGravity(m_flGravity);
 	StartSoundDef(m_sndFly, CHAN_BODY, true);
 	SendFlags = (-1);
@@ -1366,6 +1575,13 @@ ncProjectile::EvaluateEntity(void)
 	EVALUATE_VECTOR(m_vecLightColor, 1, PROJ_CHANGED_RENDERCOLOR)
 	EVALUATE_VECTOR(m_vecLightColor, 2, PROJ_CHANGED_RENDERCOLOR)
 	EVALUATE_FIELD(m_flLightRadius, PROJ_CHANGED_RENDERAMT)
+	EVALUATE_FIELD(entityDefID, PROJ_CHANGED_ENTITYDEF)
+	EVALUATE_VECTOR(mins, 0, PROJ_CHANGED_MODELINDEX)
+	EVALUATE_VECTOR(mins, 1, PROJ_CHANGED_MODELINDEX)
+	EVALUATE_VECTOR(mins, 2, PROJ_CHANGED_MODELINDEX)
+	EVALUATE_VECTOR(maxs, 0, PROJ_CHANGED_MODELINDEX)
+	EVALUATE_VECTOR(maxs, 1, PROJ_CHANGED_MODELINDEX)
+	EVALUATE_VECTOR(maxs, 2, PROJ_CHANGED_MODELINDEX)
 }
 
 /* Make sure StartFrame calls this */
@@ -1406,6 +1622,13 @@ ncProjectile::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_FLOAT(m_vecLightColor[1], PROJ_CHANGED_RENDERCOLOR)
 	SENDENTITY_FLOAT(m_vecLightColor[2], PROJ_CHANGED_RENDERCOLOR)
 	SENDENTITY_FLOAT(m_flLightRadius, PROJ_CHANGED_RENDERAMT)
+	SENDENTITY_INT(entityDefID, PROJ_CHANGED_ENTITYDEF)
+	SENDENTITY_FLOAT(mins[0], PROJ_CHANGED_MODELINDEX)
+	SENDENTITY_FLOAT(mins[1], PROJ_CHANGED_MODELINDEX)
+	SENDENTITY_FLOAT(mins[2], PROJ_CHANGED_MODELINDEX)
+	SENDENTITY_FLOAT(maxs[0], PROJ_CHANGED_MODELINDEX)
+	SENDENTITY_FLOAT(maxs[1], PROJ_CHANGED_MODELINDEX)
+	SENDENTITY_FLOAT(maxs[2], PROJ_CHANGED_MODELINDEX)
 
 	return (1);
 }
@@ -1413,6 +1636,12 @@ ncProjectile::SendEntity(entity ePEnt, float flChanged)
 
 .float emiteffectnum;
 #ifdef CLIENT
+void
+ncProjectile::OnRemoveEntity(void)
+{
+	VagrantTrail_Clear(this);
+}
+
 void
 ncProjectile::ReceiveEntity(float flNew, float flChanged)
 {
@@ -1437,6 +1666,13 @@ ncProjectile::ReceiveEntity(float flNew, float flChanged)
 	READENTITY_FLOAT(m_vecLightColor[1], PROJ_CHANGED_RENDERCOLOR)
 	READENTITY_FLOAT(m_vecLightColor[2], PROJ_CHANGED_RENDERCOLOR)
 	READENTITY_FLOAT(m_flLightRadius, PROJ_CHANGED_RENDERAMT)
+	READENTITY_INT(entityDefID, PROJ_CHANGED_ENTITYDEF)
+	READENTITY_FLOAT(m_collisionMins[0], PROJ_CHANGED_MODELINDEX)
+	READENTITY_FLOAT(m_collisionMins[1], PROJ_CHANGED_MODELINDEX)
+	READENTITY_FLOAT(m_collisionMins[2], PROJ_CHANGED_MODELINDEX)
+	READENTITY_FLOAT(m_collisionMaxs[0], PROJ_CHANGED_MODELINDEX)
+	READENTITY_FLOAT(m_collisionMaxs[1], PROJ_CHANGED_MODELINDEX)
+	READENTITY_FLOAT(m_collisionMaxs[2], PROJ_CHANGED_MODELINDEX)
 	setmodelindex(this, modelindex);
 	drawmask = MASK_ENGINE;
 }
@@ -1468,7 +1704,29 @@ ncProjectile::predraw(void)
 			trailparticles(traileffectnum, this, oldorigin, origin);
 	}
 	oldorigin = origin;
-	
+
+	/* Draw actual server bounds in world axes. Neither the entityDef's raw
+	 * bounds nor the client mesh bounds necessarily match server collision. */
+	if (autocvar(cg_projectileHitboxes, 0)) {
+		if (entityDefID != 0)
+			declclass = EntityDef_NameFromNetID(entityDefID);
+		if (declclass == "projectile_collier" || declclass == "projectile_vagrant_throwknife") {
+			vector boxColor = (declclass == "projectile_collier") ? [1,0.6,0] : [0,1,1];
+			DebugBox(origin, m_collisionMins, m_collisionMaxs, boxColor, 0.45);
+			/* Mode 2 isolates the boxes from the larger bullet models. */
+			if (autocvar(cg_projectileHitboxes, 0) >= 2)
+				return PREDRAW_NEXT;
+		}
+	}
+
+	/* Vagrant throwknife Dirge light trail (6x boss-eye width, gray). */
+	{
+		vector savedForward=v_forward, savedRight=v_right, savedUp=v_up;
+		makevectors(getproperty(VF_ANGLES));
+		VagrantTrail_Queue(this, v_right, v_up);
+		v_forward=savedForward; v_right=savedRight; v_up=savedUp;
+	}
+
 	return ncRenderableEntity::predraw();
 }
 #endif
@@ -1479,6 +1737,7 @@ ncProjectile_SpawnDef(string entityDef, ncActor theOwner)
 {
 	ncProjectile rocket = spawn(ncProjectile);
 	rocket.owner = theOwner;
+	PP_Inherit(rocket, theOwner);
 	EntityDef_SwitchClass(rocket, entityDef);
 	rocket.SetWeaponOwner(theOwner.m_activeWeapon);
 	rocket.Launch(theOwner.GetEyePos(), theOwner.GetViewAngle(), 0.0f, 0.0f, 0.0f);
@@ -1490,6 +1749,7 @@ ncProjectile_SpawnDefAtPosition(string entityDef, ncActor theOwner, vector vecOr
 {
 	ncProjectile rocket = spawn(ncProjectile);
 	rocket.owner = theOwner;
+	PP_Inherit(rocket, theOwner);
 	EntityDef_SwitchClass(rocket, entityDef);
 	rocket.SetWeaponOwner(theOwner.m_activeWeapon);
 	rocket.Launch(vecOrigin, vecAngles, 0.0f, 0.0f, 0.0f);
@@ -1505,6 +1765,7 @@ ncProjectile_SpawnDefAttachment(string entityDef, ncActor theOwner, int attachme
 
 	ncProjectile rocket = spawn(ncProjectile);
 	rocket.owner = theOwner;
+	PP_Inherit(rocket, theOwner);
 	EntityDef_SwitchClass(rocket, entityDef);
 	rocket.SetWeaponOwner(theOwner.m_activeWeapon);
 	rocket.Launch(attachmentPos, theOwner.GetViewAngle(), 0.0f, 0.0f, 0.0f);

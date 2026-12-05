@@ -1,0 +1,236 @@
+--- a/engine/client/net_master.c
++++ b/engine/client/net_master.c
+@@ -2234,6 +2234,35 @@
+ 				return true;
+ 			pollsocketsBCast[FIRSTUDP4SOCKET+lastpollsockUDP4] = bcast;
+ 		}
++#if defined(_WIN32) && defined(SIO_GET_INTERFACE_LIST)
++		/* A limited broadcast may only use a virtual adapter on Windows.
++		 * Use each live subnet's directed broadcast, retaining the poll socket
++		 * so replies arrive at the port that Master_CheckPollSockets reads. */
++		if (bcast)
++		{
++			INTERFACE_INFO interfaces[64];
++			DWORD bytes = 0;
++			SOCKET sock = pollsocketsList[FIRSTUDP4SOCKET+lastpollsockUDP4];
++			int i, sent = 0;
++			if (!WSAIoctl(sock, SIO_GET_INTERFACE_LIST, NULL, 0, interfaces,
++				sizeof(interfaces), &bytes, NULL, NULL))
++				for (i = 0; i < (int)(bytes / sizeof(interfaces[0])); i++)
++				{
++					struct sockaddr_in target = *(struct sockaddr_in *)&addr;
++					unsigned long ip = interfaces[i].iiAddress.AddressIn.sin_addr.s_addr;
++					unsigned long mask = interfaces[i].iiNetmask.AddressIn.sin_addr.s_addr;
++					if ((interfaces[i].iiFlags & (IFF_UP|IFF_BROADCAST)) != (IFF_UP|IFF_BROADCAST) ||
++						(interfaces[i].iiFlags & (IFF_LOOPBACK|IFF_POINTTOPOINT)) ||
++						interfaces[i].iiAddress.AddressIn.sin_family != AF_INET ||
++						!ip || !mask || mask == INADDR_BROADCAST)
++						continue;
++					target.sin_addr.s_addr = ip | ~mask;
++					if (sendto(sock, data, len, 0, (struct sockaddr *)&target, sizeof(target)) >= 0)
++						sent++;
++				}
++			if (sent) return true;
++		}
++#endif
+ 		ret = sendto (pollsocketsList[FIRSTUDP4SOCKET+lastpollsockUDP4], data, len, 0, (struct sockaddr *)&addr, sizeof(struct sockaddr_in) );
+ 	}
+ 	else
+@@ -3194,10 +3223,14 @@
+ 		if (mast->adr.port && mast->adr.port == BigShort(lobby_port))
+ 			mast->sends = 1;
+ 	}
++	/* WebCore can query before the legacy browser initializes its masters.
++	 * Send LAN discovery explicitly; a localhost probe only finds this PC. */
++	Q_snprintfz(lobby_pkt, sizeof(lobby_pkt), "\xff\xff\xff\xffgetinfo");
++	if (NET_StringToAdr(va("udp://255.255.255.255:%u", (unsigned)lobby_port), 0, &lobby_na))
++		NET_SendPollPacket((int)strlen(lobby_pkt), lobby_pkt, lobby_na);
+ 	if (NET_StringToAdr(va("udp://127.0.0.1:%u", (unsigned)lobby_port), 0, &lobby_na))
+ 	{
+ 		int wait;
+-		Q_snprintfz(lobby_pkt, sizeof(lobby_pkt), "\xff\xff\xff\xffgetinfo");
+ 		NET_SendPollPacket((int)strlen(lobby_pkt), lobby_pkt, lobby_na);
+ 		/* Host is another process — give it time to Lobby_RunFrame + reply,
+ 		 * then drain our poll sockets before returning to WebCore JS. */
+--- a/engine/common/lobby_session.c
++++ b/engine/common/lobby_session.c
+@@ -874,6 +874,23 @@
+ void Lobby_OnGameStartingMsg(const char *mapname, const char *connect_target)
+ {
+ #ifdef HAVE_CLIENT
++	char routed_target[160];
++	/* Keep the working LAN route instead of the host's first virtual/IPv6 adapter. */
++	if (lobby.network == LOBBY_NET_LAN && connect_target && *connect_target)
++	{
++		netadr_t peer, listener;
++		if (NET_StringToAdr(Lobby_Transport_GetPeerAddress(0), 0, &peer) &&
++			NET_StringToAdr(connect_target, 0, &listener) && listener.port &&
++			(peer.type == NA_IP || peer.type == NA_IPV6) &&
++			(listener.type == NA_IP || listener.type == NA_IPV6))
++		{
++			peer.port = listener.port;
++			peer.prot = NP_DGRAM;
++			peer.connum = 0;
++			NET_AdrToString(routed_target, sizeof(routed_target), &peer);
++			connect_target = routed_target;
++		}
++	}
+ 	/* Idempotent: ignore duplicate G: commits. */
+ 	if (lobby.state == LOBBY_STATE_INGAME && lobby.start_published)
+ 		return;
+@@ -1020,8 +1037,29 @@
+ 
+ qboolean Lobby_Join(const char *room_or_address)
+ {
++	char normalized_code[7];
++	int i;
+ 	if (!room_or_address || !*room_or_address)
+ 		return false;
++
++	/* Generated room codes are six hexadecimal digits. Broker paths are
++	 * case-sensitive, but typing a displayed code must not be. Leave other
++	 * room identifiers and address/URI paths unchanged. */
++	if (strlen(room_or_address) == 6)
++	{
++		for (i = 0; i < 6; i++)
++		{
++			char c = room_or_address[i];
++			if (c >= 'a' && c <= 'f') c -= 'a' - 'A';
++			if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'F'))) break;
++			normalized_code[i] = c;
++		}
++		if (i == 6)
++		{
++			normalized_code[6] = 0;
++			room_or_address = normalized_code;
++		}
++	}
+ 
+ 	if (lobby.active)
+ 		Lobby_Close();
+@@ -1167,6 +1205,15 @@
+ 		return false;
+ 
+ 	m = NET_EnumerateAddresses(svs.sockets, gcon, flags, addr, params, 8);
++	/* LAN transport is IPv4; its game listener may use a different port from IPv6. */
++	if (lobby.network == LOBBY_NET_LAN)
++		for (i = 0; i < m; i++)
++			if (addr[i].type == NA_IP && addr[i].address.ip[0] != 127)
++			{
++				NET_AdrToString(buf, sizeof(buf), &addr[i]);
++				Q_strncpyz(lobby.listen_endpoint, buf, sizeof(lobby.listen_endpoint));
++				return true;
++			}
+ 	for (i = 0; i < m; i++)
+ 	{
+ 		if (addr[i].type != NA_IP && addr[i].type != NA_IPV6)
+--- a/engine/common/net_ice.c
++++ b/engine/common/net_ice.c
+@@ -1446,6 +1446,58 @@
+ 	struct mdns_peer_s *next;
+ } *mdns_peers;
+ static SOCKET mdns_socket = INVALID_SOCKET;
++static struct in_addr mdns_interfaces[64];
++static int mdns_num_interfaces;
++
++/* A default multicast route can point at a virtual adapter instead of Wi-Fi.
++ * Keep private-address masking, but use every live ICE IPv4 interface. */
++static void MDNS_JoinInterfaces(void)
++{
++	struct icestate_s *con;
++	for (con = icelist; con; con = con->next)
++	{
++		netadr_t addr[64];
++		struct ftenet_generic_connection_s *gcon[64];
++		unsigned int flags[64];
++		const char *params[64];
++		ftenet_connections_t *collection = ICE_PickConnection(con);
++		int i, j, count;
++		if (!collection) continue;
++		count = NET_EnumerateAddresses(collection, gcon, flags, addr, params, 64);
++		for (i = 0; i < count && mdns_num_interfaces < 64; i++)
++		{
++			struct ip_mreq membership;
++			if (addr[i].type != NA_IP || !addr[i].address.ip[0] || addr[i].address.ip[0] == 127) continue;
++			memset(&membership, 0, sizeof(membership));
++			membership.imr_multiaddr.s_addr = inet_addr("224.0.0.251");
++			memcpy(&membership.imr_interface, addr[i].address.ip, 4);
++			for (j = 0; j < mdns_num_interfaces; j++)
++				if (mdns_interfaces[j].s_addr == membership.imr_interface.s_addr) break;
++			if (j != mdns_num_interfaces) continue;
++			if (!setsockopt(mdns_socket, IPPROTO_IP, IP_ADD_MEMBERSHIP,
++				(const void *)&membership, sizeof(membership)))
++				mdns_interfaces[mdns_num_interfaces++] = membership.imr_interface;
++		}
++	}
++}
++
++static void MDNS_SendPacket(const void *data, int length, const struct sockaddr *dest, int destsize)
++{
++	int i;
++	if (dest->sa_family == AF_INET && mdns_num_interfaces &&
++		((const struct sockaddr_in *)dest)->sin_addr.s_addr == inet_addr("224.0.0.251"))
++	{
++		struct in_addr reset;
++		for (i = 0; i < mdns_num_interfaces; i++)
++			if (!setsockopt(mdns_socket, IPPROTO_IP, IP_MULTICAST_IF,
++				(const void *)&mdns_interfaces[i], sizeof(mdns_interfaces[i])))
++				sendto(mdns_socket, data, length, 0, dest, destsize);
++		reset.s_addr = INADDR_ANY;
++		setsockopt(mdns_socket, IPPROTO_IP, IP_MULTICAST_IF, (const void *)&reset, sizeof(reset));
++	}
++	else
++		sendto(mdns_socket, data, length, 0, dest, destsize);
++}
+ /* Each ICE session answers mDNS using its own candidate sockets. */
+ 
+ struct dnshdr_s
+@@ -1594,7 +1646,7 @@
+ 					((struct sockaddr_in*)&dest)->sin_port = htons(5353);
+ 					((struct sockaddr_in*)&dest)->sin_addr.s_addr = inet_addr("224.0.0.251");
+ 				}
+-				sendto(mdns_socket, resp, o-resp, 0, (struct sockaddr*)&dest, sz);
++				MDNS_SendPacket(resp, o-resp, (struct sockaddr*)&dest, sz);
+ 				if (net_ice_debug.ival)
+ 					Con_Printf(S_COLOR_GRAY"%s: Answering mdns (%s)\n", NET_AdrToString(resp, sizeof(resp), source), a.name);
+ 			}
+@@ -1693,6 +1745,7 @@
+ 		return;
+ 	closesocket(mdns_socket);
+ 	mdns_socket = INVALID_SOCKET;
++	mdns_num_interfaces = 0;
+ }
+ 
+ static void MDNS_GenChars(char *d, size_t len, qbyte *s)
+@@ -1736,7 +1789,10 @@
+ 	qboolean success = true;
+ 
+ 	if (mdns_socket != INVALID_SOCKET)
+-		return true;	//already got one
++	{
++		MDNS_JoinInterfaces();
++		return true;
++	}
+ 
+ 	memset(&adr, 0, sizeof(adr));
+ 	adr.sin_family = AF_INET;
+@@ -1758,7 +1814,9 @@
+ #if IP_MULTICAST_LOOP	//ideally we'd prefer to not receive our own requests, but this is host-level, not socket-level, so unusable for communication with browsers on the same machine
+ //	if (success)		setsockopt (mdns_socket, IPPROTO_IP, IP_MULTICAST_LOOP, &_false, sizeof(_false));
+ #endif
+-	if (!success || 0 > setsockopt (mdns_socket, IPPROTO_IP, IP_ADD_MEMBERSHIP, (const void*)&mbrship, sizeof(mbrship))) success = false;
++	if (success) MDNS_JoinInterfaces();
++	if (!mdns_num_interfaces && (!success || 0 > setsockopt (mdns_socket, IPPROTO_IP,
++		IP_ADD_MEMBERSHIP, (const void*)&mbrship, sizeof(mbrship)))) success = false;
+ 
+ 	adr.sin_addr.s_addr = INADDR_ANY;
+ 	if (!success || bind (mdns_socket, (void *)&adr, sizeof(adr)) < 0)
+@@ -1809,7 +1867,7 @@
+ 	*o++ = 0; *o++ = 1; //type: 'A' record
+ 	*o++ = 0; *o++ = 1; //class: 'IN'
+ 
+-	sendto(mdns_socket, outmsg, o-outmsg, 0, (struct sockaddr*)&dest, sizeof(dest));
++	MDNS_SendPacket(outmsg, o-outmsg, (struct sockaddr*)&dest, sizeof(dest));
+ 	peer->tries++;
+ 	peer->nextretry = Sys_DoubleTime() + (50/1000.0);
+ }

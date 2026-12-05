@@ -52,12 +52,13 @@ FindXRInput(entity playerEntity, xrinput_t inputType)
 
 	/* See if it exists already */
 	for (NSXRInput inputList = world; (inputList = find(inputList, ::classname, "NSXRInput"));) {
-		if (inputList.owner == playerEntity) {
+		if (inputList.owner != playerEntity) {
 			continue;
 		}
 		if (inputList.GetType() != inputType) {
 			continue;
 		}
+		inputList.SetParentSpace(FindXRSpace(playerEntity));
 		return (inputList);
 	}
 
@@ -91,6 +92,21 @@ ncXRManager::Shutdown(entity ePlayer)
 	pl.m_xrInputRight = __NULL__;
 }
 
+/* An arena reset or entity reuse must never turn a cached helper reference
+ * into a call on a freed entity, or on another client's input devices. */
+static bool
+XRPlayerReady(ncClient pl)
+{
+	return pl.m_xrSpace && !wasfreed(pl.m_xrSpace)
+		&& pl.m_xrSpace.classname == "NSXRSpace" && pl.m_xrSpace.owner == pl
+		&& pl.m_xrInputHead && !wasfreed(pl.m_xrInputHead)
+		&& pl.m_xrInputHead.classname == "NSXRInput" && pl.m_xrInputHead.owner == pl
+		&& pl.m_xrInputLeft && !wasfreed(pl.m_xrInputLeft)
+		&& pl.m_xrInputLeft.classname == "NSXRInput" && pl.m_xrInputLeft.owner == pl
+		&& pl.m_xrInputRight && !wasfreed(pl.m_xrInputRight)
+		&& pl.m_xrInputRight.classname == "NSXRInput" && pl.m_xrInputRight.owner == pl;
+}
+
 #ifdef CLIENT
 void
 ncXRManager::UpdateView(entity ePlayer)
@@ -98,7 +114,7 @@ ncXRManager::UpdateView(entity ePlayer)
 	ncClient pl = (ncClient)ePlayer;
 
 	/* not yet ready */
-	if (!pl.m_xrSpace) {
+	if (!XRPlayerReady(pl)) {
 		ncXRManager::Init(ePlayer);
 	}
 
@@ -128,7 +144,7 @@ ncXRManager::InputFrame(entity ePlayer)
 	ncClient pl = (ncClient)ePlayer;
 
 	/* not yet ready */
-	if (!pl.m_xrSpace) {
+	if (!XRPlayerReady(pl)) {
 		ncXRManager::Init(ePlayer);
 	}
 
@@ -157,7 +173,7 @@ ncXRManager::Available(entity ePlayer)
 {
 	ncClient pl = (ncClient)ePlayer;
 
-	if (!pl.m_xrInputHead) {
+	if (!XRPlayerReady(pl)) {
 		return (false);
 	}
 

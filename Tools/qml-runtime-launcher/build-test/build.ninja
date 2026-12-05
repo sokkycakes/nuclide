@@ -52,7 +52,7 @@ build cmake_object_order_depends_target_NuclideLauncher: phony || .
 build CMakeFiles\NuclideLauncher.dir\src\launcher.c.obj: C_COMPILER__NuclideLauncher_unscanned_Debug C$:\Users\sokky\Documents\Godot\bulwark_proto_funny\nuclide\Tools\qml-runtime-launcher\src\launcher.c || cmake_object_order_depends_target_NuclideLauncher
   CONFIG = Debug
   DEFINES = -DUNICODE -DWIN32_LEAN_AND_MEAN -D_UNICODE
-  FLAGS = /DWIN32 /D_WINDOWS /Zi /Ob0 /Od /RTC1 -MDd /W4 /permissive-
+  FLAGS = /DWIN32 /D_WINDOWS /Zi /Ob0 /Od /RTC1 -MTd /W4 /permissive-
   OBJECT_DIR = CMakeFiles\NuclideLauncher.dir
   OBJECT_FILE_DIR = CMakeFiles\NuclideLauncher.dir\src
   TARGET_COMPILE_PDB = CMakeFiles\NuclideLauncher.dir\
@@ -62,7 +62,7 @@ build CMakeFiles\NuclideLauncher.dir\src\launcher.c.obj: C_COMPILER__NuclideLaun
 build CMakeFiles\NuclideLauncher.dir\src\apply.c.obj: C_COMPILER__NuclideLauncher_unscanned_Debug C$:\Users\sokky\Documents\Godot\bulwark_proto_funny\nuclide\Tools\qml-runtime-launcher\src\apply.c || cmake_object_order_depends_target_NuclideLauncher
   CONFIG = Debug
   DEFINES = -DUNICODE -DWIN32_LEAN_AND_MEAN -D_UNICODE
-  FLAGS = /DWIN32 /D_WINDOWS /Zi /Ob0 /Od /RTC1 -MDd /W4 /permissive-
+  FLAGS = /DWIN32 /D_WINDOWS /Zi /Ob0 /Od /RTC1 -MTd /W4 /permissive-
   OBJECT_DIR = CMakeFiles\NuclideLauncher.dir
   OBJECT_FILE_DIR = CMakeFiles\NuclideLauncher.dir\src
   TARGET_COMPILE_PDB = CMakeFiles\NuclideLauncher.dir\
@@ -72,7 +72,7 @@ build CMakeFiles\NuclideLauncher.dir\src\apply.c.obj: C_COMPILER__NuclideLaunche
 build CMakeFiles\NuclideLauncher.dir\src\apply_path.c.obj: C_COMPILER__NuclideLauncher_unscanned_Debug C$:\Users\sokky\Documents\Godot\bulwark_proto_funny\nuclide\Tools\qml-runtime-launcher\src\apply_path.c || cmake_object_order_depends_target_NuclideLauncher
   CONFIG = Debug
   DEFINES = -DUNICODE -DWIN32_LEAN_AND_MEAN -D_UNICODE
-  FLAGS = /DWIN32 /D_WINDOWS /Zi /Ob0 /Od /RTC1 -MDd /W4 /permissive-
+  FLAGS = /DWIN32 /D_WINDOWS /Zi /Ob0 /Od /RTC1 -MTd /W4 /permissive-
   OBJECT_DIR = CMakeFiles\NuclideLauncher.dir
   OBJECT_FILE_DIR = CMakeFiles\NuclideLauncher.dir\src
   TARGET_COMPILE_PDB = CMakeFiles\NuclideLauncher.dir\
@@ -89,7 +89,7 @@ build CMakeFiles\NuclideLauncher.dir\src\apply_path.c.obj: C_COMPILER__NuclideLa
 
 build NuclideLauncher.exe: C_EXECUTABLE_LINKER__NuclideLauncher_Debug CMakeFiles\NuclideLauncher.dir\src\launcher.c.obj CMakeFiles\NuclideLauncher.dir\src\apply.c.obj CMakeFiles\NuclideLauncher.dir\src\apply_path.c.obj
   CONFIG = Debug
-  FLAGS = /DWIN32 /D_WINDOWS /Zi /Ob0 /Od /RTC1 -MDd
+  FLAGS = /DWIN32 /D_WINDOWS /Zi /Ob0 /Od /RTC1 -MTd
   LINK_FLAGS = /machine:x64 /debug /INCREMENTAL /subsystem:windows
   LINK_LIBRARIES = user32.lib  winhttp.lib  bcrypt.lib  kernel32.lib user32.lib gdi32.lib winspool.lib shell32.lib ole32.lib oleaut32.lib uuid.lib comdlg32.lib advapi32.lib
   OBJECT_DIR = CMakeFiles\NuclideLauncher.dir
@@ -113,7 +113,7 @@ build cmake_object_order_depends_target_apply_path_test: phony || .
 build CMakeFiles\apply_path_test.dir\src\apply_path.c.obj: C_COMPILER__apply_path_test_unscanned_Debug C$:\Users\sokky\Documents\Godot\bulwark_proto_funny\nuclide\Tools\qml-runtime-launcher\src\apply_path.c || cmake_object_order_depends_target_apply_path_test
   CONFIG = Debug
   DEFINES = -DUNICODE -DWIN32_LEAN_AND_MEAN -D_UNICODE
-  FLAGS = /DWIN32 /D_WINDOWS /Zi /Ob0 /Od /RTC1 -MDd
+  FLAGS = /DWIN32 /D_WINDOWS /Zi /Ob0 /Od /RTC1 -MTd
   OBJECT_DIR = CMakeFiles\apply_path_test.dir
   OBJECT_FILE_DIR = CMakeFiles\apply_path_test.dir\src
   TARGET_COMPILE_PDB = CMakeFiles\apply_path_test.dir\
@@ -123,7 +123,7 @@ build CMakeFiles\apply_path_test.dir\src\apply_path.c.obj: C_COMPILER__apply_pat
 build CMakeFiles\apply_path_test.dir\src\apply_path_test.c.obj: C_COMPILER__apply_path_test_unscanned_Debug C$:\Users\sokky\Documents\Godot\bulwark_proto_funny\nuclide\Tools\qml-runtime-launcher\src\apply_path_test.c || cmake_object_order_depends_target_apply_path_test
   CONFIG = Debug
   DEFINES = -DUNICODE -DWIN32_LEAN_AND_MEAN -D_UNICODE
-  FLAGS = /DWIN32 /D_WINDOWS /Zi /Ob0 /Od /RTC1 -MDd
+  FLAGS = /DWIN32 /D_WINDOWS /Zi /Ob0 /Od /RTC1 -MTd
   OBJECT_DIR = CMakeFiles\apply_path_test.dir
   OBJECT_FILE_DIR = CMakeFiles\apply_path_test.dir\src
   TARGET_COMPILE_PDB = CMakeFiles\apply_path_test.dir\
@@ -140,7 +140,7 @@ build CMakeFiles\apply_path_test.dir\src\apply_path_test.c.obj: C_COMPILER__appl
 
 build apply_path_test.exe: C_EXECUTABLE_LINKER__apply_path_test_Debug CMakeFiles\apply_path_test.dir\src\apply_path.c.obj CMakeFiles\apply_path_test.dir\src\apply_path_test.c.obj
   CONFIG = Debug
-  FLAGS = /DWIN32 /D_WINDOWS /Zi /Ob0 /Od /RTC1 -MDd
+  FLAGS = /DWIN32 /D_WINDOWS /Zi /Ob0 /Od /RTC1 -MTd
   LINK_FLAGS = /machine:x64 /debug /INCREMENTAL /subsystem:console
   LINK_LIBRARIES = user32.lib  kernel32.lib user32.lib gdi32.lib winspool.lib shell32.lib ole32.lib oleaut32.lib uuid.lib comdlg32.lib advapi32.lib
   OBJECT_DIR = CMakeFiles\apply_path_test.dir

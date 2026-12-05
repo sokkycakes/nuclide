@@ -14,9 +14,16 @@ export function normalize(data) {
     localSeat: data.localSeat == null ? -1 : data.localSeat,
     max: data.max || 16, map: data.map || '',
     ruleset: settings.ruleset || data.ruleset || '',
+    availableMaps: Array.isArray(data.availableMaps) ? data.availableMaps : [],
+    startBlockedReason: data.startBlockedReason || '',
     serverType: settings.servertype || data.serverType || 'LISTEN SERVER',
     timelimit: settings.timelimit == null ? '' : settings.timelimit,
     fraglimit: settings.fraglimit == null ? '' : settings.fraglimit,
+    // Host-local Duel round length (seconds, 0 = arena default); appended by the plugin.
+    roundTime: data.roundTime == null ? '' : data.roundTime,
+    // Host-local arena match win limit (0 = off); appended by the plugin.
+    matchWinLimit: data.matchWinLimit == null ? '' : data.matchWinLimit,
+    parallelPlay: settings.parallel_play === '1' || settings.parallel_play === 1 || settings.parallel_play === true,
     canLeave: data.canLeave !== false,
     canConfigure: !!(data.active && data.isHost && data.canChangeMap),
     canChat: !!data.canChat,
@@ -35,12 +42,22 @@ export function countdown(s) {
   return seconds ? 'Starting in ' + seconds + '…' : 'Starting…';
 }
 
-export const MAPS = [
-  { id: 'envtest', name: 'Env Test' }, { id: 'lean', name: 'Lean Test' },
-  { id: 'arch_testbed', name: 'Arch Testbed' }, { id: 'arch_crux_test', name: 'Arch Crux Test' }
-];
 export const RULESETS = [
-  { id: 'DUEL', name: 'Duel' }, { id: 'DEATHMATCH', name: 'Deathmatch' },
-  { id: 'TEAMDM', name: 'Team Deathmatch' }, { id: 'DOMINATION', name: 'Domination' }
+  { id: 'DUEL', name: 'Duel', prefix: 'duel_' },
+  { id: 'ARCHSTILETTO', name: 'Archstiletto', prefix: 'arch_' },
+  { id: 'FREEZETAG', name: 'Freeze Tag', prefix: 'ft_' }
 ];
-export function mapTitle(id) { const entry = MAPS.find(m => m.id === id); return entry ? entry.name : id || 'Waiting…'; }
+export function rulesetTitle(id) { const mode = RULESETS.find(m => m.id === id); return mode ? mode.name : id || '—'; }
+export function eligibleMaps(s) {
+  const mode = RULESETS.find(m => m.id === s.ruleset);
+  if (!mode) return [];
+  return [...new Set(s.availableMaps)].filter(id => typeof id === 'string' &&
+    id.startsWith(mode.prefix) && id.replace(/\.map$/, '').length > mode.prefix.length && /^[a-z0-9_-]+(?:\.map)?$/.test(id) &&
+    !/test|dev|prototype|incomplete/.test(id)).sort().map(id => ({ id, name: mapTitle(id) }));
+}
+export function mapTitle(id) {
+  if (!id) return 'No eligible map';
+  const raw = /\.map$/.test(id);
+  const name = id.replace(/\.map$/, '').replace(/^(duel_|arch_|ft_)/, '').split(/[_-]/).map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+  return name + (raw ? ' (.map)' : '');
+}

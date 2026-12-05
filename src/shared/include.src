@@ -1,4 +1,5 @@
 #includelist
+game/MeleeImpact.qc
 system/IO.qc
 system/Dict.qc
 system/Trigger.qc
@@ -29,7 +30,9 @@ game/Weapon.qc
 game/WeaponBaseMelee.qc
 game/WeaponVagrantKnife.qc
 game/WeaponArchstiletto.qc
+game/HeroGuardImpact.qc
 game/HeroActions.qc
+game/HeroDoubleLaser.qc
 physics/Portal.qc
 physics/Debris.qc
 audio/Sound.qc
@@ -39,11 +42,20 @@ physics/pmove_custom.qc
 physics/stiletto_tuning.qc
 game/WeaponJuliet.qc
 physics/stiletto_combat.qc
+physics/juliet_melee_root.qc
 physics/goomba_stomp.qc
+physics/arch_piledrive.qc
+physics/arch_challengers.qc
+physics/arch_install.qc
 physics/stiletto_pred_replay.qc
 system/cloader.qc
 audio/soundDef.qc
 physics/Ragdoll.qc
+game/HeroSenkoGuardFX.qc
+game/HeroGuardFX.qc
+game/StilettoOnionFX.qc
+game/HeroGrooveLabel.qc
+game/HeroCel.qc
 game/Player.qc
 physics/slide.qc
 physics/player_pmove.qc
@@ -65,4 +77,5 @@ input/XRSpace.qc
 input/XRInput.qc
 input/XRManager.qc
 ../botlib/Bot.qc
+../botlib/StilettoBot.qc
 #endlist

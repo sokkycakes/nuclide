@@ -13,4 +13,5 @@
 #include "heroes/hero_angel.def"
 #include "heroes/hero_motionblue.def"
 #include "heroes/hero_archstiletto.def"
+#include "heroes/hero_archstiletto_boss.def"
 #include "heroes/hero_juliet.def"

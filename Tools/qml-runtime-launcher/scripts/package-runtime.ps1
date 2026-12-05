@@ -208,11 +208,30 @@ Invoke-External $windeployqt @(
 
 $compilerRuntime = Get-ChildItem -Path $runtimePath -Filter "vcruntime*.dll" -File -ErrorAction SilentlyContinue
 if ($null -eq $compilerRuntime) {
-    Write-Warning @"
-windeployqt did not copy the Microsoft Visual C++ runtime. The package works on
-machines with the current x64 Visual C++ Redistributable installed, but is not
-yet guaranteed to run on a clean Windows machine.
-"@
+    # windeployqt may not locate MSVC when run outside a developer shell.
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+    if (Test-Path -LiteralPath $vswhere -PathType Leaf) {
+        $visualStudio = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if ($visualStudio) {
+            $redistRoot = Join-Path $visualStudio "VC\Redist\MSVC"
+            $redist = Get-ChildItem -LiteralPath $redistRoot -Directory |
+                Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } |
+                Sort-Object { [version]$_.Name } -Descending |
+                ForEach-Object { Join-Path $_.FullName "x64\Microsoft.VC143.CRT" } |
+                Where-Object { Test-Path -LiteralPath $_ -PathType Container } |
+                Select-Object -First 1
+            if ($redist) {
+                Get-ChildItem -LiteralPath $redist -Filter '*.dll' -File |
+                    Copy-Item -Destination $runtimePath -Force
+                Write-Host "Bundled Microsoft Visual C++ runtime from $redist"
+            }
+        }
+    }
+}
+foreach ($dependency in @('vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $runtimePath $dependency) -PathType Leaf)) {
+        throw "Incomplete Qt runtime: missing $dependency. Package with the x64 Visual C++ build tools installed."
+    }
 }
 
 # MainForm.ui.qml imports QtQuick.Studio.DesignEffects.

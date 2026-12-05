@@ -1,0 +1,750 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/stiletto_tools/nodes/world.gd" id="world"]
+[ext_resource type="Script" path="res://addons/stiletto_tools/nodes/mesh.gd" id="mesh"]
+[ext_resource type="Script" path="res://addons/stiletto_tools/nodes/entity.gd" id="entity"]
+[ext_resource type="Texture2D" path="res://assets/vfx_zoo/sign_01.png" id="sign_01"]
+[ext_resource type="Texture2D" path="res://assets/vfx_zoo/sign_02.png" id="sign_02"]
+[ext_resource type="Texture2D" path="res://assets/vfx_zoo/sign_03.png" id="sign_03"]
+[ext_resource type="Texture2D" path="res://assets/vfx_zoo/sign_04.png" id="sign_04"]
+
+[sub_resource type="StandardMaterial3D" id="floor"]
+albedo_color = Color(0.28, 0.32, 0.38, 1)
+
+[sub_resource type="StandardMaterial3D" id="wall"]
+albedo_color = Color(0.18, 0.21, 0.26, 1)
+
+[sub_resource type="StandardMaterial3D" id="plinth"]
+albedo_color = Color(0.35, 0.4, 0.46, 1)
+
+[sub_resource type="StandardMaterial3D" id="grid"]
+albedo_color = Color(0.2, 0.28, 0.34, 1)
+shading_mode = 0
+
+[sub_resource type="BoxMesh" id="mesh_1"]
+size = Vector3(50, 0.6, 34)
+material = SubResource("floor")
+
+[sub_resource type="BoxMesh" id="mesh_2"]
+size = Vector3(50, 8, 0.5)
+material = SubResource("wall")
+
+[sub_resource type="BoxMesh" id="mesh_3"]
+size = Vector3(0.5, 4, 34)
+material = SubResource("wall")
+
+[sub_resource type="BoxMesh" id="mesh_4"]
+size = Vector3(0.5, 4, 34)
+material = SubResource("wall")
+
+[sub_resource type="BoxMesh" id="mesh_5"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_6"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_7"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_8"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_9"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_10"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_11"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_12"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_13"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_14"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_15"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_16"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_17"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_18"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_19"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_20"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_21"]
+size = Vector3(0.02, 0.012, 32)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_22"]
+size = Vector3(49, 0.012, 0.02)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_23"]
+size = Vector3(49, 0.012, 0.02)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_24"]
+size = Vector3(49, 0.012, 0.02)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_25"]
+size = Vector3(49, 0.012, 0.02)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_26"]
+size = Vector3(49, 0.012, 0.02)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_27"]
+size = Vector3(49, 0.012, 0.02)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_28"]
+size = Vector3(49, 0.012, 0.02)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_29"]
+size = Vector3(49, 0.012, 0.02)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_30"]
+size = Vector3(49, 0.012, 0.02)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_31"]
+size = Vector3(49, 0.012, 0.02)
+material = SubResource("grid")
+
+[sub_resource type="BoxMesh" id="mesh_32"]
+size = Vector3(49, 0.012, 0.02)
+material = SubResource("grid")
+
+[sub_resource type="StandardMaterial3D" id="accent_01"]
+albedo_color = Color(1.0, 0.5843137254901961, 0.23921568627450981, 1)
+shading_mode = 0
+
+[sub_resource type="BoxMesh" id="mesh_33"]
+size = Vector3(9, 0.5, 8)
+material = SubResource("plinth")
+
+[sub_resource type="BoxMesh" id="mesh_34"]
+size = Vector3(9, 0.025, 0.07)
+material = SubResource("accent_01")
+
+[sub_resource type="BoxMesh" id="mesh_35"]
+size = Vector3(9, 0.025, 0.07)
+material = SubResource("accent_01")
+
+[sub_resource type="BoxMesh" id="mesh_36"]
+size = Vector3(0.07, 0.025, 8)
+material = SubResource("accent_01")
+
+[sub_resource type="BoxMesh" id="mesh_37"]
+size = Vector3(0.07, 0.025, 8)
+material = SubResource("accent_01")
+
+[sub_resource type="StandardMaterial3D" id="signmat_01"]
+shading_mode = 0
+albedo_texture = ExtResource("sign_01")
+
+[sub_resource type="QuadMesh" id="signmesh_01"]
+size = Vector2(9, 2.25)
+material = SubResource("signmat_01")
+
+[sub_resource type="BoxMesh" id="mesh_38"]
+size = Vector3(2, 0.5, 2)
+material = SubResource("wall")
+
+[sub_resource type="StandardMaterial3D" id="accent_02"]
+albedo_color = Color(0.28627450980392155, 0.8431372549019608, 1.0, 1)
+shading_mode = 0
+
+[sub_resource type="BoxMesh" id="mesh_39"]
+size = Vector3(9, 0.5, 8)
+material = SubResource("plinth")
+
+[sub_resource type="BoxMesh" id="mesh_40"]
+size = Vector3(9, 0.025, 0.07)
+material = SubResource("accent_02")
+
+[sub_resource type="BoxMesh" id="mesh_41"]
+size = Vector3(9, 0.025, 0.07)
+material = SubResource("accent_02")
+
+[sub_resource type="BoxMesh" id="mesh_42"]
+size = Vector3(0.07, 0.025, 8)
+material = SubResource("accent_02")
+
+[sub_resource type="BoxMesh" id="mesh_43"]
+size = Vector3(0.07, 0.025, 8)
+material = SubResource("accent_02")
+
+[sub_resource type="StandardMaterial3D" id="signmat_02"]
+shading_mode = 0
+albedo_texture = ExtResource("sign_02")
+
+[sub_resource type="QuadMesh" id="signmesh_02"]
+size = Vector2(9, 2.25)
+material = SubResource("signmat_02")
+
+[sub_resource type="BoxMesh" id="mesh_44"]
+size = Vector3(2, 0.5, 2)
+material = SubResource("wall")
+
+[sub_resource type="StandardMaterial3D" id="accent_03"]
+albedo_color = Color(1.0, 0.8392156862745098, 0.4588235294117647, 1)
+shading_mode = 0
+
+[sub_resource type="BoxMesh" id="mesh_45"]
+size = Vector3(9, 0.5, 8)
+material = SubResource("plinth")
+
+[sub_resource type="BoxMesh" id="mesh_46"]
+size = Vector3(9, 0.025, 0.07)
+material = SubResource("accent_03")
+
+[sub_resource type="BoxMesh" id="mesh_47"]
+size = Vector3(9, 0.025, 0.07)
+material = SubResource("accent_03")
+
+[sub_resource type="BoxMesh" id="mesh_48"]
+size = Vector3(0.07, 0.025, 8)
+material = SubResource("accent_03")
+
+[sub_resource type="BoxMesh" id="mesh_49"]
+size = Vector3(0.07, 0.025, 8)
+material = SubResource("accent_03")
+
+[sub_resource type="StandardMaterial3D" id="signmat_03"]
+shading_mode = 0
+albedo_texture = ExtResource("sign_03")
+
+[sub_resource type="QuadMesh" id="signmesh_03"]
+size = Vector2(9, 2.25)
+material = SubResource("signmat_03")
+
+[sub_resource type="BoxMesh" id="mesh_50"]
+size = Vector3(2, 0.5, 2)
+material = SubResource("wall")
+
+[sub_resource type="StandardMaterial3D" id="accent_04"]
+albedo_color = Color(1.0, 0.403921568627451, 0.22745098039215686, 1)
+shading_mode = 0
+
+[sub_resource type="BoxMesh" id="mesh_51"]
+size = Vector3(9, 0.5, 8)
+material = SubResource("plinth")
+
+[sub_resource type="BoxMesh" id="mesh_52"]
+size = Vector3(9, 0.025, 0.07)
+material = SubResource("accent_04")
+
+[sub_resource type="BoxMesh" id="mesh_53"]
+size = Vector3(9, 0.025, 0.07)
+material = SubResource("accent_04")
+
+[sub_resource type="BoxMesh" id="mesh_54"]
+size = Vector3(0.07, 0.025, 8)
+material = SubResource("accent_04")
+
+[sub_resource type="BoxMesh" id="mesh_55"]
+size = Vector3(0.07, 0.025, 8)
+material = SubResource("accent_04")
+
+[sub_resource type="StandardMaterial3D" id="signmat_04"]
+shading_mode = 0
+albedo_texture = ExtResource("sign_04")
+
+[sub_resource type="QuadMesh" id="signmesh_04"]
+size = Vector2(9, 2.25)
+material = SubResource("signmat_04")
+
+[sub_resource type="BoxMesh" id="mesh_56"]
+size = Vector3(2, 0.5, 2)
+material = SubResource("wall")
+
+[sub_resource type="BoxMesh" id="mesh_57"]
+size = Vector3(2.6, 2.1, 0.22)
+material = SubResource("plinth")
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 1
+background_color = Color(0.025, 0.035, 0.055, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.8, 0.85, 1, 1)
+ambient_light_energy = 1.0
+
+[node name="VFXZoo" type="Node3D"]
+script = ExtResource("world")
+map_name = "vfx_zoo"
+title = "Stiletto VFX Zoo / 01"
+map_script = "res://maps/vfx_zoo.qc"
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.3, 3)
+mesh = SubResource("mesh_1")
+script = ExtResource("mesh")
+export_mode = 0
+
+[node name="BackWall" type="MeshInstance3D" parent="."]
+position = Vector3(0, 4, -10)
+mesh = SubResource("mesh_2")
+script = ExtResource("mesh")
+export_mode = 0
+
+[node name="LeftWall" type="MeshInstance3D" parent="."]
+position = Vector3(-25, 2, 3)
+mesh = SubResource("mesh_3")
+script = ExtResource("mesh")
+export_mode = 0
+
+[node name="RightWall" type="MeshInstance3D" parent="."]
+position = Vector3(25, 2, 3)
+mesh = SubResource("mesh_4")
+script = ExtResource("mesh")
+export_mode = 0
+
+[node name="GridXN24" type="MeshInstance3D" parent="."]
+position = Vector3(-24, 0.015, 3)
+mesh = SubResource("mesh_5")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridXN21" type="MeshInstance3D" parent="."]
+position = Vector3(-21, 0.015, 3)
+mesh = SubResource("mesh_6")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridXN18" type="MeshInstance3D" parent="."]
+position = Vector3(-18, 0.015, 3)
+mesh = SubResource("mesh_7")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridXN15" type="MeshInstance3D" parent="."]
+position = Vector3(-15, 0.015, 3)
+mesh = SubResource("mesh_8")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridXN12" type="MeshInstance3D" parent="."]
+position = Vector3(-12, 0.015, 3)
+mesh = SubResource("mesh_9")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridXN9" type="MeshInstance3D" parent="."]
+position = Vector3(-9, 0.015, 3)
+mesh = SubResource("mesh_10")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridXN6" type="MeshInstance3D" parent="."]
+position = Vector3(-6, 0.015, 3)
+mesh = SubResource("mesh_11")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridXN3" type="MeshInstance3D" parent="."]
+position = Vector3(-3, 0.015, 3)
+mesh = SubResource("mesh_12")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridX0" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.015, 3)
+mesh = SubResource("mesh_13")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridX3" type="MeshInstance3D" parent="."]
+position = Vector3(3, 0.015, 3)
+mesh = SubResource("mesh_14")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridX6" type="MeshInstance3D" parent="."]
+position = Vector3(6, 0.015, 3)
+mesh = SubResource("mesh_15")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridX9" type="MeshInstance3D" parent="."]
+position = Vector3(9, 0.015, 3)
+mesh = SubResource("mesh_16")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridX12" type="MeshInstance3D" parent="."]
+position = Vector3(12, 0.015, 3)
+mesh = SubResource("mesh_17")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridX15" type="MeshInstance3D" parent="."]
+position = Vector3(15, 0.015, 3)
+mesh = SubResource("mesh_18")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridX18" type="MeshInstance3D" parent="."]
+position = Vector3(18, 0.015, 3)
+mesh = SubResource("mesh_19")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridX21" type="MeshInstance3D" parent="."]
+position = Vector3(21, 0.015, 3)
+mesh = SubResource("mesh_20")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridX24" type="MeshInstance3D" parent="."]
+position = Vector3(24, 0.015, 3)
+mesh = SubResource("mesh_21")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridZN12" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.015, -12)
+mesh = SubResource("mesh_22")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridZN9" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.015, -9)
+mesh = SubResource("mesh_23")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridZN6" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.015, -6)
+mesh = SubResource("mesh_24")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridZN3" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.015, -3)
+mesh = SubResource("mesh_25")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridZ0" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.015, 0)
+mesh = SubResource("mesh_26")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridZ3" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.015, 3)
+mesh = SubResource("mesh_27")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridZ6" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.015, 6)
+mesh = SubResource("mesh_28")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridZ9" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.015, 9)
+mesh = SubResource("mesh_29")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridZ12" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.015, 12)
+mesh = SubResource("mesh_30")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridZ15" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.015, 15)
+mesh = SubResource("mesh_31")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="GridZ18" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.015, 18)
+mesh = SubResource("mesh_32")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="Platform01" type="MeshInstance3D" parent="."]
+position = Vector3(-18, 0.25, -3)
+mesh = SubResource("mesh_33")
+script = ExtResource("mesh")
+export_mode = 0
+
+[node name="FrontStrip01" type="MeshInstance3D" parent="."]
+position = Vector3(-18, 0.515, 1)
+mesh = SubResource("mesh_34")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="BackStrip01" type="MeshInstance3D" parent="."]
+position = Vector3(-18, 0.515, -7)
+mesh = SubResource("mesh_35")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="LeftStrip01" type="MeshInstance3D" parent="."]
+position = Vector3(-22.5, 0.515, -3)
+mesh = SubResource("mesh_36")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="RightStrip01" type="MeshInstance3D" parent="."]
+position = Vector3(-13.5, 0.515, -3)
+mesh = SubResource("mesh_37")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="Sign01" type="MeshInstance3D" parent="."]
+position = Vector3(-18, 5.4, -9.65)
+mesh = SubResource("signmesh_01")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="Pedestal01" type="MeshInstance3D" parent="."]
+position = Vector3(-18, 0.75, -3)
+mesh = SubResource("mesh_38")
+script = ExtResource("mesh")
+export_mode = 0
+
+[node name="zoo_explosion" type="Node3D" parent="."]
+position = Vector3(-18, 1.25, -3)
+rotation_degrees = Vector3(-90, 0, 0)
+script = ExtResource("entity")
+classname = "info_particle_system"
+entity_id = "zoo_explosion"
+properties = Dictionary[String, String]({"effect_name": "vfx_zoo.explosion",
+"start_active": "1",
+"interval": "4",
+"spawncount": "1"})
+
+[node name="Platform02" type="MeshInstance3D" parent="."]
+position = Vector3(-6, 0.25, -3)
+mesh = SubResource("mesh_39")
+script = ExtResource("mesh")
+export_mode = 0
+
+[node name="FrontStrip02" type="MeshInstance3D" parent="."]
+position = Vector3(-6, 0.515, 1)
+mesh = SubResource("mesh_40")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="BackStrip02" type="MeshInstance3D" parent="."]
+position = Vector3(-6, 0.515, -7)
+mesh = SubResource("mesh_41")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="LeftStrip02" type="MeshInstance3D" parent="."]
+position = Vector3(-10.5, 0.515, -3)
+mesh = SubResource("mesh_42")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="RightStrip02" type="MeshInstance3D" parent="."]
+position = Vector3(-1.5, 0.515, -3)
+mesh = SubResource("mesh_43")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="Sign02" type="MeshInstance3D" parent="."]
+position = Vector3(-6, 5.4, -9.65)
+mesh = SubResource("signmesh_02")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="Pedestal02" type="MeshInstance3D" parent="."]
+position = Vector3(-6, 0.75, -3)
+mesh = SubResource("mesh_44")
+script = ExtResource("mesh")
+export_mode = 0
+
+[node name="zoo_energy" type="Node3D" parent="."]
+position = Vector3(-6, 2.6, -3)
+rotation_degrees = Vector3(-90, 0, 0)
+script = ExtResource("entity")
+classname = "info_particle_system"
+entity_id = "zoo_energy"
+properties = Dictionary[String, String]({"effect_name": "vfx_zoo.energy",
+"start_active": "1",
+"interval": "0.05",
+"spawncount": "1"})
+
+[node name="Platform03" type="MeshInstance3D" parent="."]
+position = Vector3(6, 0.25, -3)
+mesh = SubResource("mesh_45")
+script = ExtResource("mesh")
+export_mode = 0
+
+[node name="FrontStrip03" type="MeshInstance3D" parent="."]
+position = Vector3(6, 0.515, 1)
+mesh = SubResource("mesh_46")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="BackStrip03" type="MeshInstance3D" parent="."]
+position = Vector3(6, 0.515, -7)
+mesh = SubResource("mesh_47")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="LeftStrip03" type="MeshInstance3D" parent="."]
+position = Vector3(1.5, 0.515, -3)
+mesh = SubResource("mesh_48")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="RightStrip03" type="MeshInstance3D" parent="."]
+position = Vector3(10.5, 0.515, -3)
+mesh = SubResource("mesh_49")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="Sign03" type="MeshInstance3D" parent="."]
+position = Vector3(6, 5.4, -9.65)
+mesh = SubResource("signmesh_03")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="Pedestal03" type="MeshInstance3D" parent="."]
+position = Vector3(6, 0.75, -3)
+mesh = SubResource("mesh_50")
+script = ExtResource("mesh")
+export_mode = 0
+
+[node name="zoo_impact" type="Node3D" parent="."]
+position = Vector3(6, 1.25, -3)
+rotation_degrees = Vector3(0, 180, 0)
+script = ExtResource("entity")
+classname = "info_particle_system"
+entity_id = "zoo_impact"
+properties = Dictionary[String, String]({"effect_name": "vfx_zoo.impact",
+"start_active": "1",
+"interval": "1.25",
+"spawncount": "1"})
+
+[node name="Platform04" type="MeshInstance3D" parent="."]
+position = Vector3(18, 0.25, -3)
+mesh = SubResource("mesh_51")
+script = ExtResource("mesh")
+export_mode = 0
+
+[node name="FrontStrip04" type="MeshInstance3D" parent="."]
+position = Vector3(18, 0.515, 1)
+mesh = SubResource("mesh_52")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="BackStrip04" type="MeshInstance3D" parent="."]
+position = Vector3(18, 0.515, -7)
+mesh = SubResource("mesh_53")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="LeftStrip04" type="MeshInstance3D" parent="."]
+position = Vector3(13.5, 0.515, -3)
+mesh = SubResource("mesh_54")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="RightStrip04" type="MeshInstance3D" parent="."]
+position = Vector3(22.5, 0.515, -3)
+mesh = SubResource("mesh_55")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="Sign04" type="MeshInstance3D" parent="."]
+position = Vector3(18, 5.4, -9.65)
+mesh = SubResource("signmesh_04")
+script = ExtResource("mesh")
+export_mode = 1
+
+[node name="Pedestal04" type="MeshInstance3D" parent="."]
+position = Vector3(18, 0.75, -3)
+mesh = SubResource("mesh_56")
+script = ExtResource("mesh")
+export_mode = 0
+
+[node name="zoo_fire" type="Node3D" parent="."]
+position = Vector3(18, 1.25, -3)
+rotation_degrees = Vector3(-90, 0, 0)
+script = ExtResource("entity")
+classname = "info_particle_system"
+entity_id = "zoo_fire"
+properties = Dictionary[String, String]({"effect_name": "vfx_zoo.fire",
+"start_active": "1",
+"interval": "0.055",
+"spawncount": "1"})
+
+[node name="ImpactTarget" type="MeshInstance3D" parent="."]
+position = Vector3(6, 1.6, -3.2)
+mesh = SubResource("mesh_57")
+script = ExtResource("mesh")
+export_mode = 0
+
+[node name="spawn_single" type="Node3D" parent="."]
+position = Vector3(0, 1.5, 14)
+script = ExtResource("entity")
+classname = "info_player_start"
+entity_id = "spawn_single"
+properties = Dictionary[String, String]({})
+
+[node name="spawn_a" type="Node3D" parent="."]
+position = Vector3(0, 1.5, 14)
+script = ExtResource("entity")
+classname = "info_player_deathmatch"
+entity_id = "spawn_a"
+properties = Dictionary[String, String]({})
+
+[node name="spawn_b" type="Node3D" parent="."]
+position = Vector3(2, 1.5, 14)
+script = ExtResource("entity")
+classname = "info_player_deathmatch"
+entity_id = "spawn_b"
+properties = Dictionary[String, String]({})
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-55, -25, 0)
+light_color = Color(0.62, 0.75, 1, 1)
+light_energy = 0.65

@@ -77,9 +77,9 @@ Bot_AddBot_f(string botName, float teamValue, float spawnDelay, string newName)
 		return (false);
 	}
 
+	/* Stiletto bots chase by line of sight and do not require waypoints. */
 	if (Nodes_Available() == false) {
-		ncError("Can't add bot. No nodes.");
-		return (false);
+		ncWarning("Adding bot without waypoints; only line-of-sight navigation is available.");
 	}
 
 	/* grab the right profile id */

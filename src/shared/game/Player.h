@@ -147,6 +147,9 @@ public:
 	void ncPlayer(void);
 
 	virtual void PlayGesture(float gestureAnim, float overrideTime);
+	virtual float MeleeGestureSpeed(float gestureAnim);
+	virtual float MeleeGestureTime(float gestureAnim, float elapsed);
+	virtual float MeleeGestureTime(float gestureAnim, float elapsed);
 	
 	virtual void ProcessInput(void);
 	virtual void PreFrame(void);
@@ -191,6 +194,18 @@ public:
 
 #ifdef CLIENT
 	virtual void OnRemoveEntity(void);
+	/* Displayed poses are deliberately outside prediction/network rollback. */
+	float m_poseLastSkeleton;
+	float m_poseFromSkeleton;
+	float m_poseModel;
+	float m_poseSequence;
+	float m_poseSampleTime;
+	bool m_poseGesture;
+	float m_poseBlendStart;
+	float m_poseBlendDuration;
+	float m_poseLastDraw;
+	nonvirtual void ClearPoseBlend(void);
+	nonvirtual void RenderPoseBlend(void);
 	nonvirtual void ReceivePlayerEntity(float,float);
 	virtual void _ReceiveComplete(float, float);
 	virtual void PredictPreFrame(void);
@@ -292,6 +307,8 @@ private:
 	NETWORKED_FLOAT(m_timeUntilReloaded)
 	/* Countdown: hide active-weapon viewmodel + block gun while > 0 (hero ALT melee). */
 	NETWORKED_FLOAT(m_heroMeleeHolster)
+	/* Backstab recovery blocks melee only, including client prediction. */
+	NETWORKED_FLOAT(m_heroMeleeCooldown)
 	NETWORKED_FLOAT(m_timeSinceJump)
 	NETWORKED_FLOAT(m_timeSinceTeleport)
 	NETWORKED_VECTOR(m_punchAngle)
@@ -323,12 +340,30 @@ private:
 	NETWORKED_FLOAT(m_stilettoAirStallCharges)
 	NETWORKED_FLOAT(m_stilettoDoubleJumpCharges)
 	NETWORKED_FLOAT(m_julietChargeLevel)
+	/* Gun charge banked by the ability button for her signature tool; 0 = none. */
+	NETWORKED_FLOAT(m_julietStoredCharge)
+	/* Bumped per Quick Reload; clients flash the body when it rises. */
+	NETWORKED_INT(m_julietReloadSequence)
+#ifdef SERVER
+	/* Paused audio clock, including the full-charge A-B loop phase. */
+	float m_julietChargeSoundTime;
+#endif
+	/* Public PLAYER_HERO_ACTIONS state: also drives remote charge/dodge poses. */
 	NETWORKED_INT(m_julietCharging)
 	NETWORKED_FLOAT(m_julietDashRecovery)
 	/* 1 = ignore held move until stick returns to neutral (dodge needs re-press). */
 	NETWORKED_INT(m_julietMoveLatch)
 	NETWORKED_FLOAT(m_stilettoAirStallTime)
 	NETWORKED_VECTOR(m_stilettoDashAddVel)
+	/* Public input-command ID (counter for unsequenced input), plus move kind.
+	 * Private PLAYER_STILETTO timers are owner-only. */
+	NETWORKED_INT(m_stilettoEchoSequence)
+	NETWORKED_INT(m_stilettoEchoKind)
+	NETWORKED_FLOAT(m_heroWarpTime)
+	NETWORKED_FLOAT(m_heroWarpRecovery)
+	NETWORKED_VECTOR(m_heroWarpStart)
+	NETWORKED_VECTOR(m_heroWarpDestination)
+
 	NETWORKED_FLOAT(m_stilettoParryTime)
 	/* Elapsed airborne time, advanced by input_timelength (not a wall-clock stamp). */
 	NETWORKED_FLOAT(m_stilettoAirTime)
@@ -336,21 +371,44 @@ private:
 	/* Goomba stomp (server-only timing; not networked). */
 	float m_goombaFallSpeed;
 	float m_goombaStompSoundTime;
+	/* Boss piledrive (server-only): the held opponent and when the grab began. */
+	entity m_archSlamVictim;
+	float m_archSlamStart;
+	/* Active Install timing (arch_install.qc): end time, length, and the Rage
+	 * meter value at activation that drains to 0 over the run. */
+	float m_archInstallEnd;
+	float m_archInstallDuration;
+	float m_archInstallMeter;
 	/* Wall-clock stamp: hit before this still counts as mid-tool. */
 	float m_stilettoToolPunishUntil;
+	/* Damage eligibility survives tool release until the next landing. */
+	bool m_stilettoToolAirborne;
 
 	/* combat-reaction (stiletto_combat.qc): networked so the shared
 	 * Physics_Run punish movement-lock predicts identically client+server. */
 	NETWORKED_INT(m_stilettoPunishState)
 	NETWORKED_FLOAT(m_stilettoPunishTime)
+	/* Remaining boss backstab slow; predicted with movement commands. */
+	NETWORKED_FLOAT(m_stilettoBackstabSlowTime)
+	/* Full-charge orb: three-second dash/stall lock; slow only during overlap. */
+	NETWORKED_FLOAT(m_julietOrbDebuffTime)
+	NETWORKED_FLOAT(m_julietOrbInside)
 
-	/* Archstiletto lunge (shared so charge-slow + impulse predict). */
+	/* Archstiletto lunge: charging/charge are public for the body glow;
+	 * the remaining movement state is owner-predicted. */
 	NETWORKED_INT(m_stilettoLungeCharging)
 	NETWORKED_FLOAT(m_stilettoLungeCharge)
 	NETWORKED_FLOAT(m_stilettoLungeSeqStrength)
 	NETWORKED_INT(m_stilettoLungeFlight)
 	NETWORKED_FLOAT(m_stilettoLungeCooldown)
 	NETWORKED_INT(m_stilettoLungeLaunch)
+	/* Boss piledrive phase (ARCH_SLAM_*), owner-predicted like the lunge. */
+	NETWORKED_INT(m_archSlam)
+	/* Boss Installs (ARCH_INSTALL_*, arch_install.qc): the countdown selection
+	 * and the active kind. Public so every client can draw them; the owner
+	 * predicts the Rage move scale and the Vanish lunge charge scale. */
+	NETWORKED_INT(m_archInstallMode)
+	NETWORKED_INT(m_archInstall)
 
 	NETWORKED_INT(m_stilettoPrevButtons)
 
@@ -362,14 +420,45 @@ private:
 	NETWORKED_INT(m_heroGuardHPMax)
 	NETWORKED_INT(m_drive)
 	NETWORKED_INT(m_driveMax)
-	NETWORKED_INT(m_ex)
+	NETWORKED_FLOAT(m_ex)
 	NETWORKED_INT(m_exMax)
+	/* Public use counter plus HERO_GROOVE_ACTION_* kind, for the overhead label. */
+	NETWORKED_INT(m_heroGrooveActionSequence)
+	NETWORKED_INT(m_heroGrooveActionKind)
 
 #ifdef CLIENT
 	int sequence;
 
 	/* external weapon model */
 	ncRenderableEntity p_model;
+	entity m_guardFXModel;
+	entity m_onionGhosts[6];
+	int m_onionCursor;
+	int m_onionSeenSequence;
+	int m_onionKind;
+	bool m_onionInitialized;
+	float m_onionEmitUntil;
+	float m_onionNextSample;
+	float m_onionLastDraw;
+	vector m_onionLastOrigin;
+	int m_grooveLabelSeenSequence;
+	int m_grooveLabelKind;
+	float m_grooveLabelUntil;
+	float m_grooveLabelDrawTime;
+	vector m_grooveLabelOrigin;
+	bool m_grooveLabelVisible;
+	int m_guardFXShieldCount;
+	bool m_frozenGlintsActive;
+	float m_frozenGlintsStart;
+	float m_frozenGlintsRate;
+	int m_frozenGlintsSeed;
+	bool m_guardFXActive;
+	float m_guardFXStart;
+	float m_guardFXEnd;
+	float m_guardFXNextGlow;
+	int m_julietReloadSeenSequence;
+	bool m_julietReloadSeenValid;
+	float m_julietReloadFlashStart;
 	int p_hand_bone;
 	int p_model_bone;
 	float lastweapon;
@@ -377,6 +466,12 @@ private:
 	ncPMoveVars m_pmoveVars;
 
 #ifdef SERVER
+	/* Per-player practice cheat; never trusted from client state. */
+	bool m_infiniteGroove;
+	bool m_exDeathAwardPending;
+	float m_exLaserCastEnd;
+	int m_exLaserSavedMovetype;
+	vector m_exLaserAim;
 	int voted;
 	int step;
 	float m_timeUntilNextFootstep;
@@ -404,6 +499,10 @@ private:
 
 	/* Player-owned warpknife tool state (Vagrant). */
 	entity m_heroWarpKnife;
+	entity m_heroWarpTarget;
+	vector m_heroWarpApproach;
+	vector m_heroWarpSafeOrigin;
+	float m_heroWarpRange;
 	bool m_heroToolHeld;
 	float m_heroWarpThrowTime;
 	float m_heroWarpNextTime;
@@ -412,6 +511,8 @@ private:
 
 	bool m_heroGuardHeld;
 	float m_heroGuardExpire;
+	float m_heroGuardParryEnd;
+	float m_heroGuardReleaseEnd;
 	float m_heroActionNextTime;
 	float m_heroMeleeNextTime;
 #endif

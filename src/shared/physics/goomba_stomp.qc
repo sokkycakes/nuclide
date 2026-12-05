@@ -115,6 +115,12 @@ GoombaStomp_Apply(ncPlayer pl, entity hit)
 	if (dmg < 1.0f) {
 		dmg = 1.0f;
 	}
+	/* The arena boss is never stomped dead: it takes the same fixed hit as a
+	 * Vagrant backstab, without the boss's airborne damage doubling. */
+	bool bossStomp = is.Player(hit) && sp.GetDefFloat("stiletto_arch_boss") > 0.0f;
+	if (bossStomp) {
+		dmg = STILETTO_BOSS_BACKSTAB_DAMAGE;
+	}
 
 	/* Lethal via Damage() — do not pre-zero health (Player::Damage early-outs).
 	 * noGod bypasses Stiletto i-frames; noArmor matches fall/backstab lethal. */
@@ -123,6 +129,9 @@ GoombaStomp_Apply(ncPlayer pl, entity hit)
 	damageDecl.AddKey("noArmor", "1");
 	damageDecl.AddKey("noGod", "1");
 	damageDecl.AddKey("weapon", "goomba_stomp");
+	if (bossStomp) {
+		damageDecl.AddKey("bossFixedDamage", "1");
+	}
 	sp.Damage(pl, pl, damageDecl, 1.0, [0, 0, -1], hit.origin + [0, 0, hit.maxs[2]]);
 	remove(damageDecl);
 

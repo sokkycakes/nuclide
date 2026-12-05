@@ -86,6 +86,11 @@ SVPF_game_GetNextMap(void)
 void
 SVPF_game_TeleportToSpawn(entity targetClient)
 {
+    if (g_ppInitialized) {
+        SVPF_parallel_Place(targetClient, "info_player_deathmatch", max(0, (int)targetClient.team - 1));
+        ncStats::Respawn(targetClient);
+        return;
+    }
 	Spawn_TeleportToSpawn(targetClient);
 	ncStats::Respawn(targetClient);
 }
@@ -93,6 +98,11 @@ SVPF_game_TeleportToSpawn(entity targetClient)
 bool
 SVPF_game_TeleportToSpawnClass(entity targetClient, string spawnClass)
 {
+    if (g_ppInitialized) {
+        bool placedParallel = SVPF_parallel_Place(targetClient, spawnClass, 0);
+        if (placedParallel) ncStats::Respawn(targetClient);
+        return placedParallel;
+    }
 	bool placed = Spawn_TeleportToClassname(targetClient, spawnClass);
 
 	if (placed) {
@@ -115,6 +125,15 @@ SVPF_game_MakePureSpectator(entity targetClient)
 	pl.m_spectatingMode = SPECMODE_FREE;
 	pl.m_spectatingEntity = 0;
 	pl.m_spectatingFlags = 0;
+}
+
+bool
+SVPF_exists_LineOfSight(entity viewer, entity target)
+{
+	if (!viewer || !target) return false;
+	traceline(viewer.origin + viewer.view_ofs,
+		target.origin + (target.mins + target.maxs) * 0.5f, MOVE_NORMAL, viewer);
+	return !trace_startsolid && (trace_fraction == 1.0f || trace_ent == target);
 }
 
 void
@@ -308,6 +327,7 @@ SVPF_combat_RadiusDamage(vector damageCenter, float damageRange, int damageMin, 
 		}
 
 		damageDecl.AddKey("damage", itos(newDamage));
+		damageDecl.AddKey("guardParry", "1");
 		damageDecl.AddKey("location", vtos(entPos - (anglesToForward(dmgDir) * e.size[0])));
 		damageDecl.AddKey("push", itos(newDamage * 100));
 		e.Damage(attackingEnt, attackingEnt, damageDecl, 1.0, dmgDir, e.origin);

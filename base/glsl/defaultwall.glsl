@@ -43,6 +43,10 @@ varying vec2 lm0;
 #ifdef LIGHTSTYLED
 varying vec2 lm1, lm2, lm3;
 #endif
+#ifdef VERTEXLIT
+/* vertex-lit surfaces (rgbgen/alphagen vertex) carry baked light in v_colour */
+varying vec4 vc;
+#endif
 
 #ifdef FAKESHADOWS
 	varying vec4 vtexprojcoord;
@@ -65,6 +69,12 @@ varying vec2 lm1, lm2, lm3;
 	{
 	#ifndef VERTEXLIT
 		lightmapped_init();
+	#else
+		#ifdef LIGHTSTYLED
+		vc = v_colour * e_lmscale[0];
+		#else
+		vc = v_colour * e_lmscale;
+		#endif
 	#endif
 
 	#ifdef PBR
@@ -227,6 +237,9 @@ varying vec2 lm1, lm2, lm3;
 	#ifndef VERTEXLIT
 		/* calculate lightmap fragment on top */
 		gl_FragColor.rgb *= lightmap_fragment(normal_f);
+	#else
+		/* baked per-vertex light (FTEW worlds, Q3BSP vertex-lit surfaces) */
+		gl_FragColor *= vc;
 	#endif
 
 		/* r_shadows 2 */

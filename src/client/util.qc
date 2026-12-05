@@ -38,6 +38,10 @@ Client_LocalUsesSpectatorControls(void)
 bool
 Client_IsSpectator(ncPlayer cl)
 {
+	/* Replay/free cameras have no local networked player. */
+	if (!cl || cl == world)
+		return false;
+
 	if (cl.m_spectatingMode == SPECMODE_DEATHCAM)
 		return (true);
 

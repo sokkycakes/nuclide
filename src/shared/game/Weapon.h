@@ -419,6 +419,8 @@ public:
 	
 	nonvirtual int GetClip(void);
 	nonvirtual int GetClipSize(void);
+	/** Fills the clip and tops up the owner's reserve of this weapon's ammo. */
+	nonvirtual void Refill(void);
 	nonvirtual bool RequiresAmmo(void);
 	nonvirtual int FireInfoSelected(void);
 	nonvirtual float OverheatingProgress(void);

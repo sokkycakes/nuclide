@@ -1,0 +1,324 @@
+{
+  "source": "data/effect/resident/r0000/r0001/fer/r0001.fed",
+  "definition": 27,
+  "name": "VIN_KAKUTOU_01_LEAF_0",
+  "unit_slot": 0,
+  "unit": {
+    "offset": 121632,
+    "flags": 0,
+    "state_bytes": 208,
+    "lifetime_ticks": 19,
+    "kind": 1,
+    "operations": [
+      {
+        "offset": 121812,
+        "operation": 1,
+        "reference_count": 0,
+        "byte_03": 0,
+        "state_offset": 0,
+        "references_raw": []
+      },
+      {
+        "offset": 121818,
+        "operation": 4,
+        "reference_count": 0,
+        "byte_03": 0,
+        "state_offset": 32,
+        "references_raw": []
+      },
+      {
+        "offset": 121824,
+        "operation": 7,
+        "reference_count": 0,
+        "byte_03": 0,
+        "state_offset": 64,
+        "references_raw": []
+      },
+      {
+        "offset": 121830,
+        "operation": 17,
+        "reference_count": 0,
+        "byte_03": 0,
+        "state_offset": 96,
+        "references_raw": []
+      },
+      {
+        "offset": 121836,
+        "operation": 14,
+        "reference_count": 3,
+        "byte_03": 0,
+        "state_offset": 160,
+        "references_raw": [
+          0,
+          2,
+          1
+        ]
+      },
+      {
+        "offset": 121854,
+        "operation": 106,
+        "reference_count": 1,
+        "byte_03": 0,
+        "state_offset": 160,
+        "references_raw": [
+          4
+        ]
+      },
+      {
+        "offset": 121864,
+        "operation": 105,
+        "reference_count": 3,
+        "byte_03": 0,
+        "state_offset": 176,
+        "references_raw": [
+          3,
+          4,
+          5
+        ]
+      }
+    ],
+    "initial_packet": {
+      "offset": 121888,
+      "tick": 0,
+      "actions": [
+        {
+          "module_index": 0,
+          "operation": 1,
+          "parameter_offset": 122016,
+          "parameter_hex": "000000000000000000000000",
+          "word_04": 0,
+          "word_06": 0
+        },
+        {
+          "module_index": 1,
+          "operation": 4,
+          "parameter_offset": 122032,
+          "parameter_hex": "000000000000000000000000",
+          "word_04": 0,
+          "word_06": 0
+        },
+        {
+          "module_index": 2,
+          "operation": 7,
+          "parameter_offset": 122048,
+          "parameter_hex": "0000c8420000c8420000c842",
+          "word_04": 0,
+          "word_06": 0
+        },
+        {
+          "module_index": 3,
+          "operation": 17,
+          "parameter_offset": 122064,
+          "parameter_hex": "000000430000004300000043000000430000000000000000000000000000000000000000000000000000000000000000",
+          "word_04": 0,
+          "word_06": 0
+        },
+        {
+          "module_index": 4,
+          "operation": 14,
+          "parameter_offset": 122112,
+          "parameter_hex": "010000000000",
+          "word_04": 0,
+          "word_06": 0
+        },
+        {
+          "module_index": 5,
+          "operation": 106,
+          "parameter_offset": 122128,
+          "parameter_hex": "000000c0000000000000000008000a00000040400000000000000000000000000000000000000000cdcc4cbe00000000cdcccc3d000000009a99193e00000000cdcc4c3ecdcc4c3ecdcc4c3e",
+          "word_04": 0,
+          "word_06": 0
+        },
+        {
+          "module_index": 6,
+          "operation": 105,
+          "parameter_offset": 122208,
+          "parameter_hex": "0000004300008042000020420000004300008042000040410000004300000000000000000000000000000000068000000000000000000000000000000000803f00000000400001000100000100000001000101000300",
+          "word_04": 0,
+          "word_06": 0
+        }
+      ]
+    },
+    "keyframes": [
+      {
+        "offset": 121952,
+        "tick": 0,
+        "actions": [
+          {
+            "module_index": 0,
+            "operation": 1,
+            "parameter_offset": 122016,
+            "parameter_hex": "000000000000000000000000",
+            "word_04": 0,
+            "word_06": 19
+          },
+          {
+            "module_index": 1,
+            "operation": 4,
+            "parameter_offset": 122032,
+            "parameter_hex": "000000000000000000000000",
+            "word_04": 0,
+            "word_06": 19
+          },
+          {
+            "module_index": 2,
+            "operation": 7,
+            "parameter_offset": 122048,
+            "parameter_hex": "0000c8420000c8420000c842",
+            "word_04": 0,
+            "word_06": 19
+          },
+          {
+            "module_index": 3,
+            "operation": 17,
+            "parameter_offset": 122064,
+            "parameter_hex": "000000430000004300000043000000430000000000000000000000000000000000000000000000000000000000000000",
+            "word_04": 0,
+            "word_06": 7
+          },
+          {
+            "module_index": 4,
+            "operation": 14,
+            "parameter_offset": 122112,
+            "parameter_hex": "010000000000",
+            "word_04": 0,
+            "word_06": 19
+          },
+          {
+            "module_index": 5,
+            "operation": 106,
+            "parameter_offset": 122128,
+            "parameter_hex": "000000c0000000000000000008000a00000040400000000000000000000000000000000000000000cdcc4cbe00000000cdcccc3d000000009a99193e00000000cdcc4c3ecdcc4c3ecdcc4c3e",
+            "word_04": 0,
+            "word_06": 19
+          },
+          {
+            "module_index": 6,
+            "operation": 105,
+            "parameter_offset": 122208,
+            "parameter_hex": "0000004300008042000020420000004300008042000040410000004300000000000000000000000000000000068000000000000000000000000000000000803f00000000400001000100000100000001000101000300",
+            "word_04": 0,
+            "word_06": 19
+          }
+        ]
+      },
+      {
+        "offset": 122304,
+        "tick": 7,
+        "actions": [
+          {
+            "module_index": 3,
+            "operation": 17,
+            "parameter_offset": 122320,
+            "parameter_hex": "00000043000000430000004300000043000000000000000000000000a25a8fc10000000000000000000000003b56a13f",
+            "word_04": 7,
+            "word_06": 12
+          }
+        ]
+      }
+    ],
+    "dispatch_lists": {
+      "step": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "draw": [
+        6
+      ],
+      "rewind": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "prepare": [
+        0,
+        4
+      ],
+      "late": []
+    }
+  },
+  "history_count": 8,
+  "subdivisions": 3,
+  "vertex_pairs": 22,
+  "head_rgba": [
+    128.0,
+    64.0,
+    40.0,
+    128.0
+  ],
+  "tail_rgba": [
+    64.0,
+    12.0,
+    128.0,
+    0.0
+  ],
+  "lifetime_ticks": 19,
+  "fade_start_tick": 7,
+  "fade_velocity": -17.919254302978516,
+  "fade_acceleration": 1.2604440450668335,
+  "texture": {
+    "slot": 6,
+    "name": "shared_06",
+    "source": "data/effect/core/core_ef.bin",
+    "header_offset": 304,
+    "palette_header_offset": 1072,
+    "tex0_base": "0x4007be859d30bd80",
+    "tex0_fields": {
+      "tbp0": 15744,
+      "tbw": 2,
+      "psm": 19,
+      "tw": 7,
+      "th": 6,
+      "tcc": 1,
+      "tfx": 0,
+      "cbp": 15860,
+      "cpsm": 0,
+      "csm": 0,
+      "csa": 0,
+      "cld": 2
+    },
+    "upload_rect": [
+      0,
+      0,
+      128,
+      32
+    ],
+    "surface_size": [
+      128,
+      64
+    ],
+    "partial_surface": true,
+    "image_offset": 217072,
+    "image_bytes": 4096,
+    "palette_offset": 10112,
+    "palette_bytes": 1024,
+    "asset": "aed82630346c803bfe13e3423a9523c7ebfdf8b92ad798d29e1dc3918d6f542c",
+    "indices_sha256": "dca8abfa99135a92a4d5c87e7ab7685c2c0056d5f63da824dfd5ba4703c97119",
+    "palette_sha256": "a6eba8adfd76ec35ad43cf89f4a81994d200e0afe9c6abb34f339b50b29e807a"
+  },
+  "captures": [
+    {
+      "stamp": "20260917144722",
+      "tag": 7968,
+      "sha256": "83d45fa667a06ea5a3d0107b6668c51d85406ed640805f9e46457bfdf922beb7",
+      "vertices": 44,
+      "rgb_max_error": 1.0,
+      "head_alpha": 65,
+      "matching_uploads": 8
+    },
+    {
+      "stamp": "20260917143756",
+      "tag": 6201,
+      "sha256": "69a891d4d302a17b9be85e9beec375bf917836b53498a64972403b202944e523",
+      "vertices": 44,
+      "rgb_max_error": 1.0,
+      "head_alpha": 43,
+      "matching_uploads": 8
+    }
+  ]
+}

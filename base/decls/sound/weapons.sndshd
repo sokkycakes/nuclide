@@ -185,13 +185,26 @@ weapon_juliet.charge
 	alerts
 	looping
 	follow
-	sample weapons/julietcharge.wav
+	sample weapons/julietcharge_loop.wav
 }
 
 weapon_juliet.shot
 {
 	alerts
 	sample weapons/julietshot.ogg
+}
+
+weapon_ex_double_laser.windup
+{
+	alerts
+	sample weapons/psz_just_attack.ogg
+}
+
+weapon_juliet.charge_max
+{
+	alerts
+	follow
+	sample weapons/juliet_charge_max.wav
 }
 
 weapon_juliet.charge_fire

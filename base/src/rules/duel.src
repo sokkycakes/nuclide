@@ -5,5 +5,7 @@
 ../../../src/rules.src
 shared.qc
 arena.qc
+arena_session.qc
+arena_bots.qc
 duel.qc
 #endlist

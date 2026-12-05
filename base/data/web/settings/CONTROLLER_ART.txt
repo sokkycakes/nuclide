@@ -1,0 +1,10 @@
+controller-xboxone.png
+  Source: "Xelu's Free Controller & Key Prompts" by Nicolae (Xelu) Berbece,
+          Those Awesome Guys - https://thoseawesomeguys.com/prompts/
+          (mirror: github.com/DJLink/Xelu_Free_Controller-Key_Prompts,
+           Others/Xbox One/XboxOne_Diagram_Simple.png)
+  License: Creative Commons Zero (CC0 1.0) - public domain. Credit appreciated,
+           not required.
+  Changes: re-encoded as white + alpha PNG (same 1452x940 artwork).
+  Note: CC0 covers the artwork only; "Xbox" is a Microsoft trademark and is
+        not used in the UI text.

@@ -40,7 +40,7 @@ Predict_EntityUpdate(ncPlayer pl, float new)
 		pl._isPlayer = true;
 
 		/* is this **us** ? */
-		if (pl.entnum == player_localentnum) {
+		if (pl.entnum == player_localnum + 1) {
 			/* this will prevent the client-game from running its own physics between updates */
 			pl.customphysics = Empty;
 		} else {
@@ -62,7 +62,10 @@ Predict_EntityUpdate(ncPlayer pl, float new)
 	 * movement. A blocked server player can retain attempted velocity; allowing
 	 * MOVETYPE_FLY to integrate that velocity makes observers see the player fly
 	 * away until a later origin delta snaps them back. */
-	if (pl.entnum != player_localentnum) {
+	/* FTE's player_localentnum follows native chase cameras. Input belongs to
+	 * our client slot even while that global names another player. During
+	 * playback even the recorder's slot must remain a network snapshot. */
+	if (isdemo() || pl.entnum != player_localnum + 1) {
 		if (pl.solid != SOLID_NOT) {
 			pl.solid = SOLID_SLIDEBOX;
 			pl.movetype = MOVETYPE_FLY;

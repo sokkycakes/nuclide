@@ -40,6 +40,7 @@
 #endif
 
 #include "sys/defs.h"
+#include "glsl/challenger_grade.h"
 
 // always required
 varying vec2 tc;
@@ -208,6 +209,10 @@ varying mat3 invsurface;
 		gl_FragColor.rgb += fb.rgb * fb.a * e_glowmod.rgb;
 	#endif
 
-		gl_FragColor = fog4(gl_FragColor * e_colourident);
+		gl_FragColor *= e_colourident;
+#ifdef CHALLENGER
+		gl_FragColor.rgb = ChallengerGrade(gl_FragColor.rgb);
+#endif
+		gl_FragColor = fog4(gl_FragColor);
 	}
 #endif

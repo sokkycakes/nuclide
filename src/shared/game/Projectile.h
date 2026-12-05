@@ -34,6 +34,7 @@ typedef enumflags
 	PROJ_CHANGED_RENDERCOLOR,
 	PROJ_CHANGED_RENDERAMT,
 	PROJ_CHANGED_RENDERMODE,
+	PROJ_CHANGED_ENTITYDEF,
 } nsprojectile_changed_t;
 
 .void(entity, entity) m_pImpact;
@@ -204,14 +205,19 @@ class ncProjectile:ncAttack
 {
 public:
 	void ncProjectile(void);
+	virtual void OnRemoveEntity(void);
 
 #ifdef CLIENT
+	vector m_collisionMins;
+	vector m_collisionMaxs;
 	virtual void ReceiveEntity(float, float);
 	virtual float predraw(void);
 	virtual void postdraw(void);
 #endif
 
 #ifdef SERVER
+	/** Enclose the scaled local collision box in world axes at the current angle. */
+	nonvirtual void UpdateRotatedCollisionBounds(void);
 	/** Sets the function that'll be called upon impact of the projectile onto a surface. */
 	nonvirtual void SetImpact(void(entity, entity));
 	/** When called, will animated between two frame positions at a specified framerate on loop. */
@@ -221,6 +227,9 @@ public:
 
 	/** Called upon the projectile touching another object. */
 	virtual void Touch(entity);
+	entity m_warpAttachedPlayer;
+	vector m_warpAttachOffset;
+	nonvirtual void _WarpAttachThink(void);
 	virtual void Spawned(void);
 	virtual void Pain(entity, entity, int, vector, vector, int);
 	virtual void Death(entity, entity, int, vector, vector, int);
@@ -359,12 +368,17 @@ private:
 
 	nonvirtual void _AnimateThink(void);
 	nonvirtual void _ThrustThink(void);
+	/* Non-blocking projectile damage volume; per-target cadence. */
+	nonvirtual void _VolumeDamageThink(void);
+	nonvirtual bool DamageVolumeContains(entity);
+	float m_damageVolumeInterval;
+	ncTimer m_damageVolumeTimer;
+	entity m_damageVolumeTargets[64];
+	float m_damageVolumeNextHit[64];
 	nonvirtual void _AnimateThinkDead(void);
 
 	virtual void _ApplyDamage(void);
 	virtual void _FireSingle(vector,vector,float,float);
-
-	virtual void OnRemoveEntity(void);
 #endif
 };
 

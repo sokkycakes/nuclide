@@ -153,7 +153,7 @@ CMD_Reverb(void)
 
 	if (presetName == "off" || presetName == "map") {
 		EFX_ClearConsolePreset();
-		print("Reverb override disabled; map soundscape restored.\n");
+		print("Reverb override disabled; s_reverb_global (or map soundscape) restored.\n");
 		return;
 	}
 
@@ -398,6 +398,33 @@ bool
 Cmd_Parse(string sCMD)
 {
 	ncClient localPlayer = (ncClient)pSeat->m_ePlayer;
+	if (isdemo() == 2) {
+		/* Wheel binds normally dispatch weapon methods on the local player.
+		 * Replays have none; choose a recorded player through native tracking. */
+		if (argv(0) == "weapnext" || argv(0) == "weapprev") {
+			int direction = argv(0) == "weapnext" ? 1 : -1;
+			int slots = (int)serverkeyfloat("sv_playerslots");
+			int current = (int)player_localentnum - 1;
+			if (slots <= 0) slots = 32;
+			for (int step = 1; step <= slots; step++) {
+				int slot = current + direction * step;
+				while (slot < 0) slot += slots;
+				while (slot >= slots) slot -= slots;
+				if (STRING_SET(getplayerkeyvalue(slot, "name"))
+					&& !getplayerkeyfloat(slot, "*spectator")) {
+					localcmd(sprintf("track %g\n", getplayerkeyfloat(slot, "userid")));
+					break;
+				}
+			}
+			return true;
+		}
+		if (argv(0) == "weaplast" || argv(0) == "selecthero" || argv(0) == "changehero")
+			return true;
+		/* Let FTE handle movement/attack/jump for its spectator camera. */
+		if ((substring(argv(0), 0, 1) == "+" || substring(argv(0), 0, 1) == "-")
+			&& argv(0) != "+showscores" && argv(0) != "-showscores")
+			return false;
+	}
 	switch (argv(0)) {
 
 	case "slot1":
@@ -540,6 +567,7 @@ Cmd_Parse(string sCMD)
 		break;
 	case "+hero_guard":
 		pSeat->m_iInputHeroGuard = true;
+		pSeat->m_flHeroGuardRefresh = cltime + 0.4;
 		if (pSeat->m_ePlayer
 		    && ((ncPlayer)pSeat->m_ePlayer).m_julietDashRecovery <= 0.0f) {
 			Juliet_ChargeStore(pSeat->m_ePlayer);
@@ -548,6 +576,7 @@ Cmd_Parse(string sCMD)
 		break;
 	case "-hero_guard":
 		pSeat->m_iInputHeroGuard = false;
+		pSeat->m_flHeroGuardRefresh = 0;
 		localcmd("cmd hero_guard 0\n");
 		break;
 	case "+groove":
@@ -767,6 +796,8 @@ Cmd_Parse(string sCMD)
 	/* can be overriden as well */
 	case "showClassSelectionMenu":
 	case "showHeroSelectionMenu": {
+		if (isdemo())
+			break;
 		string webcoreSelector = argv(0) == "showHeroSelectionMenu" ? "hero" : "class";
 		if (argv(1) != "vgui" && WebCoreArenaUI_OpenSelector(webcoreSelector)) {
 			break;
@@ -783,13 +814,20 @@ Cmd_Parse(string sCMD)
 		break;
 	}
 	case "showTeamSelectionMenu":
+		if (isdemo())
+			break;
 		if (argv(1) != "vgui" && WebCoreArenaUI_OpenSelector("team")) {
 			break;
 		}
 		VGUI_ShowTeamSelectionMenu();
 		break;
 	case "showMOTD":
+		if (isdemo())
+			break;
 		VGUI_ShowMOTD();
+		break;
+	case "hideArenaSelectionMenu":
+		WebCoreArenaUI_Close();
 		break;
 	case "showModelSpawner":
 		VGUI_ModelSpawner();
@@ -841,6 +879,7 @@ Cmd_Init(void)
 	registercommand("showHeroSelectionMenu");
 	registercommand("showTeamSelectionMenu");
 	registercommand("showMOTD");
+	registercommand("hideArenaSelectionMenu");
 	registercommand("showModelSpawner");
 	registercommand("showPlayerList");
 	registercommand("showObservers");

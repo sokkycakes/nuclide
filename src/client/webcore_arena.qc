@@ -10,6 +10,7 @@
 var bool autocvar_cl_webcore_arena_ui = false;
 var string g_webcoreArenaSnapshot;
 var bool g_webcoreArenaSelectorOpen;
+var bool g_webcoreArenaChoosingHero;
 var int g_webcoreArenaLastLocalState;
 
 static string
@@ -27,8 +28,8 @@ bool
 WebCoreArenaUI_IsAvailable(void)
 {
 	/* A fullscreen menu cannot represent more than one local player. */
-	return (autocvar_cl_webcore_arena_ui && numclientseats == 1.0f
-		&& STRING_SET(serverinfo.GetString("arena_state")));
+	return (!isdemo() && autocvar_cl_webcore_arena_ui && numclientseats == 1.0f
+		&& STRING_SET(ArenaInfo_String("arena_state")));
 }
 
 static string
@@ -36,15 +37,27 @@ WebCoreArena_HeroesJSON(string heroIDs)
 {
 	string result = "[";
 	int total = tokenizebyseparator(heroIDs, " ");
+	int visibleCount = 0;
 
 	for (int i = 0i; i < total; i++) {
+		/* EntityDef_GetKeyValue uses the global tokenizer. Restore the roster
+		 * before each iteration so metadata lookup cannot corrupt later IDs. */
+		tokenizebyseparator(heroIDs, " ");
 		string heroID = argv(i);
+		if (Hero_IsVisibleInSelection(heroID) == false) {
+			continue;
+		}
 
-		if (i > 0i) {
+		if (visibleCount > 0i) {
 			result = strcat(result, ",");
 		}
+		string previewModel = EntityDef_GetKeyValue(heroID, "model");
+		string previewIdle = EntityDef_GetKeyValue(heroID, "act_idle");
 		result = strcat(result, "{\"id\":", WebCoreArena_JSONString(heroID),
-			",\"name\":", WebCoreArena_JSONString(heroID), "}");
+			",\"name\":", WebCoreArena_JSONString(heroID));
+		result = strcat(result, ",\"model\":", WebCoreArena_JSONString(previewModel),
+			",\"idle\":", WebCoreArena_JSONString(previewIdle), "}");
+		visibleCount++;
 	}
 
 	return (strcat(result, "]"));
@@ -53,6 +66,7 @@ WebCoreArena_HeroesJSON(string heroIDs)
 void
 WebCoreArenaUI_Close(void)
 {
+	g_webcoreArenaChoosingHero = false;
 	if (g_webcoreArenaSelectorOpen) {
 		localcmd("webcore_closemenu\n");
 		g_webcoreArenaSelectorOpen = false;
@@ -78,14 +92,82 @@ WebCoreArenaUI_Clear(void)
 	WebCoreArenaUI_SetInactive();
 }
 
-static entity
-WebCoreArena_LocalPlayer(void)
+string ArenaInfo_String(string key)
 {
-	return findfloat(world, ::entnum, player_localentnum);
+    if (serverinfo.GetInteger("parallel_play") != 0) {
+        return getplayerkeyvalue(player_localnum, strcat("*pp_", key));
+    }
+    return serverinfo.GetString(key);
+}
+int ArenaInfo_Integer(string key) { return (int)stof(ArenaInfo_String(key)); }
+
+/* HUD/music follow the observed match. Menu actions still use ArenaInfo and
+ * the local seat's participation, including while a remote entity is hidden. */
+string ArenaViewInfo_String(string key)
+{
+    if (serverinfo.GetInteger("parallel_play")) {
+        ncSpectator spec = (ncSpectator)findfloat(world, ::entnum, player_localnum + 1);
+        if (spec && (spec.classname == "spectator" || spec._isPlayer)
+            && (spec.IsRealSpectator() || spec.IsFakeSpectator())
+            && spec.m_spectatingEntity > 0) {
+            return getplayerkeyvalue(spec.m_spectatingEntity - 1, strcat("*pp_", key));
+        }
+    }
+    return ArenaInfo_String(key);
+}
+int ArenaViewInfo_Integer(string key) { return (int)stof(ArenaViewInfo_String(key)); }
+
+/* Resolve a scoreboard name back to its replicated CSQC player entity so the
+ * WebCore HUD can show the same live EX and HP state as the game. */
+static ncPlayer
+WebCoreArena_FindPlayer(string playerName)
+{
+	if (STRING_SET(playerName) == false) {
+		return (__NULL__);
+	}
+
+	for (int i = 0i; i < 32i; i++) {
+		if (getplayerkeyvalue(i, "name") != playerName) {
+			continue;
+		}
+		entity candidate = findfloat(world, ::entnum, i + 1i);
+		if (candidate && candidate._isPlayer) {
+			return ((ncPlayer)candidate);
+		}
+	}
+
+	return (__NULL__);
 }
 
-void
-WebCoreArenaUI_Publish(void)
+static string
+WebCoreArena_HudPlayerJSON(int side, string playerName)
+{
+	ncPlayer pl = WebCoreArena_FindPlayer(playerName);
+	/* The scoreboard mini gauge is specifically the EX groove, independent of
+	 * whatever resource the hero's main HUD is currently presenting. */
+	float gaugeValue = 0;
+	float gaugeMax = 100;
+	/* HP is published by the server from the arena competitor slot.  Do not
+	 * derive it from a CSQC player entity: remote entities can be hidden or
+	 * stale even while their scoreboard slot remains valid. */
+	float hp = max(0, ArenaViewInfo_Integer(sprintf("arena_health%i", side)));
+	float hpMax = max(1, ArenaViewInfo_Integer(sprintf("arena_healthmax%i", side)));
+
+	if (pl) {
+		gaugeValue = pl.m_ex;
+		gaugeMax = max(1, pl.m_exMax);
+	}
+	hpMax = max(hpMax, hp);
+
+	string result = strcat("{\"name\":", WebCoreArena_JSONString(playerName),
+		",\"gaugeType\":", itos(HERO_GROOVE_EX), ",\"gaugeValue\":", ftos(gaugeValue));
+	result = strcat(result, ",\"gaugeMax\":", ftos(gaugeMax),
+		",\"health\":", ftos(hp), ",\"healthMax\":", ftos(hpMax), "}");
+	return (result);
+}
+
+static void
+WebCoreArenaUI_PublishNow(void)
 {
 	string arenaState;
 	string localHero;
@@ -95,33 +177,26 @@ WebCoreArenaUI_Publish(void)
 	int localArenaState;
 	bool joining;
 	bool needsHero;
-	entity localPlayer;
 
-	if (WebCoreArenaUI_IsAvailable() == false) {
+	if (numclientseats != 1.0f || !STRING_SET(ArenaInfo_String("arena_state"))) {
 		/* Don't close a menu that is mid-open on a one-frame availability blip. */
 		WebCoreArenaUI_SetInactive();
 		return;
 	}
 
-	arenaState = serverinfo.GetString("arena_state");
-	/* The selector is only applicable in warmup; countdown/live own gameplay input. */
-	if (arenaState != "WARMUP") {
+	arenaState = ArenaInfo_String("arena_state");
+	/* Userinfo survives visibility gaps while moving between arenas. The viewed
+	 * entity may be a chase target; menu actions always belong to our own seat. */
+	localHero = getplayerkeyvalue(player_localnum, "*hero");
+	localArenaState = (int)getplayerkeyfloat(player_localnum, "*arena_state");
+	joining = STRING_SET(getplayerkeyvalue(player_localnum, "*duel_joining"));
+	needsHero = g_webcoreArenaChoosingHero || (joining && STRING_SET(localHero) == false);
+
+	/* Only competitors surrender menu input to the countdown/live match.
+	 * Spectators and waiting players can join while another pair is fighting. */
+	if (arenaState != "WARMUP" && localArenaState == 3) {
 		WebCoreArenaUI_Close();
-	}
-
-	/* Server-wide fields publish even before the local CSQC player entity exists.
-	 * Needing pSeat->m_ePlayer was wiping active:true during join/waiting-view. */
-	localPlayer = WebCoreArena_LocalPlayer();
-	localHero = "";
-	localArenaState = 0;
-	joining = false;
-	needsHero = false;
-
-	if (localPlayer) {
-		localHero = userinfo.GetString(localPlayer, "*hero");
-		localArenaState = userinfo.GetInteger(localPlayer, "*arena_state");
-		joining = STRING_SET(userinfo.GetString(localPlayer, "*duel_joining"));
-		needsHero = joining && STRING_SET(localHero) == false;
+		needsHero = false;
 	}
 
 	/* Spectate / leave-queue: drop the selector once so the player gets
@@ -134,18 +209,64 @@ WebCoreArenaUI_Publish(void)
 	}
 	g_webcoreArenaLastLocalState = localArenaState;
 
-	localPhase = serverinfo.GetString("arena_round");
-	heroIDs = serverinfo.GetString("arena_heroes");
+	localPhase = ArenaInfo_String("arena_round");
+	heroIDs = ArenaInfo_String("arena_heroes");
 
 	snapshot = "{\"active\":true";
+	snapshot = strcat(snapshot, ",\"mode\":", WebCoreArena_JSONString(serverinfo.GetString("mode")));
 	snapshot = strcat(snapshot, ",\"phase\":", WebCoreArena_JSONString(arenaState));
+	/* Like the scoreboard, the countdown follows a spectator's observed arena. */
+	snapshot = strcat(snapshot, ",\"countdown\":", itos(ArenaViewInfo_String("arena_state") == "COUNTDOWN"
+		? max(0i, ArenaViewInfo_Integer("arena_countdown")) : 0i));
+	float countdownStep = stof(ArenaViewInfo_String("arena_countdown_step"));
+	if (countdownStep <= 0) countdownStep = 1.0f;
+	snapshot = strcat(snapshot, ",\"countdownStep\":", ftos(max(0.05f, countdownStep)));
 	snapshot = strcat(snapshot, ",\"round\":", WebCoreArena_JSONString(localPhase));
-	snapshot = strcat(snapshot, ",\"map\":", WebCoreArena_JSONString(serverinfo.GetString("mapname")));
-	snapshot = strcat(snapshot, ",\"readyCount\":", ftos(serverinfo.GetInteger("arena_ready")));
-	snapshot = strcat(snapshot, ",\"players\":[", WebCoreArena_JSONString(serverinfo.GetString("arena_p1")), ",",
-		WebCoreArena_JSONString(serverinfo.GetString("arena_p2")), "]");
+	/* getarena is the installed plugin's supported JSON bridge. Arbitrary
+	 * cvar queries are not exposed to the WebCore page. */
+	if (serverinfo.GetString("mode") == "archstiletto") {
+		snapshot = strcat(snapshot, ",\"boss\":{\"health\":", ftos(ArenaInfo_Integer("arch_health")),
+			",\"maxHealth\":", ftos(max(1, ArenaInfo_Integer("arch_health_max"))),
+			",\"challengersAlive\":", ftos(ArenaInfo_Integer("arch_alive")));
+		/* strcat accepts at most eight arguments; keep the JSON complete. */
+		snapshot = strcat(snapshot, ",\"timeRemaining\":", ftos(ArenaInfo_Integer("arch_remaining")));
+        snapshot = strcat(snapshot, ",\"captureOpen\":", ftos(ArenaInfo_Integer("arch_capture_open")),
+            ",\"captureProgress\":", ftos(ArenaInfo_Integer("arch_capture_progress")),
+            ",\"captureSide\":", ftos(ArenaInfo_Integer("arch_capture_side")));
+        snapshot = strcat(snapshot, ",\"captureContested\":", ftos(ArenaInfo_Integer("arch_capture_contested")));
+		/* Boss Installs (arch_install.qc): active kind (0 none, 1 Rage, 2 Vanish),
+		 * the countdown pick (0 Rage, 1 Vanish), seconds left and the Rage meter. */
+		snapshot = strcat(snapshot, ",\"install\":", ftos(ArenaInfo_Integer("arch_install")),
+			",\"installMode\":", ftos(ArenaInfo_Integer("arch_install_mode")),
+			",\"installTime\":", ftos(ArenaInfo_Integer("arch_install_time")));
+		snapshot = strcat(snapshot, ",\"rage\":", ftos(ArenaInfo_Integer("arch_rage")),
+			",\"rageMax\":", ftos(max(1, ArenaInfo_Integer("arch_rage_max"))), "}");
+	}
+	/* FTE initializes the CSQC mapname from serverinfo "map" or the world
+	 * model. The "mapname" serverinfo key can be empty on remote clients. */
+	snapshot = strcat(snapshot, ",\"map\":", WebCoreArena_JSONString(mapname));
+	snapshot = strcat(snapshot, ",\"readyCount\":", ftos(ArenaInfo_Integer("arena_ready")));
+	snapshot = strcat(snapshot, ",\"players\":[", WebCoreArena_JSONString(ArenaInfo_String("arena_p1")), ",",
+		WebCoreArena_JSONString(ArenaInfo_String("arena_p2")), "]");
+	/* Keep the menu's legacy string list above, and add live HUD-only status for
+	 * the two visible duel slots. */
+	snapshot = strcat(snapshot, ",\"hudPlayers\":[",
+		WebCoreArena_HudPlayerJSON(1i, ArenaViewInfo_String("arena_name1")), ",",
+		WebCoreArena_HudPlayerJSON(2i, ArenaViewInfo_String("arena_name2")), "]");
 	snapshot = strcat(snapshot, ",\"local\":{\"state\":", ftos(localArenaState),
 		",\"hero\":", WebCoreArena_JSONString(localHero));
+	/* The menu hero is a queued choice. HUD layout must follow the replicated
+	 * spawned class, including the forced Archstiletto boss class. Omit this
+	 * field during entity gaps so partial snapshots preserve the current HUD. */
+	ncPlayer hudPlayer = (ncPlayer)findfloat(world, ::entnum, player_localnum + 1);
+	if (hudPlayer && hudPlayer._isPlayer && STRING_SET(hudPlayer.declclass)) {
+		snapshot = strcat(snapshot, ",\"spawnedHero\":", WebCoreArena_JSONString(hudPlayer.declclass));
+		snapshot = strcat(snapshot, ",\"abilityCooldown\":", ftos(max(0, getstatf(STAT_USER + 4))));
+		/* Juliet's banked gun charge (0..1), networked on the player itself. */
+		snapshot = strcat(snapshot, ",\"abilityStored\":", ftos(max(0, hudPlayer.m_julietStoredCharge)));
+	}
+	snapshot = strcat(snapshot, ",\"frozen\":", getplayerkeyfloat(player_localnum, "*ft_frozen") ? "true" : "false");
+	snapshot = strcat(snapshot, ",\"thawPercent\":", ftos(getplayerkeyfloat(player_localnum, "*ft_thaw")));
 	snapshot = strcat(snapshot, ",\"needsHero\":", needsHero ? "true" : "false",
 		",\"joining\":", joining ? "true" : "false", "}");
 	snapshot = strcat(snapshot, ",\"heroes\":", WebCoreArena_HeroesJSON(heroIDs), "}");
@@ -157,6 +278,22 @@ WebCoreArenaUI_Publish(void)
 	}
 }
 
+/* Rebuilding the snapshot JSON (plus the hero metadata lookups) on every
+ * rendered frame allocated thousands of QC temp strings per second, which
+ * drove the engine's temp-string garbage collector into main-thread stalls.
+ * Menu state only changes at server-frame pace, so 20 Hz is plenty. */
+var float g_webcoreArenaNextPublish;
+
+void
+WebCoreArenaUI_Publish(void)
+{
+	if (time < g_webcoreArenaNextPublish && time > g_webcoreArenaNextPublish - 1.0f) {
+		return;
+	}
+	g_webcoreArenaNextPublish = time + 0.05f;
+	WebCoreArenaUI_PublishNow();
+}
+
 bool
 WebCoreArenaUI_OpenSelector(string selector)
 {
@@ -166,7 +303,8 @@ WebCoreArenaUI_OpenSelector(string selector)
 
 	/* Mark open before Publish so a transient SetInactive cannot race Close. */
 	g_webcoreArenaSelectorOpen = true;
-	WebCoreArenaUI_Publish();
+	g_webcoreArenaChoosingHero = (selector == "hero" || selector == "class");
+	WebCoreArenaUI_PublishNow();
 	/* The engine replays the original selector with "vgui" if media open fails. */
 	localcmd(sprintf("menu_webcore arena %s\n", selector));
 	return (true);

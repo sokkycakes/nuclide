@@ -2,7 +2,7 @@
 #include <string.h>
 #include <wchar.h>
 
-int updater_run_apply(void);
+int updater_run_apply(BOOL verify_checksums);
 
 static BOOL append_argument(wchar_t *command, size_t capacity,
     const wchar_t *argument)
@@ -47,19 +47,77 @@ static BOOL append_quoted_argument(wchar_t *command, size_t capacity,
     return TRUE;
 }
 
-static BOOL wants_apply_mode(const wchar_t *command_line, const wchar_t *root)
+static BOOL wants_apply_mode(const wchar_t *command_line, const wchar_t *root,
+    BOOL *verify_checksums, BOOL *play_requested)
 {
     wchar_t request_path[MAX_PATH];
 
-    if (command_line && wcsstr(command_line, L"--apply"))
+    *verify_checksums = TRUE;
+    *play_requested = FALSE;
+    if (command_line && wcsstr(command_line, L"--apply")) {
+        /* A restarted apply passes this so the checkbox survives the handoff. */
+        if (wcsstr(command_line, L"--skip-checksums"))
+            *verify_checksums = FALSE;
         return TRUE;
+    }
 
     swprintf_s(request_path, MAX_PATH, L"%ls\\apply.request", root);
     if (GetFileAttributesW(request_path) != INVALID_FILE_ATTRIBUTES) {
+        char request[32] = { 0 };
+        DWORD bytes = 0;
+        HANDLE file = CreateFileW(request_path, GENERIC_READ, FILE_SHARE_READ,
+            NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (file != INVALID_HANDLE_VALUE) {
+            /* Legacy, unreadable and unknown requests keep verification on. */
+            if (ReadFile(file, request, sizeof(request) - 1, &bytes, NULL)) {
+                if (bytes == strlen("skip-checksums") &&
+                    memcmp(request, "skip-checksums", bytes) == 0)
+                    *verify_checksums = FALSE;
+                else if (bytes == 4 && memcmp(request, "play", bytes) == 0)
+                    *play_requested = TRUE;
+            }
+            CloseHandle(file);
+        }
         DeleteFileW(request_path);
         return TRUE;
     }
     return FALSE;
+}
+
+static int launch_game(const wchar_t *root)
+{
+    wchar_t game_dir[MAX_PATH];
+    wchar_t game_exe[MAX_PATH];
+    wchar_t command[MAX_PATH + 4] = { 0 };
+    STARTUPINFOW startup = { 0 };
+    PROCESS_INFORMATION process = { 0 };
+    DWORD attributes;
+
+    startup.cb = sizeof(startup);
+    swprintf_s(game_dir, MAX_PATH, L"%ls\\game", root);
+    swprintf_s(game_exe, MAX_PATH, L"%ls\\stiletto.exe", game_dir);
+    attributes = GetFileAttributesW(game_exe);
+    if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        swprintf_s(game_exe, MAX_PATH, L"%ls\\fteqw64.exe", game_dir);
+        attributes = GetFileAttributesW(game_exe);
+    }
+    if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        MessageBoxW(NULL, L"The game is not installed yet.\n\nInstall or update the game, then press Play.",
+            L"Stiletto", MB_ICONERROR | MB_OK);
+        return 1;
+    }
+    if (!append_quoted_argument(command, sizeof(command) / sizeof(*command), game_exe))
+        return 1;
+    if (!CreateProcessW(game_exe, command, NULL, NULL, FALSE, 0, NULL,
+            game_dir, &startup, &process)) {
+        wchar_t message[256];
+        swprintf_s(message, 256, L"Could not start the game.\n\nWindows error %lu.", GetLastError());
+        MessageBoxW(NULL, message, L"Stiletto", MB_ICONERROR | MB_OK);
+        return 1;
+    }
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return 0;
 }
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous_instance,
@@ -74,6 +132,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous_instance,
     PROCESS_INFORMATION process_info = { 0 };
     DWORD path_length;
     wchar_t *separator;
+    BOOL verify_checksums;
+    BOOL play_requested;
 
     (void)instance;
     (void)previous_instance;
@@ -99,9 +159,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous_instance,
     }
     *separator = L'\0';
 
+    if (command_line && wcscmp(command_line, L"--play") == 0)
+        return launch_game(application_root);
+
     /* Same exe, apply mode: download/verify/replace then exit (no UI). */
-    if (wants_apply_mode(command_line, application_root))
-        return updater_run_apply();
+    if (wants_apply_mode(command_line, application_root, &verify_checksums, &play_requested))
+        return play_requested ? launch_game(application_root) : updater_run_apply(verify_checksums);
 
     {
         wchar_t old_exe[MAX_PATH];

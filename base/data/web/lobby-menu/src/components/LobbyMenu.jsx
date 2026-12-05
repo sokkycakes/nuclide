@@ -1,7 +1,7 @@
 import { h } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { Button, SettingRow } from './Button';
-import { localPlayer, mapTitle, countdown } from '../model';
+import { localPlayer, mapTitle, rulesetTitle, countdown } from '../model';
 import { GuestLock } from './GuestLock';
 import { menuSound } from '../bridge';
 
@@ -15,6 +15,7 @@ const barTop = index => index < 4
 export function LobbyMenu({ snapshot: s, openSettings, run, onReady }) {
   const nav = useRef(null);
   const selectedRef = useRef(-1);
+  const hoveredRef = useRef(null);
   const [selected, setSelected] = useState(0);
   function select(index) {
     if (selectedRef.current === index) return;
@@ -28,10 +29,19 @@ export function LobbyMenu({ snapshot: s, openSettings, run, onReady }) {
       className: baseClass + ((guestLocked ? 4 : selected) === index ? ' is-selected' : ''),
       'data-lobby-index': index,
       onFocus: () => select(index),
-      onMouseEnter: e => { if (!e.currentTarget.disabled) e.currentTarget.focus(); },
       onClick: () => activate(action)
     };
   }
+  function hover(e) {
+    const row = e.target.closest && e.target.closest('[data-lobby-index]');
+    const target = row && !row.disabled ? row : null;
+    if (hoveredRef.current === target) return;
+    // WebCore can re-enter adjacent rows during focus changes. Track the
+    // physical mouse target instead of focusing from each row's mouseenter.
+    hoveredRef.current = target;
+    if (target) target.focus();
+  }
+  function leave() { hoveredRef.current = null; }
   function wheel(e) {
     const items = Array.from(nav.current.querySelectorAll('[data-lobby-index]:not(:disabled)'));
     if (!items.length || !e.deltaY) return;
@@ -42,10 +52,11 @@ export function LobbyMenu({ snapshot: s, openSettings, run, onReady }) {
   const local = localPlayer(s);
   const counting = countdown(s);
   const guestLocked = s.active && !s.isHost;
-  return <nav ref={nav} className="lobby-menu" aria-label="Lobby options" data-figma-node="72:210" onWheel={wheel}>
+  return <nav ref={nav} className="lobby-menu" aria-label="Lobby options" data-figma-node="72:210"
+    onMouseMove={hover} onMouseLeave={leave} onWheel={wheel}>
     {s.active && <div id="LobbyFocusBar" className="lobby-focus-bar" style={{ top: barTop(guestLocked ? 4 : selected) + 'px' }} aria-hidden="true"/>}
     <SettingRow id="BtnLobbyOptions" label="Lobby options" disabled={!s.active || !s.isHost} {...row(0, () => openSettings('options'))} />
-    <SettingRow id="BtnChangeRuleset" label="Ruleset:" value={s.ruleset || '—'} disabled={!s.canConfigure || !s.uiVersion} {...row(1, () => openSettings('ruleset'))} />
+    <SettingRow id="BtnChangeRuleset" label="Ruleset:" value={rulesetTitle(s.ruleset)} disabled={!s.canConfigure || !s.uiVersion} {...row(1, () => openSettings('ruleset'))} />
     <SettingRow id="BtnChangeMap" label="Map:" value={mapTitle(s.map)} disabled={!s.canConfigure} {...row(2, () => openSettings('map'))} />
     <SettingRow id="BtnServerType" label="Server type:" value={s.serverType} disabled={!s.active || !s.isHost} {...row(3, () => openSettings('server'))} />
     {guestLocked && <GuestLock/>}

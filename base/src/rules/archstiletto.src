@@ -1,0 +1,12 @@
+#pragma target fte_5768
+#pragma PROGS_DAT "../../progs/archstiletto.dat"
+
+#includelist
+../../../src/rules.src
+shared.qc
+arena.qc
+arena_session.qc
+arena_bots.qc
+archstiletto.qc
+arena_heroes.qc
+#endlist

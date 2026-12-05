@@ -1,4 +1,13 @@
 #includelist
+melee_impact.qc
+guard_impact.qc
+frozen_glints.qc
+grapple_rope.qc
+dirge_axe_trail.qc
+vagrant_projectile_trail.qc
+arch_boss_eyes.qc
+juliet_charge_fx.qc
+arch_capture.qc
 InteractiveSurface.qc
 View.qc
 Radar.qc

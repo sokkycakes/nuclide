@@ -1,0 +1,286 @@
+--- a/engine/client/m_webcore_menu.c
++++ b/engine/client/m_webcore_menu.c
+@@ -7,6 +7,8 @@
+ 
+ #include "quakedef.h"
+ #include "shader.h"
++#include "com_mesh.h"
++#include <float.h>
+ #include "lobby_session.h"
+ 
+ cvar_t webcore_menu_enabled = CVARFD("webcore_menu_enabled", "1", 0,
+@@ -38,6 +40,10 @@
+ 	char media[512];
+ 	char fallback_command[64];
+ 	qboolean loaded;
++	char preview_model[MAX_QPATH];
++	char preview_idle[64];
++	double preview_started;
++	float preview_height, preview_center;
+ } webcoremenu_t;
+ 
+ static webcoremenu_t webcoremenu_context;
+@@ -354,6 +360,7 @@
+ 
+ static void WebcoreMenu_Close(webcoremenu_t *wm)
+ {
++	wm->preview_model[0] = 0;
+ 	Menu_Unlink(&wm->menu, false);
+ 	/* Leaving the title menu (quit / disconnect close) stops our loop.
+ 	 * Closing pause while still in a map (or title over background) leaves music. */
+@@ -376,6 +383,7 @@
+ 		wm->shader = NULL;
+ 	}
+ 	wm->loaded = false;
++	wm->preview_model[0] = 0;
+ 	wm->media[0] = 0;
+ }
+ 
+@@ -509,6 +517,155 @@
+ 	return true;
+ }
+ 
++
++/* Local-only preview: selecting a card never sends a player/game command. */
++static void M_Menu_WebcoreHeroPreview_f(void)
++{
++	webcoremenu_t *wm = &webcoremenu_context;
++	if (Cmd_Argc() == 2 && !strcmp(Cmd_Argv(1), "clear"))
++	{
++		wm->preview_model[0] = 0;
++		return;
++	}
++	if (Cmd_Argc() != 4 || !strstr(wm->media, "/ql-menu/") || !strstr(wm->media, "mode=arena"))
++		return;
++	if (strcmp(wm->preview_model, Cmd_Argv(2)) || strcmp(wm->preview_idle, Cmd_Argv(3)))
++	{
++		Q_strncpyz(wm->preview_model, Cmd_Argv(2), sizeof(wm->preview_model));
++		Q_strncpyz(wm->preview_idle, Cmd_Argv(3), sizeof(wm->preview_idle));
++		wm->preview_started = realtime;
++		wm->preview_height = 0;
++		Con_DPrintf("WebCore hero preview: %s model=%s idle=%s\n", Cmd_Argv(1), wm->preview_model, wm->preview_idle);
++	}
++}
++
++static void WebcoreMenu_DrawHeroPreview(webcoremenu_t *wm)
++{
++	entity_t ent;
++	playerview_t pv;
++	refdef_t saved;
++	model_t *model;
++	float scale, height, elapsed;
++	int frame;
++	char *end;
++	if (!wm->preview_model[0] || !strstr(wm->media, "/ql-menu/") || !strstr(wm->media, "mode=arena"))
++		return;
++	model = Mod_ForName(wm->preview_model, MLV_WARN);
++	if (!model || model->loadstate != MLS_LOADED || model->type == mod_dummy)
++		return;
++	if (R2D_Flush) R2D_Flush();
++	saved = r_refdef;
++	memset(&pv, 0, sizeof(pv));
++	memset(&ent, 0, sizeof(ent));
++	Alias_FlushCache();
++	CL_ClearEntityLists();
++	memset(&r_refdef, 0, sizeof(r_refdef));
++
++	/* Same centered 4:3 design rectangle as the page, in engine UI units. */
++	scale = min(vid.width / 1024.0f, vid.height / 768.0f);
++	r_refdef.grect.x = r_refdef.vrect.x = (vid.width - 1024*scale)*0.5f + 543*scale;
++	r_refdef.grect.y = r_refdef.vrect.y = (vid.height - 768*scale)*0.5f + 56*scale;
++	r_refdef.grect.width = r_refdef.vrect.width = 438*scale;
++	r_refdef.grect.height = r_refdef.vrect.height = 614*scale;
++	r_refdef.flags = RDF_NOWORLDMODEL | RDF_DISABLEPARTICLES;
++	r_refdef.fov_y = r_refdef.fovv_y = 45;
++	r_refdef.fov_x = r_refdef.fovv_x = atan(tan(45*M_PI/360.0)*438.0/614.0)*360.0/M_PI;
++	r_refdef.useperspective = true;
++	r_refdef.mindist = 1;
++	r_refdef.maxdist = 4096;
++	r_refdef.hdr_value = 1;
++	r_refdef.playerview = &pv;
++	r_refdef.time = realtime;
++	VectorSet(r_refdef.vieworg, 98, 0, 2);
++	VectorSet(r_refdef.viewangles, 0, 180, 0);
++	AngleVectors(r_refdef.viewangles, r_refdef.viewaxis[0], r_refdef.viewaxis[1], r_refdef.viewaxis[2]);
++	VectorInverse(r_refdef.viewaxis[1]);
++
++	elapsed = realtime - wm->preview_started;
++	ent.model = model;
++	ent.angles[1] = 15 + sin(elapsed * 0.35)*12;
++	if (model->type == mod_alias)
++		AngleVectorsMesh(ent.angles, ent.axis[0], ent.axis[1], ent.axis[2]);
++	else
++		AngleVectors(ent.angles, ent.axis[0], ent.axis[1], ent.axis[2]);
++	VectorInverse(ent.axis[1]);
++	frame = strtol(wm->preview_idle, &end, 10);
++	if (!wm->preview_idle[0] || *end)
++		frame = Mod_FrameNumForName(model, 0, wm->preview_idle);
++	ent.framestate.g[FS_REG].frame[0] = max(0, frame);
++	ent.framestate.g[FS_REG].lerpweight[0] = 1;
++	ent.framestate.g[FS_REG].frametime[0] = elapsed;
++	ent.framestate.g[FS_REG].endbone = 0x7fffffff;
++	/* The model-wide IQM bounds include jumps and attacks. Fit the first idle
++	 * pose once, then keep a stable camera while the idle animation plays. */
++	if (!wm->preview_height)
++	{
++		float low = model->mins[2], high = model->maxs[2];
++		if (model->type == mod_alias)
++		{
++			galiasinfo_t *surf;
++			mesh_t mesh;
++			int surface = 0, vertex;
++			float z;
++			low = FLT_MAX;
++			high = -FLT_MAX;
++			ent.framestate.g[FS_REG].frametime[0] = 0;
++			for (surf = Mod_Extradata(model); surf; surf = surf->nextsurf, surface++)
++			{
++				memset(&mesh, 0, sizeof(mesh));
++				Alias_GAliasBuildMesh(&mesh, NULL, surf, surface, &ent, false);
++				if (!mesh.xyz_array) continue;
++				for (vertex = 0; vertex < mesh.numvertexes; vertex++)
++				{
++					z = mesh.xyz_array[vertex][2];
++					if (mesh.xyz2_array)
++						z = z*mesh.xyz_blendw[0] + mesh.xyz2_array[vertex][2]*mesh.xyz_blendw[1];
++					low = min(low, z);
++					high = max(high, z);
++				}
++			}
++			ent.framestate.g[FS_REG].frametime[0] = elapsed;
++			Alias_FlushCache();
++			if (low > high) { low = model->mins[2]; high = model->maxs[2]; }
++		}
++#ifdef HALFLIFEMODELS
++		if (model->type == mod_halflife)
++		{
++			hlmodel_t *hl = Mod_Extradata(model);
++			if (hl && frame >= 0 && frame < hl->header->numseq)
++			{
++				hlmdl_sequencelist_t *seq = (void *)((qbyte *)hl->header + hl->header->seqindex);
++				low = seq[frame].bbox[0][2];
++				high = seq[frame].bbox[1][2];
++			}
++		}
++#endif
++		/* Some assets omit bounds; don't magnify those by 64 times. */
++		if (high-low < 1) { low = -36; high = 36; }
++		wm->preview_height = max(1, high-low);
++		wm->preview_center = (low+high)*0.5f;
++        Con_DPrintf("Hero preview bounds: %s type=%d frame=%d low=%g high=%g\n", model->name, model->type, frame, low, high);
++	}
++	height = wm->preview_height;
++	ent.scale = 64.0f/height;
++	ent.origin[2] = -wm->preview_center*ent.scale;
++
++	ent.playerindex = -1;
++	ent.topcolour = TOP_DEFAULT;
++	ent.bottomcolour = BOTTOM_DEFAULT;
++	Vector4Set(ent.shaderRGBAf, 1, 1, 1, 1);
++	VectorSet(ent.glowmod, 1, 1, 1);
++	VectorSet(ent.light_avg, 0.7, 0.7, 0.7);
++	VectorSet(ent.light_range, 0.3, 0.3, 0.3);
++	VectorSet(ent.light_dir, 0.6, -0.4, 0.7);
++	VectorNormalize(ent.light_dir);
++	ent.light_known = 2;
++	V_AddAxisEntity(&ent);
++	R_RenderView();
++	Alias_FlushCache();
++	r_refdef = saved;
++}
++
+ static void WebcoreMenu_Draw(menu_t *menu)
+ {
+ 	webcoremenu_t *wm = (webcoremenu_t *)menu;
+@@ -585,6 +742,7 @@
+ 
+ 	R2D_ImageColours(1, 1, 1, 1);
+ 	R2D_Image(0, 0, (float)sw, (float)sh, 0, 0, 1, 1, wm->shader);
++	WebcoreMenu_DrawHeroPreview(wm);
+ }
+ 
+ static void WebcoreMenu_Release(menu_t *menu, qboolean forced)
+@@ -800,4 +958,5 @@
+ 	Cmd_AddCommand("menu_webcore_lobby", M_Menu_WebcoreLobby_f);
+ 	Cmd_AddCommand("menu_webcore_title", M_Menu_WebcoreTitle_f);
+ 	Cmd_AddCommand("webcore_copy", M_Menu_WebcoreCopy_f);
+-}
++	Cmd_AddCommand("webcore_hero_preview", M_Menu_WebcoreHeroPreview_f);
++}
+--- a/plugins/webcore/webcore.c
++++ b/plugins/webcore/webcore.c
+@@ -811,6 +811,39 @@
+ 		memcpy(reply, action_reply, required + 1);
+ 		return required;
+ 	}
++
++	else if (!strncmp(request, "arena_preview:", 14))
++	{
++		static const char response[] = "{\"ok\":true}";
++		const char *payload = request + 14;
++		char hero[64], model[128], idle[64], extra;
++		char line[320];
++		size_t i;
++		if (!cmdfuncs) return 0;
++		if (!strcmp(payload, "clear"))
++			Q_snprintfz(line, sizeof(line), "webcore_hero_preview clear\n");
++		else
++		{
++			if (sscanf(payload, "%63[^:]:%127[^:]:%63[^:]%c", hero, model, idle, &extra) != 3 ||
++				!WebCore_ArenaHeroAllowed(hero) || strstr(model, "..") ||
++				(strncmp(model, "models/", 7) && strncmp(model, "progs/", 6)))
++				return 0;
++			/* Never let metadata become command syntax. Both paths and frame
++			 * names are local asset identifiers, not arbitrary console text. */
++			for (i = 0; model[i]; i++)
++				if (!((model[i] >= 'a' && model[i] <= 'z') || (model[i] >= 'A' && model[i] <= 'Z') ||
++					(model[i] >= '0' && model[i] <= '9') || strchr("_./-", model[i]))) return 0;
++			for (i = 0; idle[i]; i++)
++				if (!((idle[i] >= 'a' && idle[i] <= 'z') || (idle[i] >= 'A' && idle[i] <= 'Z') ||
++					(idle[i] >= '0' && idle[i] <= '9') || strchr("_.$-", idle[i]))) return 0;
++			Q_snprintfz(line, sizeof(line), "webcore_hero_preview \"%s\" \"%s\" \"%s\"\n", hero, model, idle);
++		}
++		required = strlen(response);
++		if (!reply || reply_size <= required) return required;
++		cmdfuncs->AddText(line, false);
++		memcpy(reply, response, required + 1);
++		return required;
++	}
+ 	else if (!strncmp(request, "arena_action:", 13))
+ 	{
+ 		static const char action_reply[] = "{\"ok\":true}";
+--- a/plugins/webcore/tests/webcore_plugin_test.c
++++ b/plugins/webcore/tests/webcore_plugin_test.c
+@@ -17,7 +17,7 @@
+ static int host_destroyed;
+ static int host_shutdown;
+ static char loaded_path[128];
+-static char commands[512];
++static char commands[4096];
+ static char executed_script[2304];
+ static const char *arena_snapshot = "{\"active\":true,\"phase\":\"WARMUP\"}";
+ static const char *duel_warmup = "0";
+@@ -122,6 +122,9 @@
+ 			const char *request;
+ 			const char *command;
+ 		} actions[] = {
++			{ "arena_preview:vagrant:models/player/joker.iqm:1", "webcore_hero_preview \"vagrant\" \"models/player/joker.iqm\" \"1\"\n" },
++			{ "arena_preview:archstiletto:progs/enforcer.mdl:stand1", "webcore_hero_preview \"archstiletto\" \"progs/enforcer.mdl\" \"stand1\"\n" },
++			{ "arena_preview:clear", "webcore_hero_preview clear\n" },
+ 			{ "arena_action:join", "cmd joinTeam 1\n" },
+ 			{ "arena_action:spectate", "cmd spectate\nwebcore_closemenu\n" },
+ 			{ "arena_action:play", "cmd play\n" },
+@@ -153,6 +156,13 @@
+ 			"arena_action:hero:archstiletto\nquit", reply, sizeof(reply)));
+ 		assert(!host_callbacks.js_query(host_callbacks.userdata,
+ 			"arena_action:unknown", reply, sizeof(reply)));
++		{
++			const char *invalid[] = { "arena_preview:unknown:models/a.iqm:0", "arena_preview:vagrant:../a.iqm:0", "arena_preview:vagrant:models/a.iqm;quit:0", "arena_preview:vagrant:models/a.iqm:0\nquit", "arena_preview:vagrant:models/a.iqm:0:extra", "arena_preview:clear\nquit", "arena_preview:vagrant:models/a.iqm:" };
++			size_t i, before = strlen(commands);
++			for (i = 0; i < countof(invalid); i++)
++				assert(!host_callbacks.js_query(host_callbacks.userdata, invalid[i], reply, sizeof(reply)));
++			assert(strlen(commands) == before);
++		}
+ 
+ 	}
+ 	host_callbacks.resource_close(host_callbacks.userdata, resource);

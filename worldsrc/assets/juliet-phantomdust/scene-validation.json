@@ -1,0 +1,34 @@
+{
+  "pd_psycho_knife": {
+    "validated_iqm_sha256": "c9720a08671b2be2083b4fdadd25452b1ae059fb5a34382d1270e7ca6acbbceb",
+    "frames_checked": 40,
+    "max_blender_matrix_error": 0.0014872550964355469,
+    "max_joint_turn_degrees_per_frame": 72.28010972620613,
+    "max_difference_from_source_world_turn_degrees": 0.03956468205889273,
+    "surface_forward_max_error_degrees": {
+      "Hip": 0.023352839446917014,
+      "Bust": 0.023718193730027044,
+      "Head": 0.022579047725987098,
+      "LegL": 7.824945215829392,
+      "LegR": 7.825628722272283,
+      "KneeL": 2.455627118165691,
+      "KneeR": 2.4385331098156993
+    }
+  },
+  "pd_psycho_blade": {
+    "validated_iqm_sha256": "c9720a08671b2be2083b4fdadd25452b1ae059fb5a34382d1270e7ca6acbbceb",
+    "frames_checked": 54,
+    "max_blender_matrix_error": 0.0010356903076171875,
+    "max_joint_turn_degrees_per_frame": 109.42035261360614,
+    "max_difference_from_source_world_turn_degrees": 0.03956468205889273,
+    "surface_forward_max_error_degrees": {
+      "Hip": 0.024603976067905663,
+      "Bust": 0.026169577454781556,
+      "Head": 0.027535853477499223,
+      "LegL": 7.826142096926118,
+      "LegR": 7.82669344754513,
+      "KneeL": 2.457094096718008,
+      "KneeR": 2.439897238594541
+    }
+  }
+}

@@ -132,6 +132,8 @@ public:
 	nonvirtual bool GiveAmmo(int, int);
 	/** Uses ammo up of a specified type. Returns `false` when impossible. */
 	nonvirtual bool UseAmmo(int, int);
+	/** Refills every carried weapon: full clip and reserve. Input "RefillWeapons". */
+	nonvirtual void RefillWeapons(void);
 	/** Returns whether or not the entity has enough of the specified ammo and type. */
 	nonvirtual bool HasAmmo(int, int);
 	/** Returns the amount of reserve ammo of a given type. */

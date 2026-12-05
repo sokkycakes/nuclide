@@ -1,0 +1,279 @@
+--- a/engine/common/lobby_session.c
++++ b/engine/common/lobby_session.c
+@@ -60,7 +60,7 @@
+ 
+ cvar_t lobby_maxplayers = CVARD("lobby_maxplayers", "16", "Maximum players in a pre-game lobby.");
+ cvar_t lobby_readytime = CVARD("lobby_readytime", "5", "Countdown seconds after all players ready before map load.");
+-cvar_t lobby_defaultmap = CVARD("lobby_defaultmap", "envtest", "Map loaded when the host starts the lobby game.");
++cvar_t lobby_defaultmap = CVARD("lobby_defaultmap", "duel_alley", "Map loaded when the host starts the lobby game.");
+ cvar_t lobby_defaultruleset = CVARD("lobby_defaultruleset", "DUEL", "Default ruleset name shown in the lobby UI.");
+ 
+ /* Mirrored for WebCore getlobby — Cvar_SetNamed no-ops if unregistered. */
+@@ -167,9 +167,93 @@
+     Cvar_Set(&lobby_chat_cv, json);
+ }
+ 
++
++/* Lobby eligibility is authoritative here, including console/ready starts.
++ * Discover playable files through the VFS so packages and FTE worlds work too. */
++typedef struct {
++    const char *id, *prefix, *game;
++} lobby_mode_t;
++static const lobby_mode_t lobby_modes[] = {
++    { "DUEL", "duel_", "duel" },
++    { "ARCHSTILETTO", "arch_", "archstiletto" },
++    { "FREEZETAG", "ft_", "freezetag" }
++};
++#define LOBBY_MAP_LIMIT 64
++static struct {
++    const lobby_mode_t *mode;
++    char maps[LOBBY_MAP_LIMIT][64];
++    int count;
++} lobby_catalog;
++
++static const lobby_mode_t *Lobby_Mode(const char *id)
++{
++    int i;
++    for (i = 0; i < countof(lobby_modes); i++)
++        if (!strcmp(id, lobby_modes[i].id)) return &lobby_modes[i];
++    return NULL;
++}
++
++static qboolean Lobby_MapNameEligible(const lobby_mode_t *mode, const char *map)
++{
++    const char *p;
++    if (!mode || strncmp(map, mode->prefix, strlen(mode->prefix)) || !map[strlen(mode->prefix)]) return false;
++    for (p = map; *p; p++)
++        if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '_' || *p == '-')) return false;
++    return !strstr(map, "test") && !strstr(map, "dev") && !strstr(map, "prototype") && !strstr(map, "incomplete");
++}
++
++static int QDECL Lobby_CollectMap(const char *fname, qofs_t size, time_t mtime, void *parm, searchpathfuncs_t *spath)
++{
++    char map[64];
++    const char *ext = strrchr(fname, '.');
++    size_t len;
++    int i, pos;
++    if (strncmp(fname, "maps/", 5) || !ext || size <= 0) return true;
++    len = ext - (fname + 5);
++    if (!len || len >= sizeof(map)) return true;
++    memcpy(map, fname + 5, len); map[len] = 0;
++    if (!Lobby_MapNameEligible(lobby_catalog.mode, map)) return true;
++    for (pos = 0; pos < lobby_catalog.count; pos++) {
++        int cmp = strcmp(map, lobby_catalog.maps[pos]);
++        if (!cmp) return true;
++        if (cmp < 0) break;
++    }
++    if (pos >= LOBBY_MAP_LIMIT) return true;
++    if (lobby_catalog.count < LOBBY_MAP_LIMIT) lobby_catalog.count++;
++    for (i = lobby_catalog.count - 1; i > pos; i--)
++        memcpy(lobby_catalog.maps[i], lobby_catalog.maps[i-1], sizeof(map));
++    Q_strncpyz(lobby_catalog.maps[pos], map, sizeof(map));
++    return true;
++}
++
++static void Lobby_LoadMaps(const lobby_mode_t *mode)
++{
++    lobby_catalog.mode = mode;
++    lobby_catalog.count = 0;
++    if (!mode) return;
++    COM_EnumerateFiles(va("maps/%s*.bsp", mode->prefix), Lobby_CollectMap, NULL);
++    COM_EnumerateFiles(va("maps/%s*.ftew", mode->prefix), Lobby_CollectMap, NULL);
++}
++
++static qboolean Lobby_MapEligible(const lobby_mode_t *mode, const char *map)
++{
++    return Lobby_MapNameEligible(mode, map) &&
++        (FS_FLocateFile(va("maps/%s.bsp", map), FSLF_IFFOUND, NULL) ||
++         FS_FLocateFile(va("maps/%s.ftew", map), FSLF_IFFOUND, NULL));
++}
++
++static const char *Lobby_StartBlockedReason(void)
++{
++    const lobby_mode_t *mode = Lobby_Mode(InfoBuf_ValueForKey(&lobby.settings, "ruleset"));
++    if (!mode) return "Choose a supported ruleset.";
++    if (!Lobby_MapEligible(mode, Lobby_GetMap())) return "No eligible map selected for this ruleset.";
++    if (!FS_FLocateFile(va("progs/%s.dat", mode->game), FSLF_IFFOUND, NULL)) return "This mode's gameplay rules are not installed yet.";
++    return "";
++}
++
+ static void Lobby_PublishSnapshot(void)
+ {
+-	char json[8192];
++	char json[16384];
+ 	char esc[256];
+ 	size_t used = 0;
+ 	int i, first = 1;
+@@ -188,10 +272,13 @@
+ 
+ 	can_leave = true;
+ 	can_ready = lobby.state >= LOBBY_STATE_WAITING && lobby.state < LOBBY_STATE_STARTING && lobby.local_seat >= 0;
+-	can_start = lobby.is_host && can_ready;
++	can_start = lobby.is_host && can_ready && !*Lobby_StartBlockedReason();
+ 	can_cancel = lobby.is_host && (lobby.state == LOBBY_STATE_COUNTDOWN || lobby.state == LOBBY_STATE_READY_CHECK);
+ 	can_map = lobby.is_host && lobby.state < LOBBY_STATE_COUNTDOWN;
+ 	Q_strncpyz(map, Lobby_GetMap(), sizeof(map));
++
++	if (lobby_catalog.mode != Lobby_Mode(InfoBuf_ValueForKey(&lobby.settings, "ruleset")))
++		Lobby_LoadMaps(Lobby_Mode(InfoBuf_ValueForKey(&lobby.settings, "ruleset")));
+ 
+ 	/* Q_snprintfz returns qboolean — always measure with strlen. */
+ 	json[0] = 0;
+@@ -230,7 +317,15 @@
+             used = strlen(json);
+         }
+     }
+-    Q_snprintfz(json + used, sizeof(json) - used, "},\"map\":");
++    Q_snprintfz(json + used, sizeof(json) - used, "},\"availableMaps\":[");
++    used = strlen(json);
++    for (i = 0; i < lobby_catalog.count; i++) {
++        Lobby_JsonEscape(esc, sizeof(esc), lobby_catalog.maps[i]);
++        Q_snprintfz(json + used, sizeof(json) - used, "%s%s", i ? "," : "", esc);
++        used = strlen(json);
++    }
++    Lobby_JsonEscape(esc, sizeof(esc), Lobby_StartBlockedReason());
++    Q_snprintfz(json + used, sizeof(json) - used, "],\"startBlockedReason\":%s,\"map\":", esc);
+     used = strlen(json);
+ 	Lobby_JsonEscape(esc, sizeof(esc), map);
+ 	Q_snprintfz(json + used, sizeof(json) - used,
+@@ -518,7 +613,7 @@
+ 		return;
+ 	if (realtime < lobby.roster_stable_at)
+ 		return;
+-	if (!Lobby_AllReady())
++	if (*Lobby_StartBlockedReason() || !Lobby_AllReady())
+ 		return;
+ 
+ 	secs = lobby_readytime.value;
+@@ -551,10 +646,14 @@
+ 
+ static void Lobby_DefaultSettings(void)
+ {
+-	InfoBuf_Clear(&lobby.settings, true);
+-	InfoBuf_SetKey(&lobby.settings, "lobby", "1");
+-	InfoBuf_SetKey(&lobby.settings, "ruleset", lobby_defaultruleset.string);
+-	InfoBuf_SetKey(&lobby.settings, "map", lobby_defaultmap.string);
++    const lobby_mode_t *mode = Lobby_Mode(lobby_defaultruleset.string);
++    if (!mode) mode = &lobby_modes[0];
++    Lobby_LoadMaps(mode);
++    InfoBuf_Clear(&lobby.settings, true);
++    InfoBuf_SetKey(&lobby.settings, "lobby", "1");
++	InfoBuf_SetKey(&lobby.settings, "ruleset", mode->id);
++	InfoBuf_SetKey(&lobby.settings, "map", Lobby_MapEligible(mode, lobby_defaultmap.string) ? lobby_defaultmap.string :
++        lobby_catalog.count ? lobby_catalog.maps[0] : "");
+ 	InfoBuf_SetKey(&lobby.settings, "network", "offline");
+ 	InfoBuf_SetKey(&lobby.settings, "servertype", "LISTEN SERVER");
+     InfoBuf_SetKey(&lobby.settings, "timelimit", "0");
+@@ -725,7 +824,7 @@
+ 	map = InfoBuf_ValueForKey(&lobby.settings, "map");
+ 	if (map && *map)
+ 		return map;
+-	return lobby_defaultmap.string;
++	return "";
+ }
+ 
+ qboolean Lobby_RejectsJoins(void)
+@@ -944,7 +1043,7 @@
+ 		return false;
+     if (lobby.state >= LOBBY_STATE_COUNTDOWN)
+         return false;
+-    if (!strcmp(key, "ruleset") && strcmp(value, "DUEL") && strcmp(value, "DEATHMATCH") && strcmp(value, "TEAMDM") && strcmp(value, "DOMINATION"))
++    if (!strcmp(key, "ruleset") && !Lobby_Mode(value))
+         return false;
+     if (!strcmp(key, "timelimit") || !strcmp(key, "fraglimit")) {
+         const char *p;
+@@ -952,7 +1051,19 @@
+         for (p = value; *p; p++) if (*p < '0' || *p > '9') return false;
+         if (!strcmp(key, "timelimit") && atoi(value) > 180) return false;
+     }
++    if (!strcmp(key, "map") && !Lobby_MapEligible(Lobby_Mode(InfoBuf_ValueForKey(&lobby.settings, "ruleset")), value))
++        return false;
++    lobby.error[0] = 0;
+     InfoBuf_SetKey(&lobby.settings, key, value);
++    if (!strcmp(key, "ruleset")) {
++        const lobby_mode_t *mode = Lobby_Mode(value);
++        Lobby_LoadMaps(mode);
++        if (!Lobby_MapEligible(mode, Lobby_GetMap())) {
++            const char *map = lobby_catalog.count ? lobby_catalog.maps[0] : "";
++            InfoBuf_SetKey(&lobby.settings, "map", map);
++            if (lobby.backend && lobby.backend->send_rule) lobby.backend->send_rule("map", map);
++        }
++    }
+ 	if (lobby.backend && lobby.backend->send_rule)
+ 		lobby.backend->send_rule(key, value);
+ 	lobby.revision++;
+@@ -1170,8 +1281,12 @@
+ 		return true;
+ 
+ 	Q_strncpyz(mapname, Lobby_GetMap(), sizeof(mapname));
+-	if (!*mapname)
+-		Q_strncpyz(mapname, lobby_defaultmap.string, sizeof(mapname));
++    if (*Lobby_StartBlockedReason()) {
++        Q_strncpyz(lobby.error, Lobby_StartBlockedReason(), sizeof(lobby.error));
++        Lobby_AbortCountdown(lobby.error);
++        Lobby_PublishSnapshot();
++        return false;
++    }
+ 
+ 	lobby.start_nonce++;
+ 	lobby.start_pending = true;
+@@ -1205,9 +1320,7 @@
+ 	}
+     {
+         const char *ruleset = InfoBuf_ValueForKey(&lobby.settings, "ruleset");
+-        const char *game = !Q_strcasecmp(ruleset, "DUEL") ? "duel" :
+-            !Q_strcasecmp(ruleset, "TEAMDM") ? "teamdm" :
+-            !Q_strcasecmp(ruleset, "DOMINATION") ? "domination" : "deathmatch";
++        const char *game = Lobby_Mode(ruleset)->game;
+         Cbuf_AddText(va("set g_gametype %s\n", game), RESTRICT_LOCAL);
+         Cbuf_AddText(va("timelimit %i\n", bound(0, atoi(InfoBuf_ValueForKey(&lobby.settings, "timelimit")), 180)), RESTRICT_LOCAL);
+         Cbuf_AddText(va("fraglimit %i\n", bound(0, atoi(InfoBuf_ValueForKey(&lobby.settings, "fraglimit")), 999)), RESTRICT_LOCAL);
+--- a/plugins/webcore/webcore.c
++++ b/plugins/webcore/webcore.c
+@@ -448,7 +448,7 @@
+ 
+ static size_t WebCore_BuildGetLobby(char *result, size_t resultsz)
+ {
+-	char snap[8192];
++	char snap[16384];
+ 
+ 	if (!cvarfuncs || resultsz < 32)
+ 		return 0;
+@@ -533,7 +533,7 @@
+ static size_t WebCore_JSQuery(void *userdata, const char *request,
+ 	char *reply, size_t reply_size)
+ {
+-	char result[8192];
++	char result[16384];
+ 	size_t required;
+ 	(void)userdata;
+ 
+@@ -750,7 +750,7 @@
+         else if (!strncmp(action, "setruleset:", 11))
+         {
+             const char *rule = action + 11;
+-            if (strcmp(rule, "DUEL") && strcmp(rule, "DEATHMATCH") && strcmp(rule, "TEAMDM") && strcmp(rule, "DOMINATION")) return 0;
++            if (strcmp(rule, "DUEL") && strcmp(rule, "ARCHSTILETTO") && strcmp(rule, "FREEZETAG")) return 0;
+             Q_snprintfz(line, sizeof(line), "lobby_set ruleset %s\n", rule);
+         }
+         else if (!strncmp(action, "setlimits:", 10))
+--- a/plugins/webcore/tests/webcore_plugin_test.c
++++ b/plugins/webcore/tests/webcore_plugin_test.c
+@@ -83,6 +83,8 @@
+ 			{ "lobby_action:setmap:envtest", "lobby_set map envtest\n" },
+ 			{ "lobby_action:close", "lobby_close\n" },
+             { "lobby_action:setruleset:DUEL", "lobby_set ruleset DUEL\n" },
++            { "lobby_action:setruleset:ARCHSTILETTO", "lobby_set ruleset ARCHSTILETTO\n" },
++            { "lobby_action:setruleset:FREEZETAG", "lobby_set ruleset FREEZETAG\n" },
+             { "lobby_action:setlimits:15:30", "lobby_limits 15 30\n" },
+             { "lobby_action:chat:6869", "lobby_chat_hex 6869\n" }
+ 		};
+@@ -101,7 +103,7 @@
+ 		}
+ 	}
+ 	{
+-        const char *invalid[] = { "lobby_action:chat:", "lobby_action:chat:1", "lobby_action:chat:zz", "lobby_action:chat:41;quit", "lobby_action:setlimits:181:0", "lobby_action:setlimits:1:2:3", "lobby_action:setlimits:1:-2", "lobby_action:setruleset:DUEL;quit" };
++        const char *invalid[] = { "lobby_action:setruleset:DEATHMATCH", "lobby_action:setruleset:TEAMDM", "lobby_action:setruleset:DOMINATION", "lobby_action:chat:", "lobby_action:chat:1", "lobby_action:chat:zz", "lobby_action:chat:41;quit", "lobby_action:setlimits:181:0", "lobby_action:setlimits:1:2:3", "lobby_action:setlimits:1:-2", "lobby_action:setruleset:DUEL;quit" };
+         size_t k, before = strlen(commands);
+         for (k = 0; k < countof(invalid); k++)
+             assert(!host_callbacks.js_query(host_callbacks.userdata, invalid[k], reply, sizeof(reply)));

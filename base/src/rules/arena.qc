@@ -20,126 +20,164 @@
  * Arena match director implementation.
  * See arena.h for the public contract and hook documentation.
  *
- * g_arenaState / g_arenaStateTime change only inside Arena_Transition.
+ * g_arena[match].State / g_arena[match].StateTime change only inside Arena_Transition.
  * Participation changes go through Arena_ChangeParticipation.
  * ========================================================================= */
 
 /* --- director state --- */
-var int g_arenaState;
-var int g_arenaShape;
-var int g_arenaPromo;
-var int g_arenaRoundLimit;
-var int g_arenaSlotCount;
-var int g_arenaMinReady;
-var int g_arenaRound;
-var float g_arenaStateTime;
-var float g_arenaDeadline;
-var float g_arenaRoundDeadline;
-var float g_arenaLiveSince;
-var float g_arenaNextBroadcast;
-var int g_arenaCountdownLast;
-var float g_arenaRoundCountdownTime;	/* 0 = same duration as match-start */
-var float g_arenaRoundCountdownStep;	/* 1s ticks unless a mode sets otherwise */
-var bool g_arenaSuddenNoTimer;
-var bool g_arenaTiebreaker;
-var bool g_arenaMatchHasGoneLive;
-var bool g_arenaAutoJoin;
-var string g_arenaSpawnClass;
-var int g_arenaResult;
-var int g_arenaWinnerSlot;
-var int g_arenaRoundResult;
-var int g_arenaRoundWinnerSlot;
-var int g_arenaLastReason;
-var int g_arenaTransitionFrom;
+/* Slot zero is the original world/freeplay area. Match contexts never share mutable state. */
+#define ARENA_MAXMATCHES 9
+typedef struct {
+	int State;
+	int Shape;
+	int Promo;
+	int RoundLimit;
+	int SlotCount;
+	int MinReady;
+	int PromotionTurn;
+	int Round;
+	float StateTime;
+	float Deadline;
+	float RoundDeadline;
+	float LiveSince;
+	float NextBroadcast;
+	int CountdownLast;
+	float RoundCountdownTime;
+	float RoundCountdownStep;
+	bool SuddenNoTimer;
+	bool Tiebreaker;
+	bool MatchHasGoneLive;
+	bool AutoJoin;
+	bool SingleRound;
+	string SpawnClass;
+	string RoundTimeCvar;
+	int Result;
+	int WinnerSlot;
+	int RoundResult;
+	int RoundWinnerSlot;
+	int LastReason;
+	int TransitionFrom;
+	entity Competitor[ARENA_MAXSLOTS];
+	int Points[ARENA_MAXSLOTS];
+	entity Queue[ARENA_MAXQUEUE];
+	int QueueCount;
+	int MusicSerial;
+	entity CountdownFrozen[ARENA_MAXSLOTS];
+	float CountdownMoveType[ARENA_MAXSLOTS];
+} arenaMatch_t;
+var arenaMatch_t g_arena[ARENA_MAXMATCHES];
+var int g_arenaMatchCount = 1;
+var bool g_parallelPlay;
 
-entity g_arenaCompetitor[ARENA_MAXSLOTS];
-var int g_arenaPoints[ARENA_MAXSLOTS];
+/* server time limit (see Arena_SessionOver in arena.h) */
+var float g_arenaSessionEndAt;		/* 0 = session running */
+var float g_arenaSessionChecked = -1.0f;	/* last `time` the limit was evaluated */
+var int g_arenaSessionWarned;		/* last remaining-minute warning printed */
+var string g_arenaChampion;		/* set when the match win limit is reached */
+void Arena_SessionBegin(string headline);
 
-entity g_arenaQueue[ARENA_MAXQUEUE];
-var int g_arenaQueueCount;
+int Arena_PlayerMatch(entity pl)
+{
+    int arenaIndex = userinfo.GetInteger(pl, "*arena_id");
+    return ((arenaIndex >= 0 && arenaIndex < g_arenaMatchCount) ? arenaIndex : 0);
+}
+
+	/* 0 = same duration as match-start */
+	/* 1s ticks unless a mode sets otherwise */
 
 static int
-Arena_PlayerState(entity pl)
+Arena_PlayerState(int match, entity pl)
 {
 	return ((int)userinfo.GetFloat(pl, "*arena_state"));
 }
 
 static void
-Arena_SetPlayerState(entity pl, int state)
+Arena_SetPlayerState(int match, entity pl, int state)
 {
 	userinfo.SetFloat(pl, "*arena_state", state);
 }
 
-void Arena_SpawnCompetitor(entity pl, int slot);
-void Arena_SpawnFreeplay(entity pl);
-void Arena_EnsureFreeplay(entity pl);
-void Arena_DemoteToFakeSpec(entity pl);
-void Arena_SpawnWaitingView(entity pl);
-static void Arena_MakePureSpectator(entity pl);
-static void Arena_Transition(int newState, int reason);
-static void Arena_ValidateInvariants(void);
-static void Arena_CancelPendingMatchup(int reason);
-static void Arena_VoidMatch(int reason);
-static void Arena_SetupRound(void);
-static void Arena_AssignSlot(entity pl, int slot);
-static void Arena_ReleaseSlot(entity pl);
-static void Arena_ClearMatchBookkeeping(void);
+void Arena_SpawnCompetitor(int match, entity pl, int slot);
+void Arena_SpawnFreeplay(int match, entity pl);
+void Arena_EnsureFreeplay(int match, entity pl);
+void Arena_RefillVitals(entity pl);
+void Arena_DemoteToFakeSpec(int match, entity pl);
+void Arena_SpawnWaitingView(int match, entity pl);
+static void Arena_MakePureSpectator(int match, entity pl);
+static void Arena_Transition(int match, int newState, int reason);
+static void Arena_ValidateInvariants(int match);
+static void Arena_CancelPendingMatchup(int match, int reason);
+static void Arena_VoidMatch(int match, int reason);
+static void Arena_SetupRound(int match);
+static void Arena_AssignSlot(int match, entity pl, int slot);
+static void Arena_ReleaseSlot(int match, entity pl);
+static void Arena_ClearMatchBookkeeping(int match);
+static float Arena_CountdownStep(int match);
+void Arena_PlaySound(int match, string sample);
+string Arena_WinnerName(int match, int slot);
+int ArenaSession_Reserve(entity pl);
 
 /* =========================================================================
  * Configuration
  * ========================================================================= */
 void
-Arena_Configure(int teamShape, int promotionPolicy, int roundLimit)
+Arena_Configure(int match, int teamShape, int promotionPolicy, int roundLimit)
 {
-	g_arenaShape = teamShape;
-	g_arenaPromo = promotionPolicy;
-	g_arenaRoundLimit = (roundLimit > 0) ? roundLimit : 1;
+	g_arena[match].Shape = teamShape;
+	g_arena[match].Promo = promotionPolicy;
+	g_arena[match].RoundLimit = (roundLimit > 0) ? roundLimit : 1;
 
 	switch (teamShape) {
 	case ARENASHAPE_2V2:
-		g_arenaSlotCount = 4;
+		g_arena[match].SlotCount = 4;
 		break;
 	case ARENASHAPE_BOSS:
-		g_arenaSlotCount = 2;
+		g_arena[match].SlotCount = 2;
 		break;
 	case ARENASHAPE_1V1:
 	default:
-		g_arenaSlotCount = 2;
+		g_arena[match].SlotCount = 2;
 		break;
 	}
 
-	g_arenaMinReady = g_arenaSlotCount;
-	g_arenaAutoJoin = false;
-	g_arenaSpawnClass = "";
-	g_arenaRoundCountdownTime = 0.0f;
-	g_arenaRoundCountdownStep = 1.0f;
+	g_arena[match].MinReady = g_arena[match].SlotCount;
+	g_arena[match].PromotionTurn = 0;
+	g_arenaHook_SpawnClass = __NULL__;
+	g_arenaHook_SpawnPoint = __NULL__;
+	g_arenaHook_MatchReady = __NULL__;
+	g_arena[match].AutoJoin = false;
+	g_arena[match].SingleRound = false;
+	g_arena[match].SpawnClass = "";
+	g_arena[match].RoundTimeCvar = "";
+	g_arena[match].RoundCountdownTime = 0.0f;
+	g_arena[match].RoundCountdownStep = 1.0f;
 
 	precache_sound("common/countdown.ogg");
 	precache_sound("common/countdown-end.ogg");
 	precache_sound("common/countdown-mini.ogg");
 	precache_sound("common/countdown-end-mini.ogg");
 
-	g_arenaQueueCount = 0;
-	g_arenaRound = 0;
-	g_arenaSuddenNoTimer = false;
-	g_arenaTiebreaker = false;
-	g_arenaMatchHasGoneLive = false;
-	g_arenaResult = ARENARESULT_NONE;
-	g_arenaWinnerSlot = 0;
-	g_arenaRoundResult = ARENARESULT_NONE;
-	g_arenaRoundWinnerSlot = 0;
-	g_arenaLastReason = ARENAREASON_NORMAL;
+	g_arena[match].QueueCount = 0;
+	g_arena[match].Round = 0;
+	g_arena[match].SuddenNoTimer = false;
+	g_arena[match].Tiebreaker = false;
+	g_arena[match].MatchHasGoneLive = false;
+	g_arena[match].Result = ARENARESULT_NONE;
+	g_arena[match].WinnerSlot = 0;
+	g_arena[match].RoundResult = ARENARESULT_NONE;
+	g_arena[match].RoundWinnerSlot = 0;
+	g_arena[match].LastReason = ARENAREASON_NORMAL;
 
 	for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
-		g_arenaCompetitor[i] = __NULL__;
-		g_arenaPoints[i] = 0i;
+		g_arena[match].Competitor[i] = __NULL__;
+		g_arena[match].Points[i] = 0i;
 	}
 
-	Arena_Transition(ARENA_WARMUP, ARENAREASON_NORMAL);
+	Arena_Transition(match, ARENA_WARMUP, ARENAREASON_NORMAL);
 }
 
 void
-Arena_SetHooks(void() roundStart, void(entity, entity) playerDeath, int() roundWinTest, void() roundEnd, void() suddenDeath, void() suddenDeathTick, void(entity) playerPain)
+Arena_SetHooks(int match, void(int) roundStart, void(int, entity, entity) playerDeath, int(int) roundWinTest, void(int) roundEnd, void(int) suddenDeath, void(int) suddenDeathTick, void(int, entity) playerPain)
 {
 	g_arenaHook_RoundStart = roundStart;
 	g_arenaHook_PlayerDeath = playerDeath;
@@ -150,40 +188,71 @@ Arena_SetHooks(void() roundStart, void(entity, entity) playerDeath, int() roundW
 	g_arenaHook_PlayerPain = playerPain;
 }
 
-void
-Arena_SetAutoJoin(bool enabled)
+void Arena_SetSingleRound(int match, bool enabled)
 {
-	g_arenaAutoJoin = enabled;
+	g_arena[match].SingleRound = enabled;
+	if (enabled) g_arena[match].RoundLimit = 1;
 }
 
 void
-Arena_SetRoundCountdown(float count, float step)
+Arena_SetAutoJoin(int match, bool enabled)
+{
+	g_arena[match].AutoJoin = enabled;
+}
+
+void
+Arena_SetRoundCountdown(int match, float count, float step)
 {
 	if (step <= 0.0f) {
 		step = 1.0f;
 	}
-	g_arenaRoundCountdownStep = step;
+	g_arena[match].RoundCountdownStep = step;
 	if (count > 0.0f) {
-		g_arenaRoundCountdownTime = count * step;
+		g_arena[match].RoundCountdownTime = count * step;
 	} else {
-		g_arenaRoundCountdownTime = 0.0f;
+		g_arena[match].RoundCountdownTime = 0.0f;
 	}
 }
 
 void
-Arena_SetSpawnClass(string className)
+Arena_SetRoundTimeCvar(int match, string cvarName)
 {
-	g_arenaSpawnClass = className;
+	g_arena[match].RoundTimeCvar = cvarName;
+}
+
+float
+Arena_RoundTime(int match)
+{
+	if (STRING_SET(g_arena[match].RoundTimeCvar)) {
+		float override = cvar(g_arena[match].RoundTimeCvar);
+		if (override > 0.0f) {
+			return (override);
+		}
+	}
+	return (autocvar_arena_roundTime);
+}
+
+int
+Arena_RoundWinLimit(void)
+{
+	int limit = (int)cvar("fraglimit");
+	return (limit > 0i) ? limit : 0i;
+}
+
+void
+Arena_SetSpawnClass(int match, string className)
+{
+	g_arena[match].SpawnClass = className;
 }
 
 /* =========================================================================
  * FIFO ready-queue primitives (single insert/remove path)
  * ========================================================================= */
-static bool
-Arena_InQueue(entity pl)
+bool
+Arena_InQueue(int match, entity pl)
 {
-	for (int i = 0i; i < g_arenaQueueCount; i++) {
-		if (g_arenaQueue[i] == pl) {
+	for (int i = 0i; i < g_arena[match].QueueCount; i++) {
+		if (g_arena[match].Queue[i] == pl) {
 			return (true);
 		}
 	}
@@ -191,92 +260,92 @@ Arena_InQueue(entity pl)
 }
 
 static void
-Arena_QueueRemove(entity pl)
+Arena_QueueRemove(int match, entity pl)
 {
 	int dst = 0i;
-	for (int i = 0i; i < g_arenaQueueCount; i++) {
-		if (g_arenaQueue[i] != pl) {
-			g_arenaQueue[dst] = g_arenaQueue[i];
+	for (int i = 0i; i < g_arena[match].QueueCount; i++) {
+		if (g_arena[match].Queue[i] != pl) {
+			g_arena[match].Queue[dst] = g_arena[match].Queue[i];
 			dst++;
 		}
 	}
-	g_arenaQueueCount = dst;
+	g_arena[match].QueueCount = dst;
+}
+
+void
+Arena_QueueAppend(int match, entity pl)
+{
+	if (!pl || Arena_InQueue(match, pl)) {
+		return;
+	}
+	if (g_arena[match].QueueCount >= ARENA_MAXQUEUE) {
+		return;
+	}
+	g_arena[match].Queue[g_arena[match].QueueCount] = pl;
+	g_arena[match].QueueCount++;
 }
 
 static void
-Arena_QueueAppend(entity pl)
+Arena_QueuePushFront(int match, entity pl)
 {
-	if (!pl || Arena_InQueue(pl)) {
+	if (!pl || Arena_InQueue(match, pl)) {
 		return;
 	}
-	if (g_arenaQueueCount >= ARENA_MAXQUEUE) {
+	if (g_arena[match].QueueCount >= ARENA_MAXQUEUE) {
 		return;
 	}
-	g_arenaQueue[g_arenaQueueCount] = pl;
-	g_arenaQueueCount++;
+	for (int i = g_arena[match].QueueCount; i > 0i; i--) {
+		g_arena[match].Queue[i] = g_arena[match].Queue[i - 1i];
+	}
+	g_arena[match].Queue[0] = pl;
+	g_arena[match].QueueCount++;
 }
 
-static void
-Arena_QueuePushFront(entity pl)
+entity
+Arena_QueuePopFront(int match)
 {
-	if (!pl || Arena_InQueue(pl)) {
-		return;
-	}
-	if (g_arenaQueueCount >= ARENA_MAXQUEUE) {
-		return;
-	}
-	for (int i = g_arenaQueueCount; i > 0i; i--) {
-		g_arenaQueue[i] = g_arenaQueue[i - 1i];
-	}
-	g_arenaQueue[0] = pl;
-	g_arenaQueueCount++;
-}
-
-static entity
-Arena_QueuePopFront(void)
-{
-	if (g_arenaQueueCount <= 0i) {
+	if (g_arena[match].QueueCount <= 0i) {
 		return (__NULL__);
 	}
-	entity result = g_arenaQueue[0];
-	for (int i = 1i; i < g_arenaQueueCount; i++) {
-		g_arenaQueue[i - 1i] = g_arenaQueue[i];
+	entity result = g_arena[match].Queue[0];
+	for (int i = 1i; i < g_arena[match].QueueCount; i++) {
+		g_arena[match].Queue[i - 1i] = g_arena[match].Queue[i];
 	}
-	g_arenaQueueCount--;
-	g_arenaQueue[g_arenaQueueCount] = __NULL__;
+	g_arena[match].QueueCount--;
+	g_arena[match].Queue[g_arena[match].QueueCount] = __NULL__;
 	return (result);
 }
 
 static void
-Arena_AssignSlot(entity pl, int slot)
+Arena_AssignSlot(int match, entity pl, int slot)
 {
-	Arena_QueueRemove(pl);
-	g_arenaCompetitor[slot] = pl;
-	Arena_SetPlayerState(pl, ARENASTATE_COMPETITOR);
+	Arena_QueueRemove(match, pl);
+	g_arena[match].Competitor[slot] = pl;
+	Arena_SetPlayerState(match, pl, ARENASTATE_COMPETITOR);
 }
 
 static void
-Arena_ReleaseSlot(entity pl)
+Arena_ReleaseSlot(int match, entity pl)
 {
-	int slot = Arena_SlotForPlayer(pl);
+	int slot = Arena_SlotForPlayer(match, pl);
 	if (slot >= 0i) {
-		g_arenaCompetitor[slot] = __NULL__;
+		g_arena[match].Competitor[slot] = __NULL__;
 	}
 }
 
 static void
-Arena_ClearMatchBookkeeping(void)
+Arena_ClearMatchBookkeeping(int match)
 {
-	g_arenaRound = 0;
-	g_arenaTiebreaker = false;
-	g_arenaSuddenNoTimer = false;
-	g_arenaMatchHasGoneLive = false;
-	g_arenaResult = ARENARESULT_NONE;
-	g_arenaWinnerSlot = 0;
-	g_arenaRoundResult = ARENARESULT_NONE;
-	g_arenaRoundWinnerSlot = 0;
+	g_arena[match].Round = 0;
+	g_arena[match].Tiebreaker = false;
+	g_arena[match].SuddenNoTimer = false;
+	g_arena[match].MatchHasGoneLive = false;
+	g_arena[match].Result = ARENARESULT_NONE;
+	g_arena[match].WinnerSlot = 0;
+	g_arena[match].RoundResult = ARENARESULT_NONE;
+	g_arena[match].RoundWinnerSlot = 0;
 	for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
-		g_arenaPoints[i] = 0i;
+		g_arena[match].Points[i] = 0i;
 	}
 }
 
@@ -284,50 +353,50 @@ Arena_ClearMatchBookkeeping(void)
  * Queries
  * ========================================================================= */
 int
-Arena_GetState(void)
+Arena_GetState(int match)
 {
-	return (g_arenaState);
+	return (g_arena[match].State);
 }
 
 int
-Arena_GetPlayerState(entity pl)
+Arena_GetPlayerState(int match, entity pl)
 {
-	return (Arena_PlayerState(pl));
+	return (Arena_PlayerState(match, pl));
 }
 
 int
-Arena_GetResult(void)
+Arena_GetResult(int match)
 {
-	return (g_arenaResult);
+	return (g_arena[match].Result);
 }
 
 int
-Arena_GetWinnerSlot(void)
+Arena_GetWinnerSlot(int match)
 {
-	return (g_arenaWinnerSlot);
+	return (g_arena[match].WinnerSlot);
 }
 
 entity
-Arena_CompetitorAt(int slot)
+Arena_CompetitorAt(int match, int slot)
 {
 	if (slot < 0i || slot >= ARENA_MAXSLOTS) {
 		return (__NULL__);
 	}
-	return (g_arenaCompetitor[slot]);
+	return (g_arena[match].Competitor[slot]);
 }
 
 int
-Arena_ReadyCount(void)
+Arena_ReadyCount(int match)
 {
-	return (g_arenaQueueCount);
+	return (g_arena[match].QueueCount);
 }
 
 int
-Arena_CompetitorCount(void)
+Arena_CompetitorCount(int match)
 {
 	int total = 0i;
 	for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
-		if (g_arenaCompetitor[i]) {
+		if (g_arena[match].Competitor[i]) {
 			total++;
 		}
 	}
@@ -335,10 +404,10 @@ Arena_CompetitorCount(void)
 }
 
 int
-Arena_SlotForPlayer(entity pl)
+Arena_SlotForPlayer(int match, entity pl)
 {
 	for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
-		if (g_arenaCompetitor[i] == pl) {
+		if (g_arena[match].Competitor[i] == pl) {
 			return (i);
 		}
 	}
@@ -346,9 +415,9 @@ Arena_SlotForPlayer(entity pl)
 }
 
 bool
-Arena_IsCompetitor(entity pl)
+Arena_IsCompetitor(int match, entity pl)
 {
-	return (Arena_SlotForPlayer(pl) != -1i);
+	return (Arena_SlotForPlayer(match, pl) != -1i);
 }
 
 /* =========================================================================
@@ -357,34 +426,42 @@ Arena_IsCompetitor(entity pl)
  * spectator — that give/destroy cycle leaves CSQC with half-built weapons.
  * ========================================================================= */
 
-void
-Arena_SpawnFreeplay(entity pl)
+/* Boss team membership is assigned only when promoting slot zero. */
+int Arena_WaitingTeam(int match)
 {
-	/* anchor on team 1 so TeleportToSpawn uses DM points, not intermission cam */
-	if (teams.Valid((int)pl.team) == false) {
-		ents.Input(pl, "SetTeam", "1", pl);
+	return g_arena[match].Shape == ARENASHAPE_BOSS ? 2 : 1;
+}
+
+void
+Arena_SpawnFreeplay(int match, entity pl)
+{
+	/* Keep waiting boss-mode players on the challenger side. */
+	if (teams.Valid((int)pl.team) == false || g_arena[match].Shape == ARENASHAPE_BOSS) {
+		ents.Input(pl, "SetTeam", itos(Arena_WaitingTeam(match)), pl);
 	}
 
 	/* Same class policy as Arena_SpawnCompetitor — do not clobber a hero pick
 	 * with player_mp (that made every selection look like the team default). */
-	if (STRING_SET(g_arenaSpawnClass)) {
-		ents.ChangeToClass(pl, g_arenaSpawnClass);
+	if (STRING_SET(g_arena[match].SpawnClass)) {
+		ents.ChangeToClass(pl, g_arena[match].SpawnClass);
 	} else {
 		ents.ChangeToClass(pl, Hero_ResolveSpawnHero(pl));
 	}
+	/* Warmup bodies are reused too: nothing drained in free play carries. */
+	Arena_RefillVitals(pl);
 
 	game.TeleportToSpawnClass(pl, "info_player_deathmatch");
 }
 
 void
-Arena_EnsureFreeplay(entity pl)
+Arena_EnsureFreeplay(int match, entity pl)
 {
 	string heroID;
 
-	if (g_arenaState != ARENA_WARMUP) {
+	if (g_arena[match].State != ARENA_WARMUP) {
 		return;
 	}
-	if (Arena_PlayerState(pl) == ARENASTATE_SPECTATOR || pl.team == TEAM_SPECTATOR) {
+	if (Arena_PlayerState(match, pl) == ARENASTATE_SPECTATOR || pl.team == TEAM_SPECTATOR) {
 		return;
 	}
 	if (STRING_SET(userinfo.GetString(pl, "*hero")) == false) {
@@ -393,36 +470,68 @@ Arena_EnsureFreeplay(entity pl)
 
 	heroID = Hero_ResolveSpawnHero(pl);
 	if (is.Alive(pl) && pl.classname == heroID) {
+		/* Already the right hero: readying up still resets health and ammo. */
+		Arena_RefillVitals(pl);
 		return;
 	}
 
-	Arena_SpawnFreeplay(pl);
+	Arena_SpawnFreeplay(match, pl);
+}
+
+/* A surviving competitor is already alive in the right hero class, so the
+ * class change only re-runs MakePlayer, which keeps a living player's health.
+ * Every round starts from a full bar. */
+static void
+Arena_RefillVitals(entity pl)
+{
+	if (pl.max_health <= 0) {
+		return;
+	}
+	ents.Input(pl, "SetHealth", ftos(pl.max_health), pl);
+	ents.Input(pl, "SetArmor", "0", pl);
+	/* Same-hero respawns keep the weapon entities, and with them a drained clip. */
+	ents.Input(pl, "RefillWeapons", "", pl);
 }
 
 void
-Arena_SpawnCompetitor(entity pl, int slot)
+Arena_SpawnCompetitor(int match, entity pl, int slot)
 {
-	int teamNum;
-
-	if (g_arenaShape == ARENASHAPE_1V1) {
-		teamNum = slot + 1i;
-	} else {
-		teamNum = (slot < (g_arenaSlotCount / 2i)) ? 1i : 2i;
-	}
+	int teamNum = Arena_TeamForSlot(match, slot);
+	string spawnClass = g_arenaHook_SpawnClass ? g_arenaHook_SpawnClass(match, pl, slot) : "";
 
 	ents.Input(pl, "SetTeam", itos(teamNum), pl);
 
-	if (STRING_SET(g_arenaSpawnClass)) {
-		ents.ChangeToClass(pl, g_arenaSpawnClass);
+	if (STRING_SET(spawnClass)) {
+		ents.ChangeToClass(pl, spawnClass);
+	} else if (STRING_SET(g_arena[match].SpawnClass)) {
+		ents.ChangeToClass(pl, g_arena[match].SpawnClass);
 	} else {
 		ents.ChangeToClass(pl, Hero_ResolveSpawnHero(pl));
 	}
+	Arena_RefillVitals(pl);
 
-	game.TeleportToSpawn(pl);
+	string spawnPoint = g_arenaHook_SpawnPoint ? g_arenaHook_SpawnPoint(match, slot) : "";
+	if (STRING_SET(spawnPoint)) game.TeleportToSpawnClass(pl, spawnPoint);
+	else game.TeleportToSpawn(pl);
+}
+
+void Arena_SetMatchReadyHook(void(int) matchReady)
+{
+	g_arenaHook_MatchReady = matchReady;
+}
+
+void Arena_SetSpawnPointHook(string(int, int) spawnPoint)
+{
+	g_arenaHook_SpawnPoint = spawnPoint;
+}
+
+void Arena_SetSpawnClassHook(string(int, entity, int) spawnClass)
+{
+	g_arenaHook_SpawnClass = spawnClass;
 }
 
 void
-Arena_SpawnWaitingView(entity pl)
+Arena_SpawnWaitingView(int match, entity pl)
 {
 	float savedTeam = pl.team;
 
@@ -440,21 +549,22 @@ Arena_SpawnWaitingView(entity pl)
 
 	ents.Input(pl, "Spectate", "", pl);
 
-	if (teams.Valid((int)savedTeam) == false) {
-		savedTeam = 1;
+	if (teams.Valid((int)savedTeam) == false
+		|| (g_arena[match].Shape == ARENASHAPE_BOSS && !Arena_IsCompetitor(match, pl))) {
+		savedTeam = Arena_WaitingTeam(match);
 	}
 	ents.Input(pl, "SetTeam", itos((int)savedTeam), pl);
 	game.TeleportToSpawnClass(pl, "info_intermission");
 }
 
 void
-Arena_DemoteToFakeSpec(entity pl)
+Arena_DemoteToFakeSpec(int match, entity pl)
 {
 	ents.Input(pl, "Spectate", "", world);
 }
 
 static void
-Arena_MakePureSpectator(entity pl)
+Arena_MakePureSpectator(int match, entity pl)
 {
 	game.MakePureSpectator(pl);
 	game.TeleportToSpawn(pl);
@@ -464,17 +574,18 @@ Arena_MakePureSpectator(entity pl)
  * Broadcast — after completed semantic mutations, plus throttled refresh
  * ========================================================================= */
 static void
-Arena_CenterprintAll(string msg)
+Arena_CenterprintAll(int match, string msg)
 {
 	for (entity p = world; (p = next.Player(p));) {
+		if (Arena_PlayerMatch(p) != match) continue;
 		centerprint(p, msg);
 	}
 }
 
 static string
-Arena_StateName(void)
+Arena_StateName(int match)
 {
-	switch (g_arenaState) {
+	switch (g_arena[match].State) {
 	case ARENA_WARMUP:
 		return ("WARMUP");
 	case ARENA_COUNTDOWN:
@@ -492,7 +603,7 @@ Arena_StateName(void)
 }
 
 static string
-Arena_ResultName(int result)
+Arena_ResultName(int match, int result)
 {
 	switch (result) {
 	case ARENARESULT_WIN:
@@ -506,7 +617,7 @@ Arena_ResultName(int result)
 }
 
 static string
-Arena_HeroIDs(void)
+Arena_HeroIDs(int match)
 {
 	string result = "";
 	int total = teams.TotalClasses(1);
@@ -521,55 +632,90 @@ Arena_HeroIDs(void)
 	return (result);
 }
 
-void
-Arena_BroadcastState(void)
+void Arena_Publish(int match, string key, string value)
 {
-	serverinfo.SetString("arena_state", Arena_StateName());
-	serverinfo.SetString("arena_round", sprintf("Round %i / %i", g_arenaRound, g_arenaRoundLimit));
-	serverinfo.SetInteger("arena_ready", g_arenaQueueCount);
-	serverinfo.SetString("arena_heroes", Arena_HeroIDs());
-	serverinfo.SetInteger("arena_score1", g_arenaPoints[0]);
-	serverinfo.SetInteger("arena_score2", g_arenaPoints[1]);
-	serverinfo.SetString("arena_result", Arena_ResultName(g_arenaResult));
-	serverinfo.SetInteger("arena_winner", g_arenaWinnerSlot);
-
-	for (int i = 0i; i < 2i; i++) {
-		entity c = g_arenaCompetitor[i];
-		string slotKey = sprintf("arena_p%i", i + 1i);
-		string nameKey = sprintf("arena_name%i", i + 1i);
-
-		if (c) {
-			serverinfo.SetString(slotKey, sprintf("%s (%i)", c.netname, g_arenaPoints[i]));
-			serverinfo.SetString(nameKey, c.netname);
-			c.frags = (float)g_arenaPoints[i];
-		} else {
-			serverinfo.SetString(slotKey, "");
-			serverinfo.SetString(nameKey, "");
-		}
-	}
+    if (!g_parallelPlay) { serverinfo.SetString(key, value); return; }
+    for (entity viewer = world; (viewer = nextent(viewer));) {
+        if (is.Client(viewer) && Arena_PlayerMatch(viewer) == match)
+            userinfo.SetString(viewer, strcat("*pp_", key), value);
+    }
 }
 
-static void
-Arena_BroadcastThrottled(void)
+void Arena_BroadcastState(int match)
 {
-	if (g_arenaNextBroadcast > time) {
+    /* Ahead of the state, so a client going live never reads the last match's track. */
+    Arena_Publish(match, "arena_music", itos(g_arena[match].MusicSerial));
+    Arena_Publish(match, "arena_state", Arena_StateName(match));
+    Arena_Publish(match, "arena_countdown", g_arena[match].State == ARENA_COUNTDOWN
+        ? itos(max(0i, g_arena[match].CountdownLast)) : "0");
+    Arena_Publish(match, "arena_countdown_step", ftos(max(0.05f, Arena_CountdownStep(match))));
+    if (Arena_RoundWinLimit() > 0i)
+        Arena_Publish(match, "arena_round", sprintf("Round %i - First to %i", g_arena[match].Round, Arena_RoundWinLimit()));
+    else
+        Arena_Publish(match, "arena_round", sprintf("Round %i / %i", g_arena[match].Round, g_arena[match].RoundLimit));
+    Arena_Publish(match, "arena_ready", itos(g_arena[match].QueueCount));
+    Arena_Publish(match, "arena_heroes", Arena_HeroIDs(match));
+    Arena_Publish(match, "arena_result", Arena_ResultName(match, g_arena[match].Result));
+    Arena_Publish(match, "arena_winner", itos(g_arena[match].WinnerSlot));
+    Arena_Publish(match, "arena_minready", itos(g_arena[match].MinReady));
+    for (int i = 0; i < g_arena[match].SlotCount; i++) {
+        entity c = g_arena[match].Competitor[i];
+        if (c) c.frags = (float)g_arena[match].Points[i];
+    }
+    for (int side = 0; side < 2; side++) {
+        int slot = g_arena[match].Shape == ARENASHAPE_2V2 ? side * 2 : side;
+        entity competitor = g_arena[match].Competitor[slot];
+        string label = competitor ? competitor.netname : "";
+        string roster = label;
+        if (g_arena[match].Shape == ARENASHAPE_2V2) {
+            label = side == 0 ? "BLUE TEAM" : "RED TEAM";
+            entity mate = g_arena[match].Competitor[slot + 1];
+            roster = strcat(competitor ? competitor.netname : "Waiting", " + ", mate ? mate.netname : "Waiting");
+        }
+        if (g_arena[match].Shape == ARENASHAPE_BOSS) {
+            label = side == 0 ? "ARCHSTILETTO" : "CHALLENGERS";
+            if (side == 1) {
+                roster = "";
+                for (int j = 1; j < g_arena[match].SlotCount; j++) {
+                    entity challenger = g_arena[match].Competitor[j];
+                    if (challenger) roster = strcat(roster, STRING_SET(roster) ? " + " : "", challenger.netname);
+                }
+            }
+        }
+        Arena_Publish(match, sprintf("arena_score%i", side + 1i), itos(g_arena[match].Points[slot]));
+        Arena_Publish(match, sprintf("arena_name%i", side + 1i), label);
+        Arena_Publish(match, sprintf("arena_p%i", side + 1i), sprintf("%s (%i)", roster, g_arena[match].Points[slot]));
+        /* Scoreboard vitals come straight from the authoritative competitor
+         * slot.  CSQC player entities can be absent/stale for remote players,
+         * especially across spectating/parallel-play visibility changes. */
+        Arena_Publish(match, sprintf("arena_health%i", side + 1i),
+            competitor ? ftos(max(0, competitor.health)) : "0");
+        Arena_Publish(match, sprintf("arena_healthmax%i", side + 1i),
+            competitor ? ftos(max(1, competitor.max_health)) : "1");
+    }
+}
+
+void
+Arena_BroadcastThrottled(int match)
+{
+	if (g_arena[match].NextBroadcast > time) {
 		return;
 	}
-	g_arenaNextBroadcast = time + 0.5f;
-	Arena_BroadcastState();
+	g_arena[match].NextBroadcast = time + 0.5f;
+	Arena_BroadcastState(match);
 }
 
 /* =========================================================================
  * Invariants
  * ========================================================================= */
 static void
-Arena_InvariantFail(string msg)
+Arena_InvariantFail(int match, string msg)
 {
 	print(sprintf("Arena invariant: %s\n", msg));
 }
 
 static void
-Arena_ValidateInvariants(void)
+Arena_ValidateInvariants(int match)
 {
 	int i;
 	int j;
@@ -584,89 +730,90 @@ Arena_ValidateInvariants(void)
 		return;
 	}
 
-	for (i = 0i; i < g_arenaQueueCount; i++) {
-		if (!g_arenaQueue[i]) {
-			Arena_InvariantFail("null queue entry");
+	for (i = 0i; i < g_arena[match].QueueCount; i++) {
+		if (!g_arena[match].Queue[i]) {
+			Arena_InvariantFail(match, "null queue entry");
 			continue;
 		}
-		for (j = i + 1i; j < g_arenaQueueCount; j++) {
-			if (g_arenaQueue[i] == g_arenaQueue[j]) {
-				Arena_InvariantFail("duplicate queue entry");
+		for (j = i + 1i; j < g_arena[match].QueueCount; j++) {
+			if (g_arena[match].Queue[i] == g_arena[match].Queue[j]) {
+				Arena_InvariantFail(match, "duplicate queue entry");
 			}
 		}
-		if (Arena_SlotForPlayer(g_arenaQueue[i]) >= 0i) {
-			Arena_InvariantFail("queued player is also competing");
+		if (Arena_SlotForPlayer(match, g_arena[match].Queue[i]) >= 0i) {
+			Arena_InvariantFail(match, "queued player is also competing");
 		}
-		if (Arena_PlayerState(g_arenaQueue[i]) != ARENASTATE_READY) {
-			Arena_InvariantFail("queue/player-state disagreement");
+		if (Arena_PlayerState(match, g_arena[match].Queue[i]) != ARENASTATE_READY) {
+			Arena_InvariantFail(match, "queue/player-state disagreement");
 		}
 	}
 
 	for (pl = world; (pl = next.Player(pl));) {
-		st = Arena_PlayerState(pl);
-		inQ = Arena_InQueue(pl);
+		if (Arena_PlayerMatch(pl) != match) continue;
+		st = Arena_PlayerState(match, pl);
+		inQ = Arena_InQueue(match, pl);
 		slotsForPlayer = 0i;
 		for (i = 0i; i < ARENA_MAXSLOTS; i++) {
-			if (g_arenaCompetitor[i] == pl) {
+			if (g_arena[match].Competitor[i] == pl) {
 				slotsForPlayer++;
 			}
 		}
 
 		if (st == ARENASTATE_READY) {
 			if (inQ == false) {
-				Arena_InvariantFail("READY player not in queue");
+				Arena_InvariantFail(match, "READY player not in queue");
 			}
 			if (slotsForPlayer != 0i) {
-				Arena_InvariantFail("READY player occupies a competitor slot");
+				Arena_InvariantFail(match, "READY player occupies a competitor slot");
 			}
 		} else if (st == ARENASTATE_COMPETITOR) {
 			if (inQ) {
-				Arena_InvariantFail("COMPETITOR is also queued");
+				Arena_InvariantFail(match, "COMPETITOR is also queued");
 			}
 			if (slotsForPlayer != 1i) {
-				Arena_InvariantFail("COMPETITOR without exactly one slot");
+				Arena_InvariantFail(match, "COMPETITOR without exactly one slot");
 			}
 		} else {
 			if (inQ) {
-				Arena_InvariantFail("non-READY player is queued");
+				Arena_InvariantFail(match, "non-READY player is queued");
 			}
 			if (slotsForPlayer != 0i) {
-				Arena_InvariantFail("non-competitor occupying a slot");
+				Arena_InvariantFail(match, "non-competitor occupying a slot");
 			}
 		}
 	}
 
 	occupied = 0i;
 	for (i = 0i; i < ARENA_MAXSLOTS; i++) {
-		if (!g_arenaCompetitor[i]) {
+		if (!g_arena[match].Competitor[i]) {
 			continue;
 		}
 		occupied++;
-		if (Arena_PlayerState(g_arenaCompetitor[i]) != ARENASTATE_COMPETITOR) {
-			Arena_InvariantFail("non-competitor occupying a slot");
+		if (Arena_PlayerState(match, g_arena[match].Competitor[i]) != ARENASTATE_COMPETITOR) {
+			Arena_InvariantFail(match, "non-competitor occupying a slot");
 		}
 	}
 
-	needsRoster = (g_arenaState == ARENA_COUNTDOWN || g_arenaState == ARENA_LIVE
-		|| g_arenaState == ARENA_SUDDEN_DEATH || g_arenaState == ARENA_ROUND_END);
+	needsRoster = (g_arena[match].State == ARENA_COUNTDOWN || g_arena[match].State == ARENA_LIVE
+		|| g_arena[match].State == ARENA_SUDDEN_DEATH || g_arena[match].State == ARENA_ROUND_END);
 	if (needsRoster) {
-		if (occupied != g_arenaSlotCount) {
-			Arena_InvariantFail("invalid competitor roster during active match");
+		if (occupied != g_arena[match].SlotCount) {
+			Arena_InvariantFail(match, "invalid competitor roster during active match");
 		}
-		for (i = 0i; i < g_arenaSlotCount; i++) {
-			if (!g_arenaCompetitor[i]) {
-				Arena_InvariantFail("null competitor in required roster");
+		for (i = 0i; i < g_arena[match].SlotCount; i++) {
+			if (!g_arena[match].Competitor[i]) {
+				Arena_InvariantFail(match, "null competitor in required roster");
 			}
 		}
 	}
 }
 
 /* =========================================================================
- * State machine — Arena_Transition is the only writer of g_arenaState /
- * g_arenaStateTime.
+ * State machine — Arena_Transition is the only writer of g_arena[match].State /
+ * g_arena[match].StateTime.
  * ========================================================================= */
 static bool
-Arena_TransitionAllowed(int from, int to)
+Arena_TransitionAllowed(int match, int from, int to)
 {
 	if (from == to && to == ARENA_WARMUP) {
 		return (true);
@@ -692,200 +839,248 @@ Arena_TransitionAllowed(int from, int to)
 }
 
 static void
-Arena_ExitState(int oldState)
+Arena_ExitState(int match, int oldState)
 {
 	switch (oldState) {
 	case ARENA_COUNTDOWN:
-		g_arenaCountdownLast = -1i;
+		/* Release the saved roster even if cancellation already cleared slots. */
+		for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
+			entity pl = g_arena[match].CountdownFrozen[i];
+			if (pl && pl.movetype == MOVETYPE_NONE) {
+				pl.movetype = g_arena[match].CountdownMoveType[i];
+				pl.velocity = [0, 0, 0];
+			}
+			g_arena[match].CountdownFrozen[i] = __NULL__;
+		}
+		g_arena[match].CountdownLast = -1i;
 		break;
 	}
 }
 
 static void
-Arena_SetupRound(void)
+Arena_SetupRound(int match)
 {
+	if (g_parallelPlay) parallel.Reset(match);
 	for (entity p = world; (p = next.Player(p));) {
-		if (Arena_IsCompetitor(p)) {
+		if (Arena_PlayerMatch(p) != match) continue;
+		if (Arena_IsCompetitor(match, p)) {
 			continue;
 		}
-		if (Arena_PlayerState(p) == ARENASTATE_SPECTATOR || p.team == TEAM_SPECTATOR) {
+		if (Arena_PlayerState(match, p) == ARENASTATE_SPECTATOR || p.team == TEAM_SPECTATOR) {
 			continue;
 		}
-		Arena_DemoteToFakeSpec(p);
+		Arena_DemoteToFakeSpec(match, p);
 	}
 
 	for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
-		if (g_arenaCompetitor[i]) {
-			Arena_SpawnCompetitor(g_arenaCompetitor[i], i);
+		if (g_arena[match].Competitor[i]) {
+			Arena_SpawnCompetitor(match, g_arena[match].Competitor[i], i);
 		}
 	}
 
-	g_arenaSuddenNoTimer = false;
-	g_arenaLiveSince = time;
-	g_arenaRoundDeadline = time + autocvar_arena_roundTime;
+	g_arena[match].SuddenNoTimer = false;
+	g_arena[match].LiveSince = time;
+	g_arena[match].RoundDeadline = time + Arena_RoundTime(match);
+}
+
+/* Clients map this onto the shared match playlist, so a match hears one track. */
+static void
+Arena_NextMusic(int match)
+{
+	g_arena[match].MusicSerial = (int)floor(random() * 32768.0f);
 }
 
 static float
-Arena_CountdownDuration(void)
+Arena_CountdownDuration(int match)
 {
-	if (g_arenaMatchHasGoneLive && g_arenaRoundCountdownTime > 0.0f) {
-		return (g_arenaRoundCountdownTime);
+	if (g_arena[match].Shape == ARENASHAPE_BOSS) return 5.0f;
+	if (g_arena[match].MatchHasGoneLive && g_arena[match].RoundCountdownTime > 0.0f) {
+		return (g_arena[match].RoundCountdownTime);
 	}
 	return (autocvar_arena_countdownTime);
 }
 
 static float
-Arena_CountdownStep(void)
+Arena_CountdownStep(int match)
 {
-	if (g_arenaMatchHasGoneLive && g_arenaRoundCountdownStep > 0.0f) {
-		return (g_arenaRoundCountdownStep);
+	if (g_arena[match].Shape == ARENASHAPE_BOSS) return 1.0f;
+	if (g_arena[match].MatchHasGoneLive && g_arena[match].RoundCountdownStep > 0.0f) {
+		return (g_arena[match].RoundCountdownStep);
 	}
 	return (1.0f);
 }
 
 static void
-Arena_EnterState(int newState, int oldState)
+Arena_EnterState(int match, int newState, int oldState)
 {
 	bool wasLive;
 
 	switch (newState) {
 	case ARENA_WARMUP:
-		Arena_ClearMatchBookkeeping();
+		Arena_ClearMatchBookkeeping(match);
 		for (entity p = world; (p = next.Player(p));) {
-			if (Arena_PlayerState(p) == ARENASTATE_SPECTATOR) {
+		if (Arena_PlayerMatch(p) != match) continue;
+			if (Arena_PlayerState(match, p) == ARENASTATE_SPECTATOR) {
 				continue;
 			}
 			if (p.team == TEAM_SPECTATOR) {
 				continue;
 			}
-			if (Arena_PlayerState(p) == ARENASTATE_READY) {
-				Arena_SpawnFreeplay(p);
+			if (Arena_PlayerState(match, p) == ARENASTATE_READY) {
+				Arena_SpawnFreeplay(match, p);
 			} else {
-				Arena_SpawnWaitingView(p);
+				Arena_SpawnWaitingView(match, p);
 			}
 		}
 		break;
 
 	case ARENA_COUNTDOWN:
-		g_arenaDeadline = time + Arena_CountdownDuration();
-		g_arenaCountdownLast = -1i;
+		g_arena[match].Deadline = time + Arena_CountdownDuration(match);
+		if (g_arena[match].Shape == ARENASHAPE_BOSS) {
+			/* Reset once, reveal the boss for three seconds, then count down. */
+			Arena_SetupRound(match);
+			g_arena[match].Deadline += 3.0f;
+			for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
+				entity pl = g_arena[match].Competitor[i];
+				if (!pl) continue;
+				g_arena[match].CountdownFrozen[i] = pl;
+				g_arena[match].CountdownMoveType[i] = pl.movetype;
+				pl.velocity = [0, 0, 0];
+				pl.movetype = MOVETYPE_NONE;
+			}
+		}
+		g_arena[match].CountdownLast = -1i;
 		break;
 
 	case ARENA_LIVE:
-		wasLive = g_arenaMatchHasGoneLive;
-		g_arenaMatchHasGoneLive = true;
-		Arena_SetupRound();
-		if (g_arenaHook_RoundStart) {
-			g_arenaHook_RoundStart();
+		wasLive = g_arena[match].MatchHasGoneLive;
+		g_arena[match].MatchHasGoneLive = true;
+		if (!wasLive) {
+			Arena_NextMusic(match);
 		}
-		Arena_CenterprintAll("FIGHT!");
+		if (!wasLive && g_arena[match].Promo == ARENAPROMO_ROTATE) {
+			g_arena[match].PromotionTurn++;
+			userinfo.SetInteger(g_arena[match].Competitor[0], "*arena_turn", g_arena[match].PromotionTurn);
+		}
+		if (g_arena[match].Shape != ARENASHAPE_BOSS) Arena_SetupRound(match);
+		g_arena[match].LiveSince = time;
+		g_arena[match].RoundDeadline = time + Arena_RoundTime(match);
+		if (g_arenaHook_RoundStart) {
+			g_arenaHook_RoundStart(match);
+		}
+		Arena_CenterprintAll(match, "FIGHT!");
 		if (wasLive) {
-			sound(world, 4, "common/countdown-end-mini.ogg", 0.7f, 0.0f);
+			Arena_PlaySound(match, "common/countdown-end-mini.ogg");
 		} else {
-			sound(world, 4, "common/countdown-end.ogg", 0.7f, 0.0f);
+			Arena_PlaySound(match, "common/countdown-end.ogg");
 		}
 		break;
 
 	case ARENA_SUDDEN_DEATH:
 		if (oldState == ARENA_COUNTDOWN) {
-			g_arenaMatchHasGoneLive = true;
-			Arena_SetupRound();
-			g_arenaSuddenNoTimer = true;
+			if (!g_arena[match].MatchHasGoneLive) {
+				Arena_NextMusic(match);
+			}
+			g_arena[match].MatchHasGoneLive = true;
+			if (g_arena[match].Shape != ARENASHAPE_BOSS) Arena_SetupRound(match);
+			g_arena[match].LiveSince = time;
+			g_arena[match].RoundDeadline = time + Arena_RoundTime(match);
+			g_arena[match].SuddenNoTimer = true;
 			if (g_arenaHook_RoundStart) {
-				g_arenaHook_RoundStart();
+				g_arenaHook_RoundStart(match);
 			}
 		}
 		if (g_arenaHook_SuddenDeath) {
-			g_arenaHook_SuddenDeath();
+			g_arenaHook_SuddenDeath(match);
 		}
-		Arena_CenterprintAll("SUDDEN DEATH");
+		Arena_CenterprintAll(match, "SUDDEN DEATH");
 		break;
 
 	case ARENA_ROUND_END:
-		g_arenaDeadline = time + autocvar_arena_roundEndTime;
+		g_arena[match].Deadline = time + autocvar_arena_roundEndTime;
 		break;
 
 	case ARENA_MATCH_END:
-		g_arenaDeadline = time + autocvar_arena_matchEndTime;
-		if (g_arenaResult == ARENARESULT_VOID) {
-			Arena_CenterprintAll("MATCH ENDED - NO RESULT");
-		} else if (g_arenaResult == ARENARESULT_DRAW) {
-			Arena_CenterprintAll("MATCH DRAW");
-		} else if (g_arenaWinnerSlot > 0i && g_arenaCompetitor[g_arenaWinnerSlot - 1i]) {
-			Arena_CenterprintAll(sprintf("%s ^7WINS THE MATCH",
-				g_arenaCompetitor[g_arenaWinnerSlot - 1i].netname));
+		g_arena[match].Deadline = time + autocvar_arena_matchEndTime;
+		if (g_arena[match].Result == ARENARESULT_VOID) {
+			Arena_CenterprintAll(match, "MATCH ENDED - NO RESULT");
+		} else if (g_arena[match].Result == ARENARESULT_DRAW) {
+			Arena_CenterprintAll(match, "MATCH DRAW");
+		} else if (g_arena[match].WinnerSlot > 0i && g_arena[match].Competitor[g_arena[match].WinnerSlot - 1i]) {
+			Arena_CenterprintAll(match, sprintf("%s ^7WINS THE MATCH",
+				Arena_WinnerName(match, g_arena[match].WinnerSlot - 1i)));
 		}
 		break;
 	}
 }
 
 static void
-Arena_Transition(int newState, int reason)
+Arena_Transition(int match, int newState, int reason)
 {
-	int oldState = g_arenaState;
+	int oldState = g_arena[match].State;
 
-	if (Arena_TransitionAllowed(oldState, newState) == false) {
+	if (Arena_TransitionAllowed(match, oldState, newState) == false) {
 		print(sprintf("Arena: illegal transition %i -> %i (reason %i)\n",
 			oldState, newState, reason));
 		return;
 	}
 
-	Arena_ExitState(oldState);
+	Arena_ExitState(match, oldState);
 
-	g_arenaTransitionFrom = oldState;
-	g_arenaState = newState;
-	g_arenaStateTime = time;
-	g_arenaLastReason = reason;
+	g_arena[match].TransitionFrom = oldState;
+	g_arena[match].State = newState;
+	g_arena[match].StateTime = time;
+	g_arena[match].LastReason = reason;
 
-	Arena_EnterState(newState, oldState);
-	Arena_ValidateInvariants();
-	Arena_BroadcastState();
+	Arena_EnterState(match, newState, oldState);
+	Arena_ValidateInvariants(match);
+	Arena_BroadcastState(match);
 }
 
 static void
-Arena_CancelPendingMatchup(int reason)
+Arena_CancelPendingMatchup(int match, int reason)
 {
 	int i;
 	entity c;
 
-	for (i = g_arenaSlotCount - 1i; i >= 0i; i--) {
-		c = g_arenaCompetitor[i];
-		g_arenaCompetitor[i] = __NULL__;
+	for (i = g_arena[match].SlotCount - 1i; i >= 0i; i--) {
+		c = g_arena[match].Competitor[i];
+		g_arena[match].Competitor[i] = __NULL__;
 		if (c) {
-			Arena_SetPlayerState(c, ARENASTATE_READY);
-			Arena_QueuePushFront(c);
+			Arena_SetPlayerState(match, c, ARENASTATE_READY);
+			Arena_QueuePushFront(match, c);
 		}
 	}
 
-	Arena_ClearMatchBookkeeping();
-	Arena_Transition(ARENA_WARMUP, reason);
+	Arena_ClearMatchBookkeeping(match);
+	Arena_Transition(match, ARENA_WARMUP, reason);
 }
 
 static void
-Arena_VoidMatch(int reason)
+Arena_VoidMatch(int match, int reason)
 {
-	g_arenaResult = ARENARESULT_VOID;
-	g_arenaWinnerSlot = 0;
-	Arena_Transition(ARENA_MATCH_END, reason);
+	g_arena[match].Result = ARENARESULT_VOID;
+	g_arena[match].WinnerSlot = 0;
+	Arena_Transition(match, ARENA_MATCH_END, reason);
 }
 
 static void
-Arena_HandleCompetitorDeparture(int reason)
+Arena_HandleCompetitorDeparture(int match, int reason)
 {
-	switch (g_arenaState) {
+	switch (g_arena[match].State) {
 	case ARENA_WARMUP:
 		break;
 	case ARENA_COUNTDOWN:
-		if (g_arenaMatchHasGoneLive == false) {
-			Arena_CancelPendingMatchup(reason);
+		if (g_arena[match].MatchHasGoneLive == false) {
+			Arena_CancelPendingMatchup(match, reason);
 		} else {
-			Arena_VoidMatch(reason);
+			Arena_VoidMatch(match, reason);
 		}
 		break;
 	case ARENA_LIVE:
 	case ARENA_SUDDEN_DEATH:
 	case ARENA_ROUND_END:
-		Arena_VoidMatch(reason);
+		Arena_VoidMatch(match, reason);
 		break;
 	case ARENA_MATCH_END:
 		break;
@@ -893,25 +1088,31 @@ Arena_HandleCompetitorDeparture(int reason)
 }
 
 static void
-Arena_ApplyParticipationShell(entity pl, int oldState, int newState)
+Arena_ApplyParticipationShell(int match, entity pl, int oldState, int newState)
 {
 	if (newState == ARENASTATE_READY) {
+		/* The round roster is fixed at countdown. Ready-up cannot leave an
+		 * outsider's freeplay body alive in an ongoing match. */
+		if (g_arena[match].State != ARENA_WARMUP && !Arena_IsCompetitor(match, pl)) {
+			Arena_DemoteToFakeSpec(match, pl);
+			return;
+		}
 		if (pl.team == TEAM_SPECTATOR || oldState == ARENASTATE_SPECTATOR) {
-			if (g_arenaState == ARENA_WARMUP) {
-				Arena_SpawnFreeplay(pl);
+			if (g_arena[match].State == ARENA_WARMUP) {
+				Arena_SpawnFreeplay(match, pl);
 			} else {
-				Arena_DemoteToFakeSpec(pl);
+				Arena_DemoteToFakeSpec(match, pl);
 			}
 		} else {
-			Arena_EnsureFreeplay(pl);
+			Arena_EnsureFreeplay(match, pl);
 		}
 	} else if (newState == ARENASTATE_SPECTATOR) {
-		Arena_MakePureSpectator(pl);
+		Arena_MakePureSpectator(match, pl);
 	}
 }
 
 void
-Arena_ChangeParticipation(entity pl, int newState, int reason)
+Arena_ChangeParticipation(int match, entity pl, int newState, int reason)
 {
 	int oldState;
 	int savedLife;
@@ -923,8 +1124,8 @@ Arena_ChangeParticipation(entity pl, int newState, int reason)
 		return;
 	}
 
-	oldState = Arena_PlayerState(pl);
-	wasCompetitor = (oldState == ARENASTATE_COMPETITOR) || Arena_IsCompetitor(pl);
+	oldState = Arena_PlayerState(match, pl);
+	wasCompetitor = (oldState == ARENASTATE_COMPETITOR) || Arena_IsCompetitor(match, pl);
 	skipShell = (reason == ARENAREASON_DISCONNECT);
 
 	/* competitors keep their slot until a real departure, not a ready-up */
@@ -932,50 +1133,54 @@ Arena_ChangeParticipation(entity pl, int newState, int reason)
 		return;
 	}
 
-	Arena_QueueRemove(pl);
+	Arena_QueueRemove(match, pl);
 	if (wasCompetitor && newState != ARENASTATE_COMPETITOR) {
-		Arena_ReleaseSlot(pl);
+		Arena_ReleaseSlot(match, pl);
 	}
 
-	Arena_SetPlayerState(pl, newState);
+	Arena_SetPlayerState(match, pl, newState);
 
 	if (newState == ARENASTATE_READY) {
-		Arena_QueueAppend(pl);
+		Arena_QueueAppend(match, pl);
+		/* Rejoining during a match-end delay keeps a temporary spectator body,
+		 * but must restore the internal team before promotion examines the queue. */
+		if (pl.team == TEAM_SPECTATOR || g_arena[match].Shape == ARENASHAPE_BOSS)
+			ents.Input(pl, "SetTeam", itos(Arena_WaitingTeam(match)), pl);
 	}
 
 	/* Spectate must own the pure-spec shell before a cancel transition:
 	 * WARMUP entry skips SPECTATOR players and would otherwise leave them
 	 * on a competitor/freeplay body. */
 	if (skipShell == false && newState == ARENASTATE_SPECTATOR) {
-		Arena_MakePureSpectator(pl);
+		Arena_MakePureSpectator(match, pl);
 	}
 
-	savedLife = g_arenaState;
+	savedLife = g_arena[match].State;
 	if (wasCompetitor && newState != ARENASTATE_COMPETITOR) {
-		Arena_HandleCompetitorDeparture(reason);
+		Arena_HandleCompetitorDeparture(match, reason);
 	}
-	transitioned = (g_arenaState != savedLife);
+	transitioned = (g_arena[match].State != savedLife);
 
 	if (skipShell == false && transitioned == false && newState != ARENASTATE_SPECTATOR) {
-		Arena_ApplyParticipationShell(pl, oldState, newState);
+		Arena_ApplyParticipationShell(match, pl, oldState, newState);
 	}
 
-	Arena_ValidateInvariants();
-	Arena_BroadcastState();
+	Arena_ValidateInvariants(match);
+	Arena_BroadcastState(match);
 }
 
 /* =========================================================================
  * Semantic match operations
  * ========================================================================= */
 static int
-Arena_DefaultRoundTest(void)
+Arena_DefaultRoundTest(int match)
 {
 	int occupied = 0i;
 	int aliveCount = 0i;
 	int aliveSlot = 0i;
 
 	for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
-		entity c = g_arenaCompetitor[i];
+		entity c = g_arena[match].Competitor[i];
 		if (!c) {
 			continue;
 		}
@@ -1002,61 +1207,88 @@ Arena_DefaultRoundTest(void)
 }
 
 static int
-Arena_EvaluateRound(void)
+Arena_EvaluateRound(int match)
 {
 	if (g_arenaHook_RoundWinTest) {
-		return (g_arenaHook_RoundWinTest());
+		return (g_arenaHook_RoundWinTest(match));
 	}
-	return (Arena_DefaultRoundTest());
+	return (Arena_DefaultRoundTest(match));
+}
+
+/* Scores and winner-stays operate on sides for 2v2, on slots for Duel. */
+int Arena_TeamForSlot(int match, int slot)
+{
+	if (g_arena[match].Shape == ARENASHAPE_1V1) return slot + 1;
+	if (g_arena[match].Shape == ARENASHAPE_BOSS) return slot == 0 ? 1 : 2;
+	return slot < g_arena[match].SlotCount / 2 ? 1 : 2;
+}
+
+bool Arena_SlotsShareScore(int match, int first, int second)
+{
+	if (g_arena[match].Shape == ARENASHAPE_1V1) return first == second;
+	return Arena_TeamForSlot(match, first) == Arena_TeamForSlot(match, second);
+}
+
+string Arena_WinnerName(int match, int slot)
+{
+	if (g_arena[match].Shape == ARENASHAPE_BOSS && slot > 0) return "CHALLENGERS";
+	if (g_arena[match].Shape == ARENASHAPE_2V2)
+		return Arena_TeamForSlot(match, slot) == 1 ? "BLUE TEAM" : "RED TEAM";
+	entity pl = Arena_CompetitorAt(match, slot);
+	return pl ? pl.netname : "";
 }
 
 static void
-Arena_ResolveRound(int winTest)
+Arena_ResolveRound(int match, int winTest)
 {
 	if (winTest == -1i) {
-		g_arenaRoundResult = ARENARESULT_DRAW;
-		g_arenaRoundWinnerSlot = 0;
+		g_arena[match].RoundResult = ARENARESULT_DRAW;
+		g_arena[match].RoundWinnerSlot = 0;
 		for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
-			if (g_arenaCompetitor[i]) {
-				g_arenaPoints[i]++;
+			if (g_arena[match].Competitor[i]) {
+				g_arena[match].Points[i]++;
 			}
 		}
-		Arena_CenterprintAll("DRAW");
+		Arena_CenterprintAll(match, "DRAW");
 	} else if (winTest > 0i) {
-		g_arenaRoundResult = ARENARESULT_WIN;
-		g_arenaRoundWinnerSlot = winTest;
-		g_arenaPoints[winTest - 1i]++;
-		entity winner = g_arenaCompetitor[winTest - 1i];
+		g_arena[match].RoundResult = ARENARESULT_WIN;
+		g_arena[match].RoundWinnerSlot = winTest;
+		for (int i = 0; i < g_arena[match].SlotCount; i++) {
+			if (Arena_SlotsShareScore(match, i, winTest - 1)) g_arena[match].Points[i]++;
+		}
+		entity winner = g_arena[match].Competitor[winTest - 1i];
 		if (winner) {
-			Arena_CenterprintAll(sprintf("%s ^7wins the round", winner.netname));
+			Arena_CenterprintAll(match, sprintf("%s ^7wins the round", Arena_WinnerName(match, winTest - 1)));
 		}
 	} else {
 		return;
 	}
 
 	if (g_arenaHook_RoundEnd) {
-		g_arenaHook_RoundEnd();
+		g_arenaHook_RoundEnd(match);
 	}
 
-	Arena_Transition(ARENA_ROUND_END, ARENAREASON_ROUND_RESOLVED);
+	Arena_Transition(match, ARENA_ROUND_END, ARENAREASON_ROUND_RESOLVED);
 }
 
 static int
-Arena_LeaderSlot(void)
+Arena_LeaderSlot(int match)
 {
 	int best = -1i;
 	int bestSlot = 0i;
 	bool tie = false;
 
 	for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
-		if (!g_arenaCompetitor[i]) {
+		/* Teammates share a point total; only compare each side once. */
+		if (i > 0 && Arena_SlotsShareScore(match, i, i - 1)) continue;
+		if (!g_arena[match].Competitor[i]) {
 			continue;
 		}
-		if (g_arenaPoints[i] > best) {
-			best = g_arenaPoints[i];
+		if (g_arena[match].Points[i] > best) {
+			best = g_arena[match].Points[i];
 			bestSlot = i + 1i;
 			tie = false;
-		} else if (g_arenaPoints[i] == best) {
+		} else if (g_arena[match].Points[i] == best) {
 			tie = true;
 		}
 	}
@@ -1065,119 +1297,167 @@ Arena_LeaderSlot(void)
 }
 
 static void
-Arena_ResolveMatch(int resultType, int winnerSlot, int reason)
+Arena_AwardMatchWin(int match, int winnerSlot)
 {
-	g_arenaResult = resultType;
-	g_arenaWinnerSlot = winnerSlot;
-	Arena_Transition(ARENA_MATCH_END, reason);
+	int limit = (int)autocvar_arena_matchWinLimit;
+	string champions = "";
+
+	if (winnerSlot <= 0i) {
+		return;
+	}
+	for (int i = 0i; i < g_arena[match].SlotCount; i++) {
+		entity c = g_arena[match].Competitor[i];
+		if (!c || !Arena_SlotsShareScore(match, i, winnerSlot - 1i)) {
+			continue;
+		}
+		int wins = userinfo.GetInteger(c, "*arena_mwins") + 1i;
+		userinfo.SetInteger(c, "*arena_mwins", wins);
+		if (limit > 0i) {
+			bprint(PRINT_HIGH, sprintf("%s ^7has %i / %i match wins.\n", c.netname, wins, limit));
+			if (wins >= limit) {
+				champions = STRING_SET(champions) ? strcat(champions, " + ", c.netname) : c.netname;
+			}
+		}
+	}
+	if (STRING_SET(champions) && !STRING_SET(g_arenaChampion)) {
+		g_arenaChampion = strzone(champions);
+	}
 }
 
 static void
-Arena_BeginMatch(void)
+Arena_ResolveMatch(int match, int resultType, int winnerSlot, int reason)
+{
+	g_arena[match].Result = resultType;
+	g_arena[match].WinnerSlot = winnerSlot;
+	if (resultType == ARENARESULT_WIN) {
+		Arena_AwardMatchWin(match, winnerSlot);
+	}
+	Arena_Transition(match, ARENA_MATCH_END, reason);
+}
+
+static void
+Arena_BeginMatch(int match)
 {
 	int slot;
 	int assigned;
 	entity pl;
 
+	/* Snapshot the ready roster for this match; arrivals wait until rotation.
+	 * Choosing the oldest boss turn across the whole queue avoids starving
+	 * challengers when the ready population exceeds the eight-player cap. */
+	if (g_arena[match].Shape == ARENASHAPE_BOSS)
+		g_arena[match].SlotCount = (int)bound(2, Arena_ReadyCount(match), ARENA_MAXSLOTS);
+	if (g_arena[match].Promo == ARENAPROMO_ROTATE && g_arena[match].QueueCount > 0) {
+		entity nextBoss = g_arena[match].Queue[0];
+		for (int q = 1; q < g_arena[match].QueueCount; q++) {
+			entity candidate = g_arena[match].Queue[q];
+			if (userinfo.GetInteger(candidate, "*arena_turn") < userinfo.GetInteger(nextBoss, "*arena_turn"))
+				nextBoss = candidate;
+		}
+		Arena_QueueRemove(match, nextBoss);
+		Arena_QueuePushFront(match, nextBoss);
+	}
+
 	for (slot = 0i; slot < ARENA_MAXSLOTS; slot++) {
-		g_arenaCompetitor[slot] = __NULL__;
-		g_arenaPoints[slot] = 0i;
+		g_arena[match].Competitor[slot] = __NULL__;
+		g_arena[match].Points[slot] = 0i;
 	}
 
 	assigned = 0i;
-	for (slot = 0i; slot < g_arenaSlotCount; slot++) {
-		pl = Arena_QueuePopFront();
-		while (pl && (pl.team == TEAM_SPECTATOR || Arena_PlayerState(pl) == ARENASTATE_SPECTATOR)) {
-			pl = Arena_QueuePopFront();
+	for (slot = 0i; slot < g_arena[match].SlotCount; slot++) {
+		pl = Arena_QueuePopFront(match);
+		while (pl && (pl.team == TEAM_SPECTATOR || Arena_PlayerState(match, pl) == ARENASTATE_SPECTATOR)) {
+			pl = Arena_QueuePopFront(match);
 		}
 		if (!pl) {
 			break;
 		}
-		Arena_AssignSlot(pl, slot);
+		Arena_AssignSlot(match, pl, slot);
 		assigned++;
 	}
 
-	if (assigned < g_arenaSlotCount) {
+	if (assigned < g_arena[match].SlotCount) {
 		for (slot = assigned - 1i; slot >= 0i; slot--) {
-			pl = g_arenaCompetitor[slot];
-			g_arenaCompetitor[slot] = __NULL__;
+			pl = g_arena[match].Competitor[slot];
+			g_arena[match].Competitor[slot] = __NULL__;
 			if (pl) {
-				Arena_SetPlayerState(pl, ARENASTATE_READY);
-				Arena_QueuePushFront(pl);
+				Arena_SetPlayerState(match, pl, ARENASTATE_READY);
+				Arena_QueuePushFront(match, pl);
 			}
 		}
-		if (g_arenaState != ARENA_WARMUP) {
-			Arena_Transition(ARENA_WARMUP, ARENAREASON_INVALID_ROSTER);
+		if (g_arena[match].State != ARENA_WARMUP) {
+			Arena_Transition(match, ARENA_WARMUP, ARENAREASON_INVALID_ROSTER);
 		}
 		return;
 	}
 
-	g_arenaRound = 1;
-	g_arenaMatchHasGoneLive = false;
-	g_arenaResult = ARENARESULT_NONE;
-	g_arenaWinnerSlot = 0;
-	g_arenaRoundResult = ARENARESULT_NONE;
-	g_arenaRoundWinnerSlot = 0;
-	g_arenaTiebreaker = false;
-	g_arenaSuddenNoTimer = false;
-	Arena_Transition(ARENA_COUNTDOWN, ARENAREASON_NORMAL);
+	g_arena[match].Round = 1;
+	g_arena[match].MatchHasGoneLive = false;
+	g_arena[match].Result = ARENARESULT_NONE;
+	g_arena[match].WinnerSlot = 0;
+	g_arena[match].RoundResult = ARENARESULT_NONE;
+	g_arena[match].RoundWinnerSlot = 0;
+	g_arena[match].Tiebreaker = false;
+	g_arena[match].SuddenNoTimer = false;
+	if (g_arenaHook_MatchReady) g_arenaHook_MatchReady(match);
+	Arena_Transition(match, ARENA_COUNTDOWN, ARENAREASON_NORMAL);
 }
 
 static void
-Arena_Promote(void)
+Arena_Promote(int match)
 {
-	int winnerSlot = g_arenaWinnerSlot;
-	int result = g_arenaResult;
+	int winnerSlot = g_arena[match].WinnerSlot;
+	int result = g_arena[match].Result;
 	entity winner;
 	entity c;
 	int i;
 
 	if (result == ARENARESULT_VOID || result == ARENARESULT_NONE) {
-		for (i = g_arenaSlotCount - 1i; i >= 0i; i--) {
-			c = g_arenaCompetitor[i];
-			g_arenaCompetitor[i] = __NULL__;
-			g_arenaPoints[i] = 0i;
+		for (i = g_arena[match].SlotCount - 1i; i >= 0i; i--) {
+			c = g_arena[match].Competitor[i];
+			g_arena[match].Competitor[i] = __NULL__;
+			g_arena[match].Points[i] = 0i;
 			if (!c) {
 				continue;
 			}
-			Arena_SetPlayerState(c, ARENASTATE_READY);
-			Arena_QueuePushFront(c);
+			Arena_SetPlayerState(match, c, ARENASTATE_READY);
+			Arena_QueuePushFront(match, c);
 		}
-		for (i = g_arenaSlotCount; i < ARENA_MAXSLOTS; i++) {
-			g_arenaCompetitor[i] = __NULL__;
-			g_arenaPoints[i] = 0i;
+		for (i = g_arena[match].SlotCount; i < ARENA_MAXSLOTS; i++) {
+			g_arena[match].Competitor[i] = __NULL__;
+			g_arena[match].Points[i] = 0i;
 		}
 	} else {
 		winner = __NULL__;
-		if (result == ARENARESULT_WIN && winnerSlot > 0i) {
-			winner = g_arenaCompetitor[winnerSlot - 1i];
+		if (g_arena[match].Promo == ARENAPROMO_WINNERSTAYS && result == ARENARESULT_WIN && winnerSlot > 0i) {
+			winner = g_arena[match].Competitor[winnerSlot - 1i];
 		}
 		for (i = 0i; i < ARENA_MAXSLOTS; i++) {
-			c = g_arenaCompetitor[i];
-			g_arenaCompetitor[i] = __NULL__;
-			g_arenaPoints[i] = 0i;
+			c = g_arena[match].Competitor[i];
+			g_arena[match].Competitor[i] = __NULL__;
+			g_arena[match].Points[i] = 0i;
 			if (!c) {
 				continue;
 			}
-			Arena_SetPlayerState(c, ARENASTATE_READY);
-			if (c == winner) {
-				Arena_QueuePushFront(c);
+			Arena_SetPlayerState(match, c, ARENASTATE_READY);
+			if (winner && Arena_SlotsShareScore(match, i, winnerSlot - 1)) {
+				Arena_QueuePushFront(match, c);
 			} else {
-				Arena_QueueAppend(c);
+				Arena_QueueAppend(match, c);
 			}
 		}
 	}
 
-	g_arenaResult = ARENARESULT_NONE;
-	g_arenaWinnerSlot = 0;
-	g_arenaMatchHasGoneLive = false;
-	g_arenaRound = 0;
-	g_arenaTiebreaker = false;
+	g_arena[match].Result = ARENARESULT_NONE;
+	g_arena[match].WinnerSlot = 0;
+	g_arena[match].MatchHasGoneLive = false;
+	g_arena[match].Round = 0;
+	g_arena[match].Tiebreaker = false;
 
-	if (Arena_ReadyCount() >= g_arenaMinReady) {
-		Arena_BeginMatch();
+	if (Arena_ReadyCount(match) >= g_arena[match].MinReady) {
+		Arena_BeginMatch(match);
 	} else {
-		Arena_Transition(ARENA_WARMUP, ARENAREASON_MATCH_COMPLETE);
+		Arena_Transition(match, ARENA_WARMUP, ARENAREASON_MATCH_COMPLETE);
 	}
 }
 
@@ -1185,269 +1465,472 @@ Arena_Promote(void)
  * Per-state ticks — only decide when to leave
  * ========================================================================= */
 static void
-Arena_TickWarmup(void)
+Arena_TickWarmup(int match)
 {
-	if (Arena_ReadyCount() >= g_arenaMinReady) {
-		Arena_BeginMatch();
+	if (Arena_ReadyCount(match) >= g_arena[match].MinReady) {
+		Arena_BeginMatch(match);
 	}
 }
 
 static void
-Arena_TickCountdown(void)
+Arena_TickCountdown(int match)
 {
 	float step;
 	int ticksLeft;
 
-	if (Arena_CompetitorCount() < g_arenaSlotCount) {
-		if (g_arenaMatchHasGoneLive == false) {
-			Arena_CancelPendingMatchup(ARENAREASON_INVALID_ROSTER);
+	if (Arena_CompetitorCount(match) < g_arena[match].SlotCount) {
+		if (g_arena[match].MatchHasGoneLive == false) {
+			Arena_CancelPendingMatchup(match, ARENAREASON_INVALID_ROSTER);
 		} else {
-			Arena_VoidMatch(ARENAREASON_INVALID_ROSTER);
+			Arena_VoidMatch(match, ARENAREASON_INVALID_ROSTER);
 		}
 		return;
 	}
 
-	step = Arena_CountdownStep();
+	if (g_arena[match].Shape == ARENASHAPE_BOSS && time < g_arena[match].StateTime + 3.0f) return;
+
+	step = Arena_CountdownStep(match);
 	if (step < 0.05f) {
 		step = 0.05f;
 	}
-	ticksLeft = (int)ceil((g_arenaDeadline - time) / step);
-	if (ticksLeft != g_arenaCountdownLast && ticksLeft > 0i) {
-		g_arenaCountdownLast = ticksLeft;
-		Arena_CenterprintAll(sprintf("%i", ticksLeft));
-		if (g_arenaMatchHasGoneLive) {
-			sound(world, 4, "common/countdown-mini.ogg", 0.7f, 0.0f);
+	ticksLeft = (int)ceil((g_arena[match].Deadline - time) / step);
+	if (ticksLeft != g_arena[match].CountdownLast && ticksLeft > 0i) {
+		g_arena[match].CountdownLast = ticksLeft;
+		/* Publish each tick immediately, including the faster inter-round count. */
+		Arena_Publish(match, "arena_countdown", itos(ticksLeft));
+		if (g_arena[match].MatchHasGoneLive) {
+			Arena_PlaySound(match, "common/countdown-mini.ogg");
 		} else {
-			sound(world, 4, "common/countdown.ogg", 0.7f, 0.0f);
+			Arena_PlaySound(match, "common/countdown.ogg");
 		}
 	}
 
-	if (time >= g_arenaDeadline) {
-		if (g_arenaTiebreaker) {
-			Arena_Transition(ARENA_SUDDEN_DEATH, ARENAREASON_NORMAL);
+	if (time >= g_arena[match].Deadline) {
+		if (g_arena[match].Tiebreaker) {
+			Arena_Transition(match, ARENA_SUDDEN_DEATH, ARENAREASON_NORMAL);
 		} else {
-			Arena_Transition(ARENA_LIVE, ARENAREASON_NORMAL);
+			Arena_Transition(match, ARENA_LIVE, ARENAREASON_NORMAL);
 		}
 	}
 }
 
 static void
-Arena_TickLive(void)
+Arena_TickLive(int match)
 {
 	int result;
 
-	if (time < g_arenaLiveSince + 0.25f) {
+	if (time < g_arena[match].LiveSince + 0.25f) {
 		return;
 	}
 
-	result = Arena_EvaluateRound();
+	result = Arena_EvaluateRound(match);
 	if (result != 0i) {
-		Arena_ResolveRound(result);
+		Arena_ResolveRound(match, result);
 		return;
 	}
 
-	if (g_arenaSuddenNoTimer == false && time >= g_arenaRoundDeadline) {
-		Arena_Transition(ARENA_SUDDEN_DEATH, ARENAREASON_TIME_EXPIRED);
+	if (g_arena[match].SuddenNoTimer == false && time >= g_arena[match].RoundDeadline) {
+		Arena_Transition(match, ARENA_SUDDEN_DEATH, ARENAREASON_TIME_EXPIRED);
 	}
 }
 
 static void
-Arena_TickSuddenDeath(void)
+Arena_TickSuddenDeath(int match)
 {
 	int result;
 
-	if (time < g_arenaStateTime + 0.1f) {
+	if (time < g_arena[match].StateTime + 0.1f) {
 		return;
 	}
 
 	if (g_arenaHook_SuddenDeathTick) {
-		g_arenaHook_SuddenDeathTick();
+		g_arenaHook_SuddenDeathTick(match);
 	}
 
-	result = Arena_EvaluateRound();
+	result = Arena_EvaluateRound(match);
 	if (result != 0i) {
-		Arena_ResolveRound(result);
+		Arena_ResolveRound(match, result);
 	}
 }
 
 static void
-Arena_TickRoundEnd(void)
+Arena_TickRoundEnd(int match)
 {
 	int leader;
 
-	if (time < g_arenaDeadline) {
+	if (time < g_arena[match].Deadline) {
 		return;
 	}
 
-	if (g_arenaRound >= g_arenaRoundLimit) {
-		leader = Arena_LeaderSlot();
-		if (leader > 0i) {
-			Arena_ResolveMatch(ARENARESULT_WIN, leader, ARENAREASON_MATCH_COMPLETE);
+	int winLimit = Arena_RoundWinLimit();
+	if (winLimit > 0i) {
+		int top = 0i;
+		for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
+			if (g_arena[match].Competitor[i] && g_arena[match].Points[i] > top) {
+				top = g_arena[match].Points[i];
+			}
+		}
+		if (top >= winLimit) {
+			leader = Arena_LeaderSlot(match);
+			if (leader > 0i) {
+				Arena_ResolveMatch(match, ARENARESULT_WIN, leader, ARENAREASON_MATCH_COMPLETE);
+				return;
+			}
+			/* level at or past the limit: sudden-death tiebreaker */
+			g_arena[match].Round++;
+			g_arena[match].Tiebreaker = true;
+			Arena_Transition(match, ARENA_COUNTDOWN, ARENAREASON_NORMAL);
 			return;
 		}
-		g_arenaRound++;
-		g_arenaTiebreaker = true;
-		Arena_Transition(ARENA_COUNTDOWN, ARENAREASON_NORMAL);
+		g_arena[match].Round++;
+		g_arena[match].Tiebreaker = false;
+		Arena_Transition(match, ARENA_COUNTDOWN, ARENAREASON_NORMAL);
 		return;
 	}
 
-	g_arenaRound++;
-	g_arenaTiebreaker = false;
-	Arena_Transition(ARENA_COUNTDOWN, ARENAREASON_NORMAL);
+	if (g_arena[match].SingleRound) {
+		Arena_ResolveMatch(match, g_arena[match].RoundResult, g_arena[match].RoundWinnerSlot, ARENAREASON_MATCH_COMPLETE);
+		return;
+	}
+
+	if (g_arena[match].Round >= g_arena[match].RoundLimit) {
+		leader = Arena_LeaderSlot(match);
+		if (leader > 0i) {
+			Arena_ResolveMatch(match, ARENARESULT_WIN, leader, ARENAREASON_MATCH_COMPLETE);
+			return;
+		}
+		g_arena[match].Round++;
+		g_arena[match].Tiebreaker = true;
+		Arena_Transition(match, ARENA_COUNTDOWN, ARENAREASON_NORMAL);
+		return;
+	}
+
+	g_arena[match].Round++;
+	g_arena[match].Tiebreaker = false;
+	Arena_Transition(match, ARENA_COUNTDOWN, ARENAREASON_NORMAL);
 }
 
 static void
-Arena_TickMatchEnd(void)
+Arena_TickMatchEnd(int match)
 {
-	if (time < g_arenaDeadline) {
+	if (time < g_arena[match].Deadline) {
 		return;
 	}
-	Arena_Promote();
+	if (STRING_SET(g_arenaChampion)) {
+		Arena_SessionBegin(sprintf("%s ^7WINS THE SESSION", g_arenaChampion));
+		return;
+	}
+	Arena_Promote(match);
+}
+
+/* =========================================================================
+ * Server time limit
+ * ========================================================================= */
+static void
+Arena_SessionPrintAll(string msg)
+{
+	for (entity p = world; (p = next.Player(p));) {
+		centerprint(p, msg);
+	}
+}
+
+/* Show the client scoreboard/intermission camera (same packet the stock
+   ncRuleDelegate::IntermissionCycle sends). */
+static void
+Arena_SessionSendIntermission(void)
+{
+	entity spot = find(world, ::classname, "info_intermission");
+
+	WriteByte(MSG_MULTICAST, SVC_CGAMEPACKET);
+	WriteByte(MSG_MULTICAST, EV_INTERMISSION);
+	if (spot) {
+		vector ang = spot.angles;
+		if (STRING_SET(spot.target)) {
+			entity targ = find(world, ::targetname, spot.target);
+			if (targ) {
+				ang = vectoangles(targ.origin - spot.origin);
+			}
+		}
+		WriteByte(MSG_MULTICAST, 1);
+		WriteFloat(MSG_MULTICAST, ang[0]);
+		WriteFloat(MSG_MULTICAST, ang[1]);
+		WriteFloat(MSG_MULTICAST, ang[2]);
+		WriteCoord(MSG_MULTICAST, spot.origin[0]);
+		WriteCoord(MSG_MULTICAST, spot.origin[1]);
+		WriteCoord(MSG_MULTICAST, spot.origin[2]);
+		for (entity p = world; (p = next.Player(p));) {
+			setorigin(p, spot.origin);
+		}
+	} else {
+		WriteByte(MSG_MULTICAST, 0);
+	}
+	msg_entity = world;
+	multicast([0,0,0], MULTICAST_ALL_R);
 }
 
 void
-Arena_FrameStart(void)
+Arena_SessionBegin(string headline)
 {
-	switch (g_arenaState) {
+	if (g_arenaSessionEndAt > 0.0f) {
+		return;
+	}
+	g_arenaSessionEndAt = time + max(1.0f, autocvar_arena_timelimitScoreTime);
+
+	/* final scores: publish every match once more before freezing */
+	for (int m = 0i; m < g_arenaMatchCount; m++) {
+		Arena_BroadcastState(m);
+	}
+
+	for (entity p = world; (p = next.Player(p));) {
+		ents.ChangeToClass(p, "spectator");
+	}
+	Arena_SessionSendIntermission();
+	Arena_SessionPrintAll(headline);
+	bprint(PRINT_HIGH, strcat(headline, "^7. Restarting the match...\n"));
+}
+
+static void
+Arena_SessionRestart(void)
+{
+	string map = game.GetMap();
+
+	/* Lobby maps are loaded as maps/<name>.ftew; keep the same file. */
+	if (strstrofs(map, ".") < 0) {
+		float fh = fopen(strcat("maps/", map, ".ftew"), FILE_READ);
+		if (fh >= 0) {
+			fclose(fh);
+			map = strcat(map, ".ftew");
+		}
+	}
+	/* never fire twice while the changelevel is pending */
+	g_arenaSessionEndAt = 999999999.0f;
+	localcmd(sprintf("changelevel %s\n", map));
+}
+
+bool
+Arena_SessionOver(void)
+{
+	float limit;
+	float left;
+	int minutesLeft;
+
+	if (g_arenaSessionEndAt > 0.0f) {
+		if (g_arenaSessionChecked != time) {
+			g_arenaSessionChecked = time;
+			if (time >= g_arenaSessionEndAt) {
+				Arena_SessionRestart();
+			}
+		}
+		return (true);
+	}
+
+	if (g_arenaSessionChecked == time) {
+		return (false);
+	}
+	g_arenaSessionChecked = time;
+
+	limit = cvar("timelimit");
+	if (limit <= 0.0f) {
+		g_arenaSessionWarned = 0i;
+		return (false);
+	}
+
+	left = (limit * 60.0f) - time;
+	if (left <= 0.0f) {
+		Arena_SessionBegin("TIME LIMIT REACHED");
+		return (true);
+	}
+
+	/* one-shot chat warnings as 5 and 1 minutes remain */
+	minutesLeft = (int)ceil(left / 60.0f);
+	if ((minutesLeft == 5i || minutesLeft == 1i) && g_arenaSessionWarned != minutesLeft
+		&& left > (float)(minutesLeft * 60i) - 1.0f) {
+		g_arenaSessionWarned = minutesLeft;
+		bprint(PRINT_HIGH, sprintf("%i minute%s remaining.\n", minutesLeft, minutesLeft == 1i ? "" : "s"));
+	}
+	return (false);
+}
+
+void
+Arena_FrameStart(int match)
+{
+	if (Arena_SessionOver()) {
+		return;
+	}
+
+	switch (g_arena[match].State) {
 	case ARENA_WARMUP:
-		Arena_TickWarmup();
+		Arena_TickWarmup(match);
 		break;
 	case ARENA_COUNTDOWN:
-		Arena_TickCountdown();
+		Arena_TickCountdown(match);
 		break;
 	case ARENA_LIVE:
-		Arena_TickLive();
+		Arena_TickLive(match);
 		break;
 	case ARENA_SUDDEN_DEATH:
-		Arena_TickSuddenDeath();
+		Arena_TickSuddenDeath(match);
 		break;
 	case ARENA_ROUND_END:
-		Arena_TickRoundEnd();
+		Arena_TickRoundEnd(match);
 		break;
 	case ARENA_MATCH_END:
-		Arena_TickMatchEnd();
+		Arena_TickMatchEnd(match);
 		break;
 	}
 
-	Arena_BroadcastThrottled();
+	Arena_BroadcastThrottled(match);
 }
 
 /* =========================================================================
  * Queue UX wrappers
  * ========================================================================= */
 void
-Arena_SetReady(entity pl)
+Arena_SetReady(int match, entity pl)
 {
-	Arena_ChangeParticipation(pl, ARENASTATE_READY, ARENAREASON_NORMAL);
-	if (Arena_PlayerState(pl) == ARENASTATE_READY) {
-		centerprint(pl, "You are READY");
+	int previousMatch = match;
+	if (g_parallelPlay) match = ArenaSession_Reserve(pl);
+	Arena_ChangeParticipation(match, pl, ARENASTATE_READY, ARENAREASON_NORMAL);
+	if (g_parallelPlay && previousMatch != match) {
+		if (g_arena[match].State == ARENA_WARMUP)
+			game.TeleportToSpawnClass(pl, "info_player_deathmatch");
+		else
+			Arena_SpawnWaitingView(match, pl);
+	}
+	if (Arena_PlayerState(match, pl) == ARENASTATE_READY) {
+		if (g_parallelPlay && match == 0)
+			centerprint(pl, "All arenas are occupied. You are queued for the next available arena.");
+		else
+			centerprint(pl, "You are READY");
 	}
 }
 
 void
-Arena_SetNotReady(entity pl)
+Arena_SetNotReady(int match, entity pl)
 {
-	Arena_ChangeParticipation(pl, ARENASTATE_NOTREADY, ARENAREASON_NOT_READY);
-	if (Arena_PlayerState(pl) == ARENASTATE_NOTREADY) {
+	Arena_ChangeParticipation(match, pl, ARENASTATE_NOTREADY, ARENAREASON_NOT_READY);
+	if (Arena_PlayerState(match, pl) == ARENASTATE_NOTREADY) {
 		centerprint(pl, "You are NOT READY");
 	}
 }
 
 void
-Arena_SetSpectator(entity pl)
+Arena_SetSpectator(int match, entity pl)
 {
-	Arena_ChangeParticipation(pl, ARENASTATE_SPECTATOR, ARENAREASON_SPECTATE);
+	Arena_ChangeParticipation(match, pl, ARENASTATE_SPECTATOR, ARENAREASON_SPECTATE);
 }
 
 /* =========================================================================
  * Mode -> director callback dispatchers
  * ========================================================================= */
 void
-Arena_OnPlayerConnect(entity pl)
+Arena_OnPlayerConnect(int match, entity pl)
 {
-	Arena_SetPlayerState(pl, ARENASTATE_NOTREADY);
+	userinfo.SetInteger(pl, "*arena_mwins", 0i);
+	Arena_SetPlayerState(match, pl, ARENASTATE_NOTREADY);
 }
 
 void
-Arena_OnPlayerSpawn(entity pl)
+Arena_OnPlayerSpawn(int match, entity pl)
 {
-	if (Arena_PlayerState(pl) == ARENASTATE_SPECTATOR) {
-		Arena_MakePureSpectator(pl);
+	if (Arena_PlayerState(match, pl) == ARENASTATE_SPECTATOR) {
+		Arena_MakePureSpectator(match, pl);
 		return;
 	}
 
-	if (g_arenaState == ARENA_WARMUP) {
-		if (Arena_PlayerState(pl) == ARENASTATE_READY) {
+	if (g_arena[match].State == ARENA_WARMUP) {
+		if (Arena_PlayerState(match, pl) == ARENASTATE_READY) {
 			if (STRING_SET(userinfo.GetString(pl, "*hero"))) {
-				Arena_SpawnFreeplay(pl);
+				Arena_SpawnFreeplay(match, pl);
 			} else {
-				Arena_SpawnWaitingView(pl);
+				Arena_SpawnWaitingView(match, pl);
 			}
-		} else if (g_arenaAutoJoin && Arena_PlayerState(pl) == ARENASTATE_NOTREADY) {
-			Arena_SetReady(pl);
+		} else if (g_arena[match].AutoJoin && Arena_PlayerState(match, pl) == ARENASTATE_NOTREADY) {
+			Arena_SetReady(match, pl);
 			if (STRING_SET(userinfo.GetString(pl, "*hero"))) {
-				Arena_SpawnFreeplay(pl);
+				Arena_SpawnFreeplay(match, pl);
 			} else {
-				Arena_SpawnWaitingView(pl);
+				Arena_SpawnWaitingView(match, pl);
 			}
 		} else {
-			Arena_SpawnWaitingView(pl);
+			Arena_SpawnWaitingView(match, pl);
 		}
 	} else {
-		Arena_DemoteToFakeSpec(pl);
+		Arena_SpawnWaitingView(match, pl);
 	}
 }
 
 bool
-Arena_OnPlayerRequestRespawn(entity pl)
+Arena_OnPlayerRequestRespawn(int match, entity pl)
 {
-	if (g_arenaState == ARENA_WARMUP && Arena_PlayerState(pl) != ARENASTATE_SPECTATOR) {
-		Arena_SpawnFreeplay(pl);
+	if (g_arenaSessionEndAt > 0.0f) {
+		return (false);
+	}
+	if (g_arena[match].State == ARENA_WARMUP && Arena_PlayerState(match, pl) != ARENASTATE_SPECTATOR) {
+		Arena_SpawnFreeplay(match, pl);
 		return (true);
 	}
 	return (false);
 }
 
 void
-Arena_OnPlayerKilled(entity victim, entity attacker)
+Arena_OnPlayerKilled(int match, entity victim, entity attacker)
 {
 	if (g_arenaHook_PlayerDeath) {
-		g_arenaHook_PlayerDeath(victim, attacker);
+		g_arenaHook_PlayerDeath(match, victim, attacker);
 	}
 
-	if (Arena_IsCompetitor(victim)) {
-		if (g_arenaState == ARENA_LIVE || g_arenaState == ARENA_SUDDEN_DEATH) {
-			Arena_DemoteToFakeSpec(victim);
+	if (Arena_IsCompetitor(match, victim)) {
+		if (g_arena[match].State == ARENA_LIVE || g_arena[match].State == ARENA_SUDDEN_DEATH) {
+			Arena_DemoteToFakeSpec(match, victim);
 		}
 	}
+
+	/* Push the zero-HP state immediately instead of waiting for the periodic
+	 * arena refresh. */
+	Arena_BroadcastState(match);
 }
 
 void
-Arena_OnPlayerPain(entity victim)
+Arena_OnPlayerPain(int match, entity victim)
 {
 	if (g_arenaHook_PlayerPain) {
-		g_arenaHook_PlayerPain(victim);
+		g_arenaHook_PlayerPain(match, victim);
 	}
+
+	/* Damage has already been applied before this callback.  Publish the new
+	 * slot health now so the WebCore scoreboard follows every hit. */
+	Arena_BroadcastState(match);
 }
 
 void
-Arena_OnPlayerDisconnect(entity pl)
+Arena_OnPlayerDisconnect(int match, entity pl)
 {
-	Arena_ChangeParticipation(pl, ARENASTATE_NOTREADY, ARENAREASON_DISCONNECT);
+	Arena_ChangeParticipation(match, pl, ARENASTATE_NOTREADY, ARENAREASON_DISCONNECT);
 }
 
 bool
-Arena_OnClientCommand(entity pl, string command)
+Arena_OnClientCommand(int match, entity pl, string command)
 {
+	if (g_arenaSessionEndAt > 0.0f && (argv(0) == "ready" || argv(0) == "notready")) {
+		return (true);
+	}
 	switch (argv(0)) {
 	case "ready":
-		Arena_SetReady(pl);
+		Arena_SetReady(match, pl);
 		return (true);
 	case "notready":
-		Arena_SetNotReady(pl);
+		Arena_SetNotReady(match, pl);
 		return (true);
 	default:
 		return (false);
 	}
 	return (false);
+}
+
+void Arena_PlaySound(int match, string sample)
+{
+    for (entity pl = world; (pl = nextent(pl));) {
+        if (is.Client(pl) && Arena_PlayerMatch(pl) == match) ex_localsound(pl, sample);
+    }
 }

@@ -60,6 +60,13 @@ Spectator_DrawTopBar(vector hudMins, vector hudSize)
 	float barY = hudMins[1];
 	float textY = Spectator_BarTextY(barY, barHeight, lineHeight);
 
+	if (serverinfo.GetString("mode") == "duel" && ArenaViewInfo_String("arena_state") == "WARMUP") {
+		float labelWidth = Font_StringWidth("WARMUP", true, FONT_SPEC);
+		Font_DrawText_RGBA([hudMins[0] + (hudSize[0] - labelWidth) / 2, textY],
+			"WARMUP", SPECHUD_FG_COLOR, 1.0f, FONT_SPEC);
+		return;
+	}
+
 	/* the bar chrome itself */
 	drawfill([hudMins[0], barY], [hudSize[0], barHeight], SPECHUD_BAR_COLOR, SPECHUD_BAR_ALPHA, DRAWFLAG_NORMAL);
 

@@ -1,0 +1,9 @@
+{
+ surfaceparm glass
+ program defaultwall#VERTEXLIT
+ diffusemap textures/measure/mat_glass.tga
+ {
+  map $diffuse
+  rgbgen vertex
+ }
+}

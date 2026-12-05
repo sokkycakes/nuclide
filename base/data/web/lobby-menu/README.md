@@ -48,7 +48,26 @@ The lobby's five list rows reuse the active `title-menu-v2` treatment: shipped `
 - Chat is limited to 240 UTF-8 bytes. Hex encoding keeps chat text separate from console command syntax. The host validates the sender and relays messages to the other guests.
 - The selected ruleset becomes `g_gametype` before map load. Time and frag limits are applied before map load too.
 
-Only listen-server hosting is implemented by the current lobby backend. Dedicated hosting is visibly unavailable. The map catalog preserves the four choices from the previous page; edit `MAPS` in `model.js` to add supported maps. The reusable BaseMod controller in `interaction.js` is retained for existing consumers, but this page's view state belongs to its Preact components.
+Only listen-server hosting is implemented by the current lobby backend. Dedicated hosting is visibly unavailable. The reusable BaseMod controller in `interaction.js` is retained for existing consumers, but this page's view state belongs to its Preact components.
+
+## Rulesets and eligible maps
+
+Map previews load `thumbnails/<map_name>.js`, an image-data pack written by
+the Godot editor's **Export world** / **Export + Play** actions using a
+Camera3D named **OverviewCamera**. The companion PNG is the standalone capture.
+Images are 1044 × 350 and fill the existing map panel behind its labels.
+Source/runtime filename extensions share the same base-name thumbnail. Missing
+images retain the plain panel, and changing maps clears the previous image.
+Re-selecting a map or opening a fresh lobby view reloads its latest capture.
+The per-map pack means exporting new thumbnails needs no lobby bundle rebuild.
+Keep the in-document data-URL image path: this WinCairo host defers external
+image loads and its asynchronous XHR path is not reliable.
+
+The engine supplies `availableMaps` for the selected ruleset through the lobby snapshot. The picker exposes only Duel (`duel_`), Archstiletto (`arch_`), and Freeze Tag (`ft_`). It discovers installed `.bsp`, `.ftew`, and directly playable `.map` files through the engine VFS, including packages. Extensionless pool entries prefer an installed `.ftew` over the same-name BSP: **Alley** launches `duel_alley.ftew`, including with Parallel Play off. Raw `.map` entries retain their extension when launching and display it in the label: `duel_alley.map` appears separately as **Alley (.map)**. Backup files and names containing `test`, `dev`, `prototype`, or `incomplete` are excluded. Names use lowercase letters, digits, underscores, and hyphens, with an optional terminal `.map`. The catalog is sorted, deduplicated, and limited to 64 entries per mode; refresh it by changing rulesets or creating a new lobby after installing content.
+
+Changing rulesets keeps a compatible map or selects the first eligible map. An empty catalog clears the selection. The engine validates map changes and both manual and ready-up starts; it never falls back to a development map or a different gameplay mode. `startBlockedReason` explains missing maps or gameplay rules.
+
+Playable mode content: Duel uses `duel_alley.ftew`, Archstiletto uses `arch_alley.ftew`, and Freeze Tag uses `ft_alley.ftew`. Their rules modules ship under `base/progs/`. Archstiletto Alley derives from the current FTEW Alley export, with a central boss start and challenger starts on both colored sides. The older imported `arch_nucleus` remains in the catalog but is not the verified Archstiletto playtest map.
 
 ## Verification
 
@@ -56,9 +75,11 @@ From the Nuclide root:
 
 ```text
 python Tools/test_webcore_lobby.py
+powershell -File Tools/test_lobby_catalog.ps1
+powershell -File Tools/test_lobby_catalog.ps1 -RawMap
 powershell -File Tools/test_lobby_ui_engine.ps1
 ```
 
-The first test renders the actual shipped bundle in `ftewebcore.dll`, sends native mouse/key events, and checks typing, chat, map/ruleset actions, modal behavior, guest permissions, asset decoding, and letterboxing. It writes native-renderer captures under `_lobby_diag/figma-port/`.
+The first test renders the actual shipped bundle in `ftewebcore.dll`, sends native mouse/key events, and checks typing, chat, map/ruleset actions, modal behavior, guest permissions, asset decoding, and letterboxing. It writes native-renderer captures under `worldsrc/build/lobby-catalog/webcore/`. The catalog probe checks installed content discovery, invalid selections, missing-content start guards, and the Duel handoff in a real engine process.
 
 The second launches three isolated local game processes, verifies shared chat/settings and countdown/cancellation, and checks the gameplay handoff. It closes only those test processes. Engine/plugin sources are in the canonical `workspace/fteqw/_worktrees/webcore-cpu-renderer` tree; restart the game after updating those binaries.

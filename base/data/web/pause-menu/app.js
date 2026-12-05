@@ -35,9 +35,20 @@
     }
   }
 
+  /* Settings: WebCore port of the VGUI Options sheet (../settings/).
+     Escape in a real game closes the whole pause menu (engine side); the
+     sheet's staged edits are discarded like Cancel. */
+  function settingsOpen() {
+    return !!(window.FteSettings && window.FteSettings.isOpen());
+  }
+
   function activate() {
     var el = items[selected];
-    if (!el) return;
+    if (!el || settingsOpen()) return;
+    if (el.getAttribute("data-action") === "settings") {
+      if (window.FteSettings) window.FteSettings.open({});
+      return;
+    }
     var multi = el.getAttribute("data-cmds");
     if (multi) {
       multi.split(",").forEach(function (cmd) { cbuf(cmd.trim()); });
@@ -47,8 +58,9 @@
   }
 
   items.forEach(function (el, i) {
-    el.addEventListener("mouseenter", function () { select(i); });
+    el.addEventListener("mouseenter", function () { if (!settingsOpen()) select(i); });
     el.addEventListener("click", function () {
+      if (settingsOpen()) return;
       select(i);
       activate();
     });
@@ -56,6 +68,7 @@
 
   document.addEventListener("keydown", function (e) {
     var key = e.key;
+    if (settingsOpen()) return;
     if (key === "ArrowUp" || key === "w" || key === "W") {
       select(selected - 1);
       e.preventDefault();
@@ -72,9 +85,11 @@
   });
 
   document.addEventListener("wheel", function (e) {
+    if (settingsOpen()) return;
     if (e.deltaY > 0) select(selected + 1);
     else if (e.deltaY < 0) select(selected - 1);
   }, { passive: true });
 
   select(0);
+  if (window.FteSettings) window.FteSettings.resumeIfPending({});
 })();

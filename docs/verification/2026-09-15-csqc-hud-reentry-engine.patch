@@ -1,0 +1,33 @@
+--- a/engine/qclib/execloop.h
++++ b/engine/qclib/execloop.h
+@@ -878,6 +878,7 @@
+ 	case OP_CALL0:
+ 		{
+ 			int newpr;
++			int callerprogs;
+ 			unsigned int fnum;
+ 			RUNAWAYCHECK();
+ 			prinst.pr_xstatement = st-pr_statements;
+@@ -890,7 +891,8 @@
+ 
+ 			glob = NULL;	//try to derestrict it.
+ 
+-			progfuncs->funcs.callprogs=prinst.pr_typecurrent;			//so we can revert to the right caller.
++			callerprogs = prinst.pr_typecurrent;
++			progfuncs->funcs.callprogs=callerprogs;			//so we can revert to the right caller.
+ 			newpr = (fnum & 0xff000000)>>24;	//this is the progs index of the callee
+ 			fnum &= ~0xff000000;				//the callee's function index.
+ 
+@@ -938,7 +940,11 @@
+ 				}
+ 				else
+ 					PR_RunError (&progfuncs->funcs, "Bad builtin call number - %i", -newf->first_statement);
+-				PR_SwitchProgsParms(progfuncs, (progsnum_t)progfuncs->funcs.callprogs);
++				/* A builtin may re-enter QC (e.g. shader generation during gecko_create).
++                 * Nested calls overwrite the public callprogs field. Restore the
++                 * actual caller before continuing or unwinding its local stack. */
++                progfuncs->funcs.callprogs = callerprogs;
++                PR_SwitchProgsParms(progfuncs, (progsnum_t)callerprogs);
+ 
+ 				//decide weather non debugger wants to start debugging.
+ 				return prinst.pr_xstatement;

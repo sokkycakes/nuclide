@@ -4,6 +4,7 @@
 entityDef hero_collier
 {
 	"inherit"				"hero_base"
+	"snd_death"				"Player.CollierDeath"
 
 	"model"					"models/player/jennifer2/jennifer2.mdl"
 

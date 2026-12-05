@@ -31,7 +31,7 @@ function Start-LobbyClient([string]$role, [string[]]$commands) {
 function Hex-Message([string]$text) { return -join ([Text.Encoding]::UTF8.GetBytes($text) | ForEach-Object { $_.ToString('x2') }) }
 try {
     $hostCommands = @("set lobby_port $port",'set lobby_readytime 10','lobby_create lan','in 1 menu_webcore_lobby',
-        'in 2 lobby_set ruleset TEAMDM','in 2.2 lobby_limits 12 25',
+        'in 2 lobby_set ruleset DUEL','in 2.2 lobby_limits 12 25',
         ('in 6 lobby_chat_hex '+(Hex-Message 'host says hello')), 'in 6.5 lobby_ready', 'in 11 lobby_cancel', "in 9 screenshot $shot")
     if (!$SkipStart) { $hostCommands += 'in 13 lobby_start' }
     $null = Start-LobbyClient 'host' $hostCommands
@@ -76,10 +76,10 @@ try {
         foreach ($message in @('host says hello','guest1 says hello','guest2 says hello')) {
             if (!$log.Contains($message)) { throw "$role did not receive chat: $message" }
         }
-        if ($state.settings.ruleset -ne 'TEAMDM' -or $state.settings.timelimit -ne '12' -or $state.settings.fraglimit -ne '25') {
+        if ($state.settings.ruleset -ne 'DUEL' -or $state.settings.timelimit -ne '12' -or $state.settings.fraglimit -ne '25') {
             throw "$role has incorrect lobby settings."
         }
-        if ($state.map -ne 'envtest') { throw "$role lost the selected map: $($state.map)" }
+        if ($state.map -ne 'duel_alley') { throw "$role lost the selected map: $($state.map)" }
         if (!$SkipStart -and $state.phase -ne 'INGAME') { throw "$role did not finish the game handoff: $($state.phase)" }
         if (!$SkipStart -and $role -ne 'host' -and !$log.Contains('Initializing Client Game')) { throw "$role received the start message but did not enter gameplay." }
     }

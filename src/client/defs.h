@@ -1,3 +1,8 @@
+string ArenaInfo_String(string key);
+int ArenaInfo_Integer(string key);
+string ArenaViewInfo_String(string key);
+int ArenaViewInfo_Integer(string key);
+
 /*
  * Copyright (c) 2016-2022 Vera Visions LLC.
  *
@@ -156,6 +161,9 @@ font_s FONT_SPEC_HINT;	/* spectator HUD key hints (smaller) */
 
 //var string g_shellchrome;
 var float g_shellchromeshader;
+var float g_guardOutlineShader;
+var float g_guardTintShader;
+var float g_lungeTintShader;
 var float g_shellchromeshader_cull;
 
 /* clientside cvars */
@@ -399,6 +407,7 @@ struct
 	bool m_iInputHeroMelee;
 	bool m_iInputHeroTool;
 	bool m_iInputHeroGuard;
+	float m_flHeroGuardRefresh;
 	bool m_iInputGroove;
 	movementStance_t m_dForceStance;
 	float m_flInputBlockTime;

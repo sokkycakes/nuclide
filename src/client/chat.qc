@@ -15,6 +15,8 @@
 */
 
 var bool autocvar_cg_chatEnabled = true;
+// 0: original HUD-scaled font; 1: fixed-size, 2x enlarged pixel glyphs.
+var bool autocvar_cg_chatPixelFont = false;
 
 #define CHAT_LINES 5
 #define CHAT_TIME 5
@@ -24,12 +26,14 @@ var float g_chattime;
 var int g_chatlines = -1;
 string g_chatbuffer[CHAT_LINES];
 font_s g_fntChat;
+font_s g_fntChatPixel;
 string g_chatbuffer_final;
 
 void
 Chat_Reload(void)
 {
 	Font_Load("fonts/chat.font", g_fntChat);
+	Font_Load("fonts/chat_pixel.font", g_fntChatPixel);
 }
 
 /*
@@ -83,7 +87,13 @@ Chat_Draw(void)
 		g_chattime = time + CHAT_TIME;
 	}
 
-	Font_DrawField([g_chatpos[0],g_chatpos[1]], [g_hudres[0]/2,g_hudres[1]/2], g_chatbuffer_final, g_fntChat, AF_LEFT | AF_BOTTOM);
+	/* Both fonts are cached, so changing the cvar applies on the next draw
+	 * without reloading fonts or allocating another engine font slot. */
+	font_s chatFont;
+	chatFont = g_fntChat;
+	if (autocvar_cg_chatPixelFont)
+		chatFont = g_fntChatPixel;
+	Font_DrawField([g_chatpos[0],g_chatpos[1]], [g_hudres[0]/2,g_hudres[1]/2], g_chatbuffer_final, chatFont, AF_LEFT | AF_BOTTOM);
 }
 
 /*

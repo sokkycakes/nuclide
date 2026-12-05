@@ -33,13 +33,13 @@ VGUI_Observers_IsValidTarget(int slotIndex)
 {
 	string playerName = getplayerkeyvalue(slotIndex, "name");
 
-	if (!STRING_SET(playerName)) {
+	if (!STRING_SET(playerName) || slotIndex == player_localnum) {
 		return false;
 	}
 
 	entity target = findfloat(world, ::entnum, slotIndex + 1);
 
-	if (target) {
+	if (target && target._isPlayer) {
 		return Spectator_IsValidChaseTarget(pSeat->m_ePlayer, target);
 	}
 
@@ -56,7 +56,7 @@ VGUI_Observers_IsValidTarget(int slotIndex)
 		return false;
 	}
 
-	return true;
+	return !getplayerkeyfloat(slotIndex, "*dead") && getplayerkeyfloat(slotIndex, "*mi") > 0;
 }
 
 void

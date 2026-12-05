@@ -79,6 +79,7 @@ Stiletto_PredReplayCheck(entity e)
 	int snapCharging;
 	int snapFlight;
 	int snapLaunch;
+	int snapArchSlam;
 	int snapGrappleHeld;
 	float snapAir;
 	float snapParry;
@@ -94,7 +95,19 @@ Stiletto_PredReplayCheck(entity e)
 	float snapJulietLevel;
 	int snapJulietCharging;
 	float snapJulietDash;
+	float snapJulietOrbDebuff;
+	float snapJulietOrbInside;
+	float snapWarpTime;
+	float snapWarpRecovery;
+	vector snapWarpStart;
+	vector snapWarpDestination;
+	float snapWarpSolid;
 	int snapJulietLatch;
+	float snapJulietStored;
+	int snapJulietReloadSeq;
+	float snapAttackNext;
+	int snapEchoSequence;
+	int snapEchoKind;
 	vector aOrigin;
 	vector aVel;
 	int aFlags;
@@ -145,6 +158,7 @@ Stiletto_PredReplayCheck(entity e)
 	snapCharging = pl.m_stilettoLungeCharging;
 	snapFlight = pl.m_stilettoLungeFlight;
 	snapLaunch = pl.m_stilettoLungeLaunch;
+	snapArchSlam = pl.m_archSlam;
 	snapGrappleHeld = pl.m_stilettoGrappleActionHeld;
 	snapAir = pl.m_stilettoAirTime;
 	snapParry = pl.m_stilettoParryTime;
@@ -160,7 +174,20 @@ Stiletto_PredReplayCheck(entity e)
 	snapJulietLevel = pl.m_julietChargeLevel;
 	snapJulietCharging = pl.m_julietCharging;
 	snapJulietDash = pl.m_julietDashRecovery;
+	snapJulietOrbDebuff = pl.m_julietOrbDebuffTime;
+	snapJulietOrbInside = pl.m_julietOrbInside;
+	snapWarpTime = pl.m_heroWarpTime;
+	snapWarpRecovery = pl.m_heroWarpRecovery;
+	snapWarpStart = pl.m_heroWarpStart;
+	snapWarpDestination = pl.m_heroWarpDestination;
+	snapWarpSolid = pl.solid;
 	snapJulietLatch = pl.m_julietMoveLatch;
+	/* Juliet's tool spends the bank, clears the fire lock, bumps the flash. */
+	snapJulietStored = pl.m_julietStoredCharge;
+	snapJulietReloadSeq = pl.m_julietReloadSequence;
+	snapAttackNext = pl.m_timeUntilNextAttack;
+	snapEchoSequence = pl.m_stilettoEchoSequence;
+	snapEchoKind = pl.m_stilettoEchoKind;
 
 	toolBtn = 0;
 	tool = pl.GetDefString("hero_tool");
@@ -200,6 +227,7 @@ Stiletto_PredReplayCheck(entity e)
 		pl.m_stilettoLungeCharging = snapCharging;
 		pl.m_stilettoLungeFlight = snapFlight;
 		pl.m_stilettoLungeLaunch = snapLaunch;
+		pl.m_archSlam = snapArchSlam;
 		pl.m_stilettoGrappleActionHeld = snapGrappleHeld;
 		pl.m_stilettoAirTime = snapAir;
 		pl.m_stilettoParryTime = snapParry;
@@ -215,7 +243,19 @@ Stiletto_PredReplayCheck(entity e)
 		pl.m_julietChargeLevel = snapJulietLevel;
 		pl.m_julietCharging = snapJulietCharging;
 		pl.m_julietDashRecovery = snapJulietDash;
+		pl.m_julietOrbDebuffTime = snapJulietOrbDebuff;
+		pl.m_julietOrbInside = snapJulietOrbInside;
+	pl.m_heroWarpTime = snapWarpTime;
+	pl.m_heroWarpRecovery = snapWarpRecovery;
+	pl.m_heroWarpStart = snapWarpStart;
+	pl.m_heroWarpDestination = snapWarpDestination;
+	pl.solid = snapWarpSolid;
 		pl.m_julietMoveLatch = snapJulietLatch;
+		pl.m_julietStoredCharge = snapJulietStored;
+		pl.m_julietReloadSequence = snapJulietReloadSeq;
+		pl.m_timeUntilNextAttack = snapAttackNext;
+		pl.m_stilettoEchoSequence = snapEchoSequence;
+		pl.m_stilettoEchoKind = snapEchoKind;
 
 		Stiletto_PredReplay_RunQueued(pl, snapAng, toolBtn);
 	}
@@ -283,6 +323,7 @@ Stiletto_PredReplayCheck(entity e)
 	pl.m_stilettoLungeCharging = snapCharging;
 	pl.m_stilettoLungeFlight = snapFlight;
 	pl.m_stilettoLungeLaunch = snapLaunch;
+	pl.m_archSlam = snapArchSlam;
 	pl.m_stilettoGrappleActionHeld = snapGrappleHeld;
 	pl.m_stilettoAirTime = snapAir;
 	pl.m_stilettoParryTime = snapParry;
@@ -298,7 +339,19 @@ Stiletto_PredReplayCheck(entity e)
 	pl.m_julietChargeLevel = snapJulietLevel;
 	pl.m_julietCharging = snapJulietCharging;
 	pl.m_julietDashRecovery = snapJulietDash;
+	pl.m_julietOrbDebuffTime = snapJulietOrbDebuff;
+	pl.m_julietOrbInside = snapJulietOrbInside;
+	pl.m_heroWarpTime = snapWarpTime;
+	pl.m_heroWarpRecovery = snapWarpRecovery;
+	pl.m_heroWarpStart = snapWarpStart;
+	pl.m_heroWarpDestination = snapWarpDestination;
+	pl.solid = snapWarpSolid;
 	pl.m_julietMoveLatch = snapJulietLatch;
+	pl.m_julietStoredCharge = snapJulietStored;
+	pl.m_julietReloadSequence = snapJulietReloadSeq;
+	pl.m_timeUntilNextAttack = snapAttackNext;
+	pl.m_stilettoEchoSequence = snapEchoSequence;
+	pl.m_stilettoEchoKind = snapEchoKind;
 
 	input_movevalues = oldMove;
 	input_buttons = oldButtons;

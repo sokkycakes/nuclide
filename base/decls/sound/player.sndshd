@@ -24,6 +24,30 @@ Player.GaspLight
 	sample player/gasp1.wav
 }
 
+Player.JulietDeath
+{
+	dist_max 1000
+	sample player/death03.ogg
+}
+
+Player.CollierDeath
+{
+	dist_max 1000
+	sample player/death02.ogg
+}
+
+Player.VagrantDeath
+{
+	dist_max 1000
+	sample player/death05.ogg
+}
+
+Player.ArchstilettoDeath
+{
+	dist_max 1000
+	sample player/death04.ogg
+}
+
 Player.GaspHeavy
 {
 	sample player/gasp2.wav
@@ -146,6 +170,24 @@ Player.GoombaStomp
 	sample player/goombastomp4.ogg
 	sample player/goombastomp5.ogg
 	sample player/goombastomprare.ogg
+}
+
+Player.ArchGrab
+{
+	attenuation static
+	pitch_min 0.9
+	pitch_max 1.0
+	volume 1.0
+	sample player/pain_impact.ogg
+}
+
+Player.ArchPiledrive
+{
+	attenuation static
+	pitch_min 0.85
+	pitch_max 0.95
+	volume 1.0
+	sample player/hardlanding.ogg
 }
 
 Player.Gib

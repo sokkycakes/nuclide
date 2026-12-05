@@ -33,6 +33,36 @@ ncBot::ncBot(void)
 	m_vecLastPOI = g_vec_null;
 	m_flForceWeaponAttack = 0.0f;
 	m_vecForceWeaponAttackPos = g_vec_null;
+	m_stbNextScan = 0.0f;
+	m_stbGoal = g_vec_null;
+	m_stbGoalTime = 0.0f;
+	m_stbLastSeen = g_vec_null;
+	m_stbLastSeenTime = 0.0f;
+	m_stbStrafeDir = 1.0f;
+	m_stbStrafeTime = 0.0f;
+	m_stbStuckTime = 0.0f;
+	m_stbNextRanged = 0.0f;
+	m_stbNextMelee = 0.0f;
+	m_stbNextHop = 0.0f;
+	m_stbNextTool = 0.0f;
+	m_stbJumpTime = 0.0f;
+	m_stbAirDashTime = 0.0f;
+	m_stbAimError = g_vec_null;
+	m_stbAimErrorTime = 0.0f;
+	m_stbPainTime = 0.0f;
+	m_stbLastHealth = 0.0f;
+	m_stbNextThreatScan = 0.0f;
+	m_stbThreatFrom = g_vec_null;
+	m_stbThreatMelee = 0.0f;
+	m_stbGuardUntil = 0.0f;
+	m_stbNextGuard = 0.0f;
+	m_stbGuardActive = 0.0f;
+	m_stbToolHoldUntil = 0.0f;
+	m_stbToolAim = g_vec_null;
+	m_stbJulietState = 0i;
+	m_stbJulietWant = 0.0f;
+	m_stbChargeStart = 0.0f;
+	m_stbNextReload = 0.0f;
 #endif
 }
 
@@ -320,6 +350,12 @@ ncBot::RunAI(void)
 	bool enemyVisible, enemyDistant;
 	float flLerp;
 
+	/* Stiletto heroes (platformer/fighter kit) use their own brain. */
+	if (StilettoBotEnabled()) {
+		StilettoRunAI();
+		return;
+	}
+
 	/* reset input frame */
 	input_buttons = 0;
 	input_movevalues = [0,0,0];
@@ -594,8 +630,13 @@ bot_spawner_think(void)
 		return;
 	}
 
-	/* count total clients + bots */
+	/* count total clients + bots (player-class entities that are not real
+	   or bot clients, e.g. arena stand-ins, do not occupy a slot) */
 	for (ncEntity e = __NULL__;(e = (ncEntity)next.Player(e));) {
+		if (clienttype(e) == CLIENTTYPE_NOTACLIENT) {
+			BotLog("skipping non-client player entity %S (%d)", e.classname, num_for_edict(e));
+			continue;
+		}
 		if (is.Bot(e)) {
 			clientCount++;
 			botCount++;
@@ -603,6 +644,8 @@ bot_spawner_think(void)
 			clientCount++;
 		}
 	}
+
+	BotLog("spawner: %i clients (%i bots), want %i", clientCount, botCount, minClientsCvar);
 
 	/* add remove as necessary */
 	if (clientCount < minClientsCvar) {

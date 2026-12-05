@@ -13,6 +13,16 @@
   var joinConnect = document.getElementById("join-connect");
   var selectedAddr = null;
   var joinOpen = false;
+  var creating = false;
+  var createAttempt = 0;
+  var lanRefreshAttempt = 0;
+
+  function createStatus(message, busy) {
+    creating = busy;
+    document.getElementById("create-status").textContent = message;
+    document.getElementById("create-online").disabled = busy;
+    document.getElementById("create-lan").disabled = busy;
+  }
 
   function q(req) {
     if (typeof window.fte_query !== "function") return null;
@@ -49,11 +59,19 @@
   }
 
   function openJoin(create) {
+    createAttempt++;
+    createStatus("", false);
     document.getElementById("join-title").textContent = create ? "Create Lobby" : "Join Lobby";
     document.getElementById("create-options").style.display = create ? "block" : "none";
-    Array.prototype.forEach.call(joinDialog.querySelectorAll(".join-lan, .join-addr, .join-code"), function (el) {
+    Array.prototype.forEach.call(joinDialog.querySelectorAll(".join-split"), function (el) {
       el.style.display = create ? "none" : "";
     });
+    /* Join uses the wide two-column layout; Create keeps the narrow panel. */
+    var joinPanel = joinDialog.querySelector(".join-dialog__panel");
+    if (joinPanel) {
+      if (create) joinPanel.classList.remove("is-split");
+      else joinPanel.classList.add("is-split");
+    }
     joinOpen = true;
     joinDialog.classList.remove("hidden");
     joinDialog.setAttribute("aria-hidden", "false");
@@ -64,6 +82,9 @@
   }
 
   function closeJoin() {
+    lanRefreshAttempt++;
+    createAttempt++;
+    createStatus("", false);
     joinOpen = false;
     joinDialog.classList.add("hidden");
     joinDialog.setAttribute("aria-hidden", "true");
@@ -91,19 +112,33 @@
     }
     joinList.innerHTML = shown
       ? html
-      : "<li class=\"is-empty\">No LAN lobbies found — try Address join (127.0.0.1:27501)</li>";
-    selectedAddr = null;
-    joinConnect.disabled = true;
+      : "<li class=\"is-empty\">No LAN lobbies found — enter the host PC’s LAN address and port 27501.</li>";
+    var selectedFound = false;
+    Array.prototype.forEach.call(joinList.querySelectorAll("li[data-addr]"), function (li) {
+      var on = li.getAttribute("data-addr") === selectedAddr;
+      li.classList.toggle("is-selected", on);
+      selectedFound = selectedFound || on;
+    });
+    if (!selectedFound) selectedAddr = null;
+    joinConnect.disabled = !selectedFound;
   }
 
   function refreshLan() {
-    /* Engine QueryServers now probes 127.0.0.1:lobby_port and waits briefly. */
+    var attempt = ++lanRefreshAttempt, polls = 0, previous = null;
     q("hostcache_refresh");
-    var raw = q("gethostcache");
-    var rows = [];
-    try { rows = JSON.parse(raw || "[]"); } catch (e) { rows = []; }
-    if (!Array.isArray(rows)) rows = [];
-    renderLan(rows);
+    function poll() {
+      if (!joinOpen || attempt !== lanRefreshAttempt) return;
+      var raw = q("gethostcache");
+      if (raw !== null && raw !== previous) {
+        var rows = [];
+        try { rows = JSON.parse(raw || "[]"); } catch (e) {}
+        if (Array.isArray(rows)) { renderLan(rows); previous = raw; }
+      }
+      if (++polls < 20) window.setTimeout(function () {
+        window.requestAnimationFrame(poll);
+      }, 150);
+    }
+    poll();
   }
 
   function joinAddr(addr) {
@@ -126,9 +161,14 @@
     joinAddr(selectedAddr);
   }
 
+  /* Settings: WebCore port of the VGUI Options sheet (../settings/). */
+  function settingsOpen() {
+    return !!(window.FteSettings && window.FteSettings.isOpen());
+  }
+
   function activate() {
     var el = items[selected];
-    if (!el) return;
+    if (!el || settingsOpen()) return;
     if (el.getAttribute("data-action") === "create-lobby") {
       openJoin(true);
       return;
@@ -137,11 +177,15 @@
       openJoin();
       return;
     }
+    if (el.getAttribute("data-action") === "settings") {
+      if (!joinOpen && window.FteSettings) window.FteSettings.open({});
+      return;
+    }
     cbuf(el.getAttribute("data-cmd"));
   }
 
   items.forEach(function (el, i) {
-    el.addEventListener("mouseenter", function () { if (!joinOpen) select(i); });
+    el.addEventListener("mouseenter", function () { if (!joinOpen && !settingsOpen()) select(i); });
     el.addEventListener("click", function () {
       select(i);
       activate();
@@ -160,9 +204,30 @@
   });
 
   function createLobby(online) {
-    if (cbuf(online ? "lobby_create_online" : "lobby_create_lan")) {
-      cbuf("menu_webcore_lobby");
+    if (creating) return;
+    var attempt = ++createAttempt;
+    var polls = 0;
+    createStatus("Creating lobby…", true);
+    if (!cbuf(online ? "lobby_create_online" : "lobby_create_lan")) {
+      createStatus("Could not create the lobby. Please try again.", false);
+      return;
     }
+    function check() {
+      if (attempt !== createAttempt || !joinOpen) return;
+      var state = null;
+      try { state = JSON.parse(q("getlobby") || "null"); } catch (e) {}
+      if (state && state.active && state.isHost && state.players && state.players.length) {
+        createStatus("", false);
+        cbuf("menu_webcore_lobby");
+      } else if (state && !state.active && state.error) {
+        createStatus(state.error, false);
+      } else if (++polls >= 50) {
+        createStatus("The lobby did not open. Please try again.", false);
+      } else {
+        window.setTimeout(check, 100);
+      }
+    }
+    window.setTimeout(check, 100);
   }
   document.getElementById("create-online").addEventListener("click", function () { createLobby(true); });
   document.getElementById("create-lan").addEventListener("click", function () { createLobby(false); });
@@ -183,6 +248,7 @@
 
   document.addEventListener("keydown", function (e) {
     var key = e.key;
+    if (settingsOpen()) return;
     if (joinOpen) {
       if (key === "Escape") { closeJoin(); e.preventDefault(); }
       return;
@@ -200,10 +266,11 @@
   });
 
   document.addEventListener("wheel", function (e) {
-    if (joinOpen) return;
+    if (joinOpen || settingsOpen()) return;
     if (e.deltaY > 0) select(selected + 1);
     else if (e.deltaY < 0) select(selected - 1);
   }, { passive: true });
 
   select(0);
+  if (window.FteSettings) window.FteSettings.resumeIfPending({});
 })();

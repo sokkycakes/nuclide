@@ -380,6 +380,7 @@ ncIO::CreateOutput(string outmsg)
 		ncOutput new_minion = spawn(ncOutput);
 
 		new_minion.owner = this;
+		PP_Inherit(new_minion, this);
 		new_minion.classname = "triggerminion";
 		new_minion.targetname = outname;
 		new_minion.m_strTarget = ourTarget;

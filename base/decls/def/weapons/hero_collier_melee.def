@@ -6,6 +6,8 @@ entityDef hero_collier_melee
 	"spawnclass"			"ncWeaponBaseMelee"
 
 	"inv_name"				"Collier Melee"
+	"melee_forward_trail"	"1"
+	"senko_weapon_trail"		"1"
 
 	/* Match Arch/axe melee swing (weapon_archstiletto / weapon_axe). */
 	"melee_range"			"64"

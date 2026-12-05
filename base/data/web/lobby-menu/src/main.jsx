@@ -107,7 +107,7 @@ function LobbyApp() {
         </Button>
       </footer>
     </section>
-    <div id="StatusLine" role="status" className={'status-line ' + (snapshot.error ? 'error' : '')}>{snapshot.error || connectionError || notice || (snapshot.phase === 'JOINING' || snapshot.phase === 'CLOSING' ? snapshot.status : '')}</div>
+    <div id="StatusLine" role="status" className={'status-line ' + (snapshot.error ? 'error' : '')}>{snapshot.error || connectionError || notice || snapshot.startBlockedReason || (snapshot.phase === 'JOINING' || snapshot.phase === 'CLOSING' ? snapshot.status : '')}</div>
     {dialog && dialog !== 'leave' && snapshot.isHost && <SettingsDialog key={dialog} kind={dialog} snapshot={snapshot} close={closeDialog} run={run} onReady={toggleReady}/>}
     {dialog === 'leave' && <div id="LeaveConfirm" className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="LeaveConfirmTitle">
       <Button className="dismiss-overlay" aria-label="Stay in lobby" onClick={closeDialog} tabIndex={-1}/>

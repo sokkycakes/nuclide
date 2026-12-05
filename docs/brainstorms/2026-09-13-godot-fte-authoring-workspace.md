@@ -144,9 +144,17 @@ Build an FTE particle resource inspector in Godot. Initially expose a documented
 
 Export FTE particle definitions and place them through Nuclide's `info_particle_system`, which already has start/stop/toggle inputs. Preserve native effect references and provide a native-source escape hatch rather than claiming a lossless importer for every particle script.
 
-Godot preview can approximate the supported subset for convenient placement. The actual FTE preview is authoritative. Godot GPU particle shaders have their own processing semantics and are not portable FTE particle definitions. Existing particle resources can be converted only within an explicitly supported subset, with diagnostics for the rest.
+**Requirement clarified 2026-09-14:** particles visually edited in Godot must behave and look the same in FTE. An approximate Godot particle simulation is not an acceptable final effect preview. This supersedes the earlier approximate-preview proposal.
 
-FTE source already contains particle reload machinery. Connecting it to an external editor and proving existing emitters update correctly is still implementation work.
+Recommended architecture: Godot owns the inspector, curves, layers, asset selection and emitter gizmos; the same native FTE simulation, materials and rendering used in gameplay produce the authoritative preview. First prove a persistent FTE preview process with live resource updates. Integrating its output into a Godot VFX dock is separate work, through a native window or frame transport after profiling. A dedicated effect dock does not automatically give native effects correct depth and lighting inside Godot's ordinary scene viewport; full scene-context verification must render the exported scene through FTE as well.
+
+Reuse the FTE runtime instead of independently reimplementing its simulation in Godot. Extracting a shared native library is a possible later refactor, but p_script.c currently depends on engine rendering, collision, materials, world state and global random state. Sharing simulation alone cannot establish visual equivalence. Replacing FTE particles with a Godot-compatible system is a substantially broader engine project and is not selected by this requirement clarification.
+
+Preview parity needs the same effect data and dependencies, engine build, renderer settings, camera, scene/collision context and simulation inputs. Add a controlled effect clock, reproducible random seeding, restart/step controls and validation of particle state and captured frames. Pause and restart precede arbitrary timeline seeking; seek must resimulate from a defined initial state if implemented. Do not promise bit-identical images across different GPUs or uncontrolled gameplay contexts.
+
+Godot GPU particle shaders have their own processing semantics and are not portable FTE particle definitions. The proposed native effect authoring UI is distinct from stock GPUParticles3D. Existing Godot or Source 2/Deadlock effects require an explicit compatibility/import implementation; the editor must report unsupported behavior instead of silently approximating it. The four-station vfx_zoo is the initial regression fixture, not an implemented native preview bridge.
+
+**Implemented 2026-09-14:** the `FTE Particles` Godot workspace now edits native effect layers, numeric properties, textures, colors and lifetime ramps. A persistent isolated FTE client renders into a bounded PNG frame transport displayed inside Godot (up to 8 fps); live edits reload the native effect definitions. Integration tests verify real color changes, emission stop, undo/save behavior and unchanged zoo source. See `worldsrc/particle-editor.md`. This implements the dedicated preview bridge described above, not native effects composited into Godot's ordinary 3D scene viewport. Controlled seeds, simulation stepping/seeking, moving trail emitters and faster frame transport remain future work.
 
 ## Models
 

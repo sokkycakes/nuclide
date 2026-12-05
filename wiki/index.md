@@ -33,6 +33,7 @@ tags: [architecture]
 
 - Spectator target cycling (local two-client) — `docs/deferred/spectator-target-cycling.md`
 - Respawn health hardcodes 100 HP — `ncPlayer::MakePlayer()` in `src/shared/game/Player.qc`
+- WebCore borderless flicker — recovered after windowed → borderless; unresolved, see `docs/deferred/webcore-borderless-flicker.md`.
 
 ## Raw sources
 

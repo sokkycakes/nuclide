@@ -1,0 +1,8 @@
+#pragma target fte_5768
+#pragma forcecrc 54730
+#pragma progs_dat "../../base/csaddon.dat"
+#define CSQC
+#includelist
+../common/fteextensions.qc
+demo_camera.qc
+#endlist

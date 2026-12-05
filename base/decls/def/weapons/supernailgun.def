@@ -50,6 +50,7 @@ entityDef fireInfo_superNailgun
 
 entityDef projectile_supernail
 {
+	"guardParry"			"1"
 	"spawnclass"			"ncProjectile"
 	"model"					"progs/s_spike.mdl"
 	"offset"				"24 0 -8"

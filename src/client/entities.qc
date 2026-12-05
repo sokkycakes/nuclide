@@ -19,6 +19,9 @@ void
 Entity_EntityUpdate(float type, float new)
 {
 	switch (type) {
+	case ENT_GRAPPLE_ROPE:
+		GrappleRope_Read();
+		break;
 	case ENT_ENTITY:
 		NSENTITY_READENTITY(ncEntity, new)
 		break;
@@ -99,6 +102,10 @@ Entity_EntityUpdate(float type, float new)
 		   officially from prediction misses. */
 		float a = readfloat();
 		pl.ReceivePlayerEntity(new, a);
+		/* Hero setup can leave the engine callback on the inherited generic
+		 * renderer. ENT_PLAYER must always use player rendering (attachments,
+		 * first-person body hiding and guard FX), including after hero swaps. */
+		pl.predraw = ncPlayer::predraw;
 		break;
 	case ENT_SPECTATOR:
 		Spectator_ReadEntity(new);

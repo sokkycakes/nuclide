@@ -56,6 +56,7 @@ void ncWeaponVagrantKnife::PrimaryAttack(void)
 	if (time < m_flReloadEnd) { Idle(); return; }
 	if (m_bCanCut && time < m_flDeflectCooldownEnd) { Idle(); return; }
 	ncPlayer o = (ncPlayer)GetOwner(); if (!o) return;
+	if (!HeroActions_CanAttack(o)) return;
 	if (m_fiAmmoRequired) {
 		if (m_weaponClipSize) { if (m_weaponClip <= 0i) m_weaponClip = m_weaponClipSize; m_weaponClip -= m_fiAmmoPerShot; }
 		else if (!o.UseAmmo(m_fiAmmoType, m_fiAmmoPerShot)) { EmptySound(); return; }
@@ -63,6 +64,12 @@ void ncWeaponVagrantKnife::PrimaryAttack(void)
 	ncProjectile p = ncProjectile_SpawnDef("projectile_vagrant_throwknife", o);
 	if (p) {
 		string sndFire;
+		float throwAnim = GetSubDefActVM(m_primaryFireInfo, "fire", m_viewModel);
+		if (throwAnim >= 0) {
+			SetWeaponFrame(throwAnim);
+			/* Let the hand finish; keep the released knife hidden until rearmed. */
+			SetIdleNext(max(2.0f, frameduration(m_viewModel, throwAnim)));
+		}
 		p.gravity = 1.0;
 		p.movetype = MOVETYPE_TOSS;
 		sndFire = GetDefString("snd_fire");
@@ -71,6 +78,8 @@ void ncWeaponVagrantKnife::PrimaryAttack(void)
 		}
 	}
 	m_flReloadEnd = time + 2.0;
+	o.hudReloadEnd = m_flReloadEnd;
+	o.hudReloadWeapon = this;
 }
 
 void ncWeaponVagrantKnife::SecondaryAttack(void)
@@ -102,6 +111,12 @@ void ncWeaponVagrantKnife::OnAbilityReleased(void)
 void ncWeaponVagrantKnife::InputFrame(void)
 {
 	/* Warpknife tick runs from HeroActions_InputFrame. */
+
+	/* The throw spends the knife up front and Reload() is a no-op, so hand it
+	   back once the cooldown ends; otherwise the HUD clip stays at 0. */
+	if (m_weaponClipSize > 0i && m_weaponClip < m_weaponClipSize && time >= m_flReloadEnd) {
+		m_weaponClip = m_weaponClipSize;
+	}
 }
 
 void ncWeaponVagrantKnife::DoWarpTeleport(entity e, float dist)
@@ -114,6 +129,8 @@ void ncWeaponVagrantKnife::DoWarpTeleport(entity e, float dist)
 	if (wk.m_lastPlaneNormal_z >= -0.5 && wk.m_lastPlaneNormal_z <= 0.5) off = 6;
 	dst += wk.m_lastPlaneNormal * off;
 	setorigin(o, dst); o.SetVelocity([0,0,0]); o.SetAngles(o.v_angle);
+	o.flags &= ~FL_ONGROUND;
+	Stiletto_Combat_MarkTool(o);
 	if (wk.m_lastPlaneNormal_z >= -0.1 && wk.m_lastPlaneNormal_z <= 0.1) {
 		o.m_stilettoAirStallTime = 1.5f; o.AddVFlags(VFL_STILETTO_WALL); o.m_stilettoWallNorm = wk.m_lastPlaneNormal;
 	}
@@ -164,9 +181,33 @@ void ncWeaponVagrantKnife::FreezeEndThink(void)
 
 /* ---- Auxiliary Vagrant melee (line+hull base + backstab) ---- */
 
+#ifdef CLIENT
+void ncWeaponVagrantKnife::PrimaryAttack(void)
+{
+	/* The generic client Attack() predicts the old melee trace and a 0.6s
+	 * cadence. The server's two-second throw is replicated via the player's
+	 * weapon frame/timer; don't restart it on held or rejected primary input. */
+}
+#endif
+
 void ncWeaponVagrantMelee::ncWeaponVagrantMelee(void) {}
 
 #ifdef SERVER
+void ncWeaponVagrantMelee::PrimaryAttack(void)
+{
+	m_backstabConnected = false;
+	super::PrimaryAttack();
+	/* The base chooses its slash after the immediate hit trace. Replace it
+	 * only for a damaging backstab; parries and failed swings keep the slash. */
+	if (m_backstabConnected && m_viewModel) {
+		float sequence = GetSubDefActVM(classname, "backstab", m_viewModel);
+		if (sequence >= 0) {
+			SetWeaponFrame(sequence);
+			SetIdleNext(frameduration(m_viewModel, sequence));
+		}
+	}
+}
+
 void ncWeaponVagrantMelee::ApplyMeleeDamage(entity t, vector hp, vector dir)
 {
 	ncPlayer p = (ncPlayer)GetOwner();
@@ -187,7 +228,7 @@ void ncWeaponVagrantMelee::ApplyMeleeDamage(entity t, vector hp, vector dir)
 		return;
 	}
 
-	/* Backstab: yaw delta > 120° instantly drops health. */
+	/* Backstab: yaw delta > 120 degrees; bosses use fixed damage plus slow. */
 	yd = t.angles_y - vectoyaw(p.origin - t.origin);
 	if (yd < 0) {
 		yd = -yd;
@@ -201,22 +242,34 @@ void ncWeaponVagrantMelee::ApplyMeleeDamage(entity t, vector hp, vector dir)
 		/* Lethal via Damage() — do NOT pre-zero health. Player::Damage
 		 * returns early when GetHealth() <= 0, skipping Death(), so the
 		 * client shows dead UI while the server still allows movement. */
-		fDamage = sp.GetHealth();
+		bool bossBackstab = is.Player(t) && sp.GetDefFloat("stiletto_arch_boss") > 0;
+		fDamage = bossBackstab ? STILETTO_BOSS_BACKSTAB_DAMAGE : sp.GetHealth();
 		if (fDamage < 1) {
 			fDamage = 1;
 		}
 		fPush = GetMeleePush();
 		damageDecl = spawn(ncDict);
 		damageDecl.AddKey("damage", itos(fDamage));
+		if (bossBackstab) {
+			damageDecl.AddKey("bossBackstab", "1");
+			damageDecl.AddKey("noArmor", "1");
+		}
 		damageDecl.AddKey("weapon", classname);
+		damageDecl.AddKey("guardParry", "1");
+		damageDecl.AddKey("meleeImpact", GetDefString("melee_impact"));
 		damageDecl.AddKey("location", vtos(hp));
 		if (fPush > 0) {
 			damageDecl.AddKey("push", ftos(fPush));
 			damageDecl.AddKey("knockback", ftos(fPush));
 		}
 		/* Skip super — its snd_hit would replace backstab on CHAN_WEAPON. */
+		float healthBefore = sp.GetHealth();
 		sp.Damage(this, p, damageDecl, 1.0, dir, hp);
 		remove(damageDecl);
+		if (sp.GetHealth() < healthBefore) {
+			m_backstabConnected = true;
+			p.m_heroMeleeCooldown = 2.0f;
+		}
 
 		sndBackstab = GetDefString("snd_backstab");
 		if (STRING_SET(sndBackstab)) {
@@ -233,6 +286,8 @@ void ncWeaponVagrantMelee::ApplyMeleeDamage(entity t, vector hp, vector dir)
 	damageDecl = spawn(ncDict);
 	damageDecl.AddKey("damage", itos(fDamage));
 	damageDecl.AddKey("weapon", classname);
+	damageDecl.AddKey("guardParry", "1");
+	damageDecl.AddKey("meleeImpact", GetDefString("melee_impact"));
 	damageDecl.AddKey("location", vtos(hp));
 	if (fPush > 0) {
 		damageDecl.AddKey("push", ftos(fPush));

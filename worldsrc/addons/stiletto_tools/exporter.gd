@@ -5,6 +5,7 @@ const EntityType = preload("nodes/entity.gd")
 const MeshType = preload("nodes/mesh.gd")
 const WorldType = preload("nodes/world.gd")
 const ConnectionType = preload("nodes/connection.gd")
+const ConvexShapeType = preload("nodes/convex_shape.gd")
 const EnvironmentExport = preload("environment_export.gd")
 var ambient_tint := Color.WHITE
 var environment_nodes: Array[WorldEnvironment] = []
@@ -26,6 +27,7 @@ var root: Node3D
 var scale_units: float = 32.0
 var model_count: int = 1
 var map_name: String
+var overview_camera: Camera3D
 
 func digest_bytes(bytes: PackedByteArray) -> String:
 	var ctx := HashingContext.new()
@@ -74,12 +76,18 @@ func material_for(node: Node, material: Material, native: String) -> int:
 		var color := Color(0.65, 0.7, 0.76)
 		var texture: Texture2D
 		var unlit := false
+		var alpha_blend := false
 		if material is StandardMaterial3D:
 			color = material.albedo_color
 			texture = material.albedo_texture
 			unlit = material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED
-			if material.normal_enabled or material.emission_enabled or material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-				fail(node, "This first exporter supports opaque albedo materials. Use fte_material for an existing richer native material.")
+			alpha_blend = material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+			if material.normal_enabled or material.emission_enabled or material.refraction_enabled:
+				fail(node, "Generated materials support albedo, including Alpha transparency. Use fte_material for normal maps, emission or refraction.")
+			if material.transparency not in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA]:
+				fail(node, "Generated materials support Transparency Disabled or Alpha. Use fte_material for alpha scissor, hash or depth pre-pass.")
+			if material.blend_mode != BaseMaterial3D.BLEND_MODE_MIX:
+				fail(node, "Generated materials require Blend Mode Mix. Use fte_material for other blend modes.")
 		elif material != null:
 			fail(node, "Use a StandardMaterial3D or an explicit fte_material override.")
 		var img: Image
@@ -88,6 +96,7 @@ func material_for(node: Node, material: Material, native: String) -> int:
 			if img == null or img.is_empty():
 				fail(node, "Cannot read material texture.")
 				return 0
+			img = img.duplicate()
 			if img.is_compressed(): img.decompress()
 			img.convert(Image.FORMAT_RGBA8)
 		else:
@@ -99,12 +108,22 @@ func material_for(node: Node, material: Material, native: String) -> int:
 				for x in range(img.get_width()): img.set_pixel(x, y, img.get_pixel(x, y) * color)
 		var png := img.save_png_to_buffer()
 		var digest := digest_bytes(png).substr(0, 16)
-		path = "textures/fteworld/" + digest + ("_u" if unlit else "_vl")
+		# Identical RGBA pixels can be used with opaque or blended rendering.
+		# Keep their native materials distinct so one export cannot overwrite the other.
+		path = "textures/fteworld/" + digest + ("_u" if unlit else "_vl") + ("_a" if alpha_blend else "")
 		files[path + ".png"] = png
 		# Vertex-lit path does not require a BSP lightmap. Native rtlight passes are selected by FTE.
 		var program := "unlit" if unlit else "defaultwall#VERTEXLIT"
 		var stage := "" if unlit else " {\n  map $diffuse\n  rgbgen vertex\n  alphagen vertex\n }\n"
-		files[path + ".mat"] = ("{\n program %s\n diffusemap %s.png\n%s}\n" % [program, path, stage]).to_utf8_buffer()
+		var render_options := ""
+		if alpha_blend:
+			# Tint alpha is already multiplied into texture alpha above. Straight
+			# blending draws after opaque geometry without writing opaque depth.
+			# Render transparency must not remove authored collision.
+			render_options = " sort blend\n surfaceparm noshadows\n"
+			var color_gen := "identity" if unlit else "vertex"
+			stage = " {\n  map $diffuse\n  rgbgen %s\n  alphagen %s\n  blendfunc gl_src_alpha gl_one_minus_src_alpha\n }\n" % [color_gen, color_gen]
+		files[path + ".mat"] = ("{\n%s program %s\n diffusemap %s.png\n%s}\n" % [render_options, program, path, stage]).to_utf8_buffer()
 	if path.to_ascii_buffer().get_string_from_ascii() != path or path.length() >= 64 or not safe_text(path) or path.contains("..") or path.contains(":") or path.contains(";") or path.begins_with("/") or path.contains(" "):
 		fail(node, "Native material must be a game-relative path shorter than 64 characters.")
 	if not materials.has(path): materials.append(path)
@@ -163,8 +182,11 @@ func add_mesh(node: Node3D, mesh: Mesh, transform: Transform3D, flags: int, nati
 		instances.append({"mesh":mesh_id,"model":0,"flags":flags,"transform":native_transform(transform),"source":str(root.get_path_to(node))})
 
 func add_box(node: CollisionShape3D, model: int, offset: Vector3) -> void:
+	if node.shape is ConvexShapeType:
+		add_convex(node, model, offset)
+		return
 	if not node.shape is BoxShape3D:
-		fail(node, "This first exporter supports BoxShape3D collision volumes.")
+		fail(node, "Collision volumes require BoxShape3D or FTEConvexShape3D.")
 		return
 	var half: Vector3 = node.shape.size * 0.5
 	var t := node.global_transform
@@ -193,6 +215,61 @@ func add_box(node: CollisionShape3D, model: int, offset: Vector3) -> void:
 			for corner in corners: d = maxf(d, n.dot(corner))
 			planes.append([n.x,n.y,n.z,d])
 	colliders.append({"model":model,"mins":mins,"maxs":maxs,"planes":planes})
+
+func add_convex(node: CollisionShape3D, model: int, offset: Vector3) -> void:
+	var source_planes: Array[Plane] = node.shape.planes
+	var t := node.global_transform
+	if not valid_transform(t) or source_planes.size() < 4 or source_planes.size() > 64:
+		fail(node, "Convex volume needs an invertible transform and 4–64 planes.");return
+	for plane in source_planes:
+		if not plane.normal.is_finite() or not is_finite(plane.d) or absf(plane.normal.length() - 1.0) > 0.001:
+			fail(node, "Convex planes need finite distances and unit normals.");return
+	var hull := Geometry3D.compute_convex_mesh_points(source_planes)
+	if hull.size() < 4:
+		fail(node, "Convex planes do not enclose a solid volume.");return
+	var corners: Array[Vector3] = []
+	for point in hull: corners.append(position(t * point) - offset)
+	var mins := corners[0]
+	var maxs := corners[0]
+	for corner in corners: mins = mins.min(corner);maxs = maxs.max(corner)
+	if minf((maxs-mins).x, minf((maxs-mins).y, (maxs-mins).z)) <= 0:
+		fail(node, "Convex volume has empty bounds.");return
+	var planes: Array = []
+	for plane in source_planes:
+		var normal := position(t.basis.inverse().transposed() * plane.normal).normalized()
+		var point := position(t * (plane.normal * plane.d)) - offset
+		planes.append([normal.x,normal.y,normal.z,normal.dot(point)])
+	# Imported planes include native bevels. Add current axial bounds as well
+	# so translating/rotating/scaling a volume retains player-hull support.
+	for axis in [Vector3.RIGHT,Vector3.UP,Vector3.BACK]:
+		for sign_value in [-1,1]:
+			var normal: Vector3 = axis * sign_value
+			var distance := -INF
+			for corner in corners: distance = maxf(distance, normal.dot(corner))
+			var present := false
+			for plane in planes:
+				if normal.dot(Vector3(plane[0],plane[1],plane[2])) > 0.999999 and absf(distance-plane[3]) < 0.002: present=true;break
+			if not present: planes.append([normal.x,normal.y,normal.z,distance])
+	if planes.size() > 64:
+		fail(node, "Transformed convex volume exceeds the 64-plane budget.");return
+	colliders.append({"model":model,"mins":mins,"maxs":maxs,"planes":planes})
+
+func add_overview_camera(node: Camera3D) -> void:
+	if overview_camera != null:
+		fail(node, "Only one OverviewCamera can supply the arena waiting view.");return
+	overview_camera = node
+	if not valid_transform(node.global_transform):
+		fail(node, "OverviewCamera needs a finite, nonzero transform.");return
+	var forward := position(-node.global_basis.z).normalized()
+	var up := position(node.global_basis.y).normalized()
+	var pitch := atan2(-forward.z, Vector2(forward.x, forward.y).length())
+	var yaw := atan2(forward.y, forward.x)
+	var right_zero := Vector3(sin(yaw), -cos(yaw), 0)
+	var up_zero := right_zero.cross(forward).normalized()
+	var roll := atan2(up.dot(right_zero), up.dot(up_zero))
+	entities.append({"classname":"info_intermission", "targetname":node_id(node),
+		"origin":vec_text(position(node.global_position)),
+		"angles":vec_text(Vector3(rad_to_deg(pitch), rad_to_deg(yaw), rad_to_deg(roll)))})
 
 func add_entity(node: Node3D) -> void:
 	var record: Dictionary = node.properties.duplicate()
@@ -330,11 +407,14 @@ func visit(node: Node) -> void:
 		else: record["distance"] = str(node.omni_range*scale_units)
 		entities.append(record)
 	elif node is CollisionShape3D:
-		if node.get_parent() is StaticBody3D and not node.disabled: add_box(node,0,Vector3.ZERO)
+		if node.get_parent() is StaticBody3D:
+			if not node.disabled: add_box(node,0,Vector3.ZERO)
 		elif not node.get_parent() is EntityType and not (node.get_parent() is Area3D and node.get_parent().get_parent() is EntityType):
 			fail(node,"Collision shape needs StaticBody3D or FTEEntity3D ownership.")
-	elif node is Camera3D or node is WorldEnvironment:
-		pass # editor preview only
+	elif node is Camera3D:
+		if node.name == "OverviewCamera": add_overview_camera(node)
+	elif node is WorldEnvironment:
+		pass # handled by environment export
 	elif node != root and node.get_script() != null:
 		fail(node,"Unsupported script; use native FTE entities or mark this node fte_ignore.")
 	elif node != root and node.get_class() not in ["Node3D","Marker3D","StaticBody3D","Area3D"]:
@@ -407,6 +487,7 @@ func export_world(scene: Node3D, output_dir: String) -> Dictionary:
 	colliders.clear();entities.clear();files.clear();mesh_cache.clear();ids.clear();model_count=1
 	environment_nodes.clear();ambient_tint=Color.WHITE;sky_name=""
 	sun_records.clear();have_world_bounds=false
+	overview_camera = null
 	root = scene
 	if not root is WorldType:
 		return {"ok":false,"errors":["Scene root must be FTEWorld3D."],"warnings":[]}

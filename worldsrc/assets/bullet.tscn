@@ -1,0 +1,45 @@
+[gd_scene format=3 uid="uid://xagmuvxgl41n"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_j2t5k"]
+shading_mode = 0
+diffuse_mode = 2
+specular_mode = 2
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_sjgas"]
+material = SubResource("StandardMaterial3D_j2t5k")
+radial_segments = 8
+rings = 1
+
+[sub_resource type="Gradient" id="Gradient_hpu58"]
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_cgtu8"]
+gradient = SubResource("Gradient_hpu58")
+fill_from = Vector2(0.4957265, 0.45299146)
+fill_to = Vector2(0, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_x3mda"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+diffuse_mode = 1
+albedo_texture = SubResource("GradientTexture2D_cgtu8")
+uv1_scale = Vector3(0.035, 0.035, 0.035)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_sjgas"]
+material = SubResource("StandardMaterial3D_x3mda")
+top_radius = 0.405
+bottom_radius = 2.0
+height = 2.334
+radial_segments = 8
+cap_bottom = false
+
+[node name="Node3D" type="Node3D" unique_id=1922239223]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=480102850]
+transform = Transform3D(1, 0, 0, 0, 2.9802322e-08, -1, 0, 1, 2.9802322e-08, 0, 0, 0)
+mesh = SubResource("CapsuleMesh_sjgas")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="MeshInstance3D" unique_id=12383163]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.33375502, -3.1190908e-09)
+mesh = SubResource("CylinderMesh_sjgas")

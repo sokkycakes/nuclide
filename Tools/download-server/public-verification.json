@@ -1,0 +1,40 @@
+{
+  "server": "https://downloads.heartheartheart.xyz/",
+  "verifiedUtc": "2026-10-06T23:21:10.8963035Z",
+  "route": "Cloudflare yunotunnel directly to http://192.168.1.74:80",
+  "httpsCertificateValidated": true,
+  "rangeAndResume": true,
+  "resumedFileSha256Matched": true,
+  "concurrentDownloads": 4,
+  "perDownloadLimitMiBPerSecond": 8,
+  "downloads": [
+    {
+      "download": 1,
+      "bytes": 67108864,
+      "seconds": 8.021082,
+      "sha256Matched": true
+    },
+    {
+      "download": 2,
+      "bytes": 67108864,
+      "seconds": 8.012797,
+      "sha256Matched": true
+    },
+    {
+      "download": 3,
+      "bytes": 67108864,
+      "seconds": 7.993363,
+      "sha256Matched": true
+    },
+    {
+      "download": 4,
+      "bytes": 67108864,
+      "seconds": 8.007395,
+      "sha256Matched": true
+    }
+  ],
+  "browsingRequestsWhileDownloading": 19,
+  "maxBrowsingResponseSeconds": 1.099616,
+  "totalDownloadTestSeconds": 8.169,
+  "scope": "Public HTTPS route from the home network; sustained concurrency test, not a maximum throughput benchmark"
+}
