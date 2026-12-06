@@ -242,6 +242,12 @@ ncPMoveVars::Refresh(void)
 		return;
 	}
 
+#ifdef CLIENT
+	/* ReceiveEntity refreshes these hero settings when the global entity arrives. */
+	if (!g_pmoveVars || wasfreed(g_pmoveVars) || g_pmoveVars.classname != "ncPMoveVars")
+		return;
+#endif
+
 	if (STRING_SET(EntityDef_GetKeyValue(m_defLink, "g_gravity")))
 		g_gravity = stof(EntityDef_GetKeyValue(m_defLink, "g_gravity"));
 	else
@@ -832,6 +838,7 @@ PMove_Init(void)
 	g_lavaDecl = ncDict::LoadDeclFromFile("lava", "typeinfo/lava.decl");
 	g_fallDamageDecl = ncDict::LoadDeclFromFile("falldamage", "typeinfo/falldamage.decl");
 	GoombaStomp_Init();
+	ArchSlam_Init();
 
 	if (g_waterDecl.GetString("def_damage") == "") {
 		g_waterDamageDecl = spawn(ncDict);

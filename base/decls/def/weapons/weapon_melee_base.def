@@ -13,6 +13,8 @@ entityDef weapon_melee_base
 	"melee_range"			"64"
 	"melee_bounds_mins"		"-18 -18 -18"
 	"melee_bounds_maxs"		"18 18 18"
+	// Dirge hit definition: 0 off, 1 VIN_HIT_01, 2 VIN_HIT_02.
+	"melee_impact"		"1"
 	"melee_cleave"			"0"
 	"melee_damage"			"20"
 	"melee_push"			"100"

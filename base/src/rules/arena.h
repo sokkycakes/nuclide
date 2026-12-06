@@ -24,36 +24,36 @@
  * gamemode is a thin rules progs that #includes this file (alongside
  * shared.qc) and configures it from CodeCallback_StartGameType:
  *
- *     Arena_Configure(ARENASHAPE_1V1, ARENAPROMO_WINNERSTAYS, roundLimit);
- *     Arena_SetHooks(Hook_RoundStart, Hook_PlayerDeath, Hook_RoundWinTest,
+ *     Arena_Configure(match, ARENASHAPE_1V1, ARENAPROMO_WINNERSTAYS, roundLimit);
+ *     Arena_SetHooks(match, Hook_RoundStart, Hook_PlayerDeath, Hook_RoundWinTest,
  *                    Hook_RoundEnd, Hook_SuddenDeath, Hook_SuddenDeathTick,
  *                    Hook_PlayerPain);
  *
  * The mode's CodeCallback_* entry points delegate up to the director's
  * Arena_* dispatchers. Arena owns the lifecycle, participation, roster,
  * results, and broadcast. Mode policy (one-hit sudden death, reaper, boss
- * pick, asymmetric win tests) lives in hooks — never by writing g_arenaState
+ * pick, asymmetric win tests) lives in hooks — never by writing g_arena[match].State
  * or *arena_state from the mode.
  *
  * The director never ends the map between matches (no game.EndMap*); it runs
  * multiple matches per map load.
  *
  * --- Hook contract -------------------------------------------------------
- *  void()                          Hook_RoundStart        - LIVE/tiebreaker
+ *  void(int)                          Hook_RoundStart        - LIVE/tiebreaker
  *                                                         round setup
- *  void(entity victim, entity atk) Hook_PlayerDeath       - a competitor died
- *  int()                           Hook_RoundWinTest      - 0 ongoing, -1 draw,
+ *  void(int match, entity victim, entity atk) Hook_PlayerDeath - a competitor died
+ *  int(int)                           Hook_RoundWinTest      - 0 ongoing, -1 draw,
  *                                                         else winning slot (1based)
- *  void()                          Hook_RoundEnd          - round resolved
- *  void()                          Hook_SuddenDeath       - SUDDEN_DEATH entry
- *  void()                          Hook_SuddenDeathTick   - SUDDEN_DEATH per-frame
- *  void(entity victim)             Hook_PlayerPain        - competitor pain/damage
+ *  void(int)                          Hook_RoundEnd          - round resolved
+ *  void(int)                          Hook_SuddenDeath       - SUDDEN_DEATH entry
+ *  void(int)                          Hook_SuddenDeathTick   - SUDDEN_DEATH per-frame
+ *  void(int match, entity victim)             Hook_PlayerPain        - competitor pain/damage
  * Every hook is optional; the director null-guards each call. A mode that
  * registers no Hook_RoundWinTest falls back to a generic alive-count test.
  *
  * Hypothetical boss/VSH mode using only this public API:
- *   Arena_Configure(ARENASHAPE_BOSS, ARENAPROMO_WINNERSTAYS, roundLimit);
- *   Arena_SetHooks(VSH_RoundStart, VSH_PlayerDeath, VSH_RoundWinTest,
+ *   Arena_Configure(match, ARENASHAPE_BOSS, ARENAPROMO_WINNERSTAYS, roundLimit);
+ *   Arena_SetHooks(match, VSH_RoundStart, VSH_PlayerDeath, VSH_RoundWinTest,
  *                  VSH_RoundEnd, VSH_SuddenDeath, VSH_SuddenDeathTick,
  *                  VSH_PlayerPain);
  * Boss pick belongs in VSH_RoundStart; asymmetric win in VSH_RoundWinTest;
@@ -72,10 +72,11 @@
 /* team shapes (drive minimum-ready + promotion fill counts) */
 #define ARENASHAPE_1V1		0
 #define ARENASHAPE_2V2		1
-#define ARENASHAPE_BOSS		2	/* 1-vs-many (designed-for, not v1) */
+#define ARENASHAPE_BOSS		2	/* slot zero vs all other occupied slots */
 
 /* promotion policies */
 #define ARENAPROMO_WINNERSTAYS	0
+#define ARENAPROMO_ROTATE		1	/* oldest boss turn first; everyone requeues */
 
 /* per-player queue state, stored in userinfo *arena_state (no entity .field -
    rules progs load after main progs init and cannot allocate new fields) */
@@ -102,7 +103,7 @@
 #define ARENAREASON_MATCH_COMPLETE	8
 
 /* sizing */
-#define ARENA_MAXSLOTS		8	/* max competitors (asymmetric-capable) */
+#define ARENA_MAXSLOTS		32	/* max competitors; boss mode seats every ready player, so this tracks ARENA_MAXQUEUE */
 #define ARENA_MAXQUEUE		32	/* FIFO ready queue capacity */
 
 /* tunable director constants (mode-specific tuning lives in the mode progs) */
@@ -111,69 +112,97 @@ var float autocvar_arena_roundTime = 60.0f;		/* LIVE timer before sudden death *
 var float autocvar_arena_roundEndTime = 3.0f;	/* ROUND_END pause */
 var float autocvar_arena_matchEndTime = 5.0f;	/* MATCH_END pause before rotation */
 var float autocvar_arena_invariants = 1.0f;		/* print roster/queue invariant failures */
+var float autocvar_arena_timelimitScoreTime = 8.0f;	/* final scoreboard before the map restarts */
+var float autocvar_arena_matchWinLimit = 0.0f;	/* first player to win this many matches ends the session; 0 = off */
 
 /* mode hook table (set by the mode via Arena_SetHooks) */
-var void() g_arenaHook_RoundStart;
-var void(entity victim, entity attacker) g_arenaHook_PlayerDeath;
-var int() g_arenaHook_RoundWinTest;
-var void() g_arenaHook_RoundEnd;
-var void() g_arenaHook_SuddenDeath;
-var void() g_arenaHook_SuddenDeathTick;
-var void(entity victim) g_arenaHook_PlayerPain;
+var void(int) g_arenaHook_RoundStart;
+var void(int match, entity victim, entity attacker) g_arenaHook_PlayerDeath;
+var int(int) g_arenaHook_RoundWinTest;
+var void(int) g_arenaHook_RoundEnd;
+var void(int) g_arenaHook_SuddenDeath;
+var void(int) g_arenaHook_SuddenDeathTick;
+var void(int match, entity victim) g_arenaHook_PlayerPain;
+var string(int match, entity pl, int slot) g_arenaHook_SpawnClass;
+var string(int match, int slot) g_arenaHook_SpawnPoint;
+var void(int match) g_arenaHook_MatchReady;
 
 /* --- public director API (called by the mode progs) --- */
-void Arena_Configure(int teamShape, int promotionPolicy, int roundLimit);
-void Arena_SetHooks(void() roundStart, void(entity, entity) playerDeath, int() roundWinTest, void() roundEnd, void() suddenDeath, void() suddenDeathTick, void(entity) playerPain);
+void Arena_Configure(int match, int teamShape, int promotionPolicy, int roundLimit);
+void Arena_SetHooks(int match, void(int) roundStart, void(int, entity, entity) playerDeath, int(int) roundWinTest, void(int) roundEnd, void(int) suddenDeath, void(int) suddenDeathTick, void(int, entity) playerPain);
 
 /* Q3-style auto-join: when enabled, connecting players are auto-readied into
    the queue during warmup instead of being parked on the waiting camera.
    Default OFF (manual "ready") so 2v2/Boss modes are untouched. */
-void Arena_SetAutoJoin(bool enabled);
+void Arena_SetAutoJoin(int match, bool enabled);
+/* One elimination round per match, including a final draw (no tiebreaker). */
+void Arena_SetSingleRound(int match, bool enabled);
 
 /* Fixed competitor spawn class (Q3-faithful loadout, no hero/class pick).
    When unset (""), competitors spawn via the hero roster as before. */
-void Arena_SetSpawnClass(string className);
+void Arena_SetSpawnClass(int match, string className);
+void Arena_SetSpawnClassHook(string(int, entity, int) spawnClass);
+void Arena_SetSpawnPointHook(string(int, int) spawnPoint);
+/* Called with the finalized roster, before the first countdown starts. */
+void Arena_SetMatchReadyHook(void(int) matchReady);
 
 /* Inter-round COUNTDOWN (after the match has gone live). Prints count..1
    at `step` seconds per number (e.g. 3 at 0.5s → "3","2","1" over 1.5s).
    Match-start still uses autocvar_arena_countdownTime at 1s ticks.
    count <= 0 keeps the match-start countdown; step <= 0 keeps 1s ticks. */
-void Arena_SetRoundCountdown(float count, float step);
+void Arena_SetRoundCountdown(int match, float count, float step);
+/* LIVE round length before sudden death. The named cvar is re-read at
+   every round start (so lobby edits apply to the next round); a value
+   <= 0, or no cvar, falls back to autocvar_arena_roundTime. */
+void Arena_SetRoundTimeCvar(int match, string cvarName);
+float Arena_RoundTime(int match);
 
-/* Resize the competitor roster (2..ARENA_MAXSLOTS) for modes whose seat count
-   depends on who is present: Freeze Tag fills down to 1v1, Archstiletto seats
-   one boss plus every challenger. Shrinking is only allowed in WARMUP (no seat
-   is held); growing also in MATCH_END, so the next match can seat new arrivals.
-   roundLimit <= 0 keeps the current limit. Returns false when refused. */
-bool Arena_SetRosterSize(int slotCount, int roundLimit);
-void Arena_FrameStart(void);
-void Arena_OnPlayerConnect(entity pl);
-void Arena_OnPlayerSpawn(entity pl);
-bool Arena_OnPlayerRequestRespawn(entity pl);
-void Arena_OnPlayerKilled(entity victim, entity attacker);
-void Arena_OnPlayerPain(entity victim);
-void Arena_OnPlayerDisconnect(entity pl);
-bool Arena_OnClientCommand(entity pl, string command);
+/* Server time limit (FreeHL/FreeCS style): once `timelimit` minutes of map
+   time have passed, every arena stops, clients get the final scoreboard for
+   arena_timelimitScoreTime seconds, then the same map is reloaded so the
+   session restarts in warmup. timelimit 0 disables it. */
+bool Arena_SessionOver(void);
+
+/* Round win limit: the `fraglimit` cvar (Lobby Options "Round win limit")
+   turns every arena match into first-to-X round wins, overriding the mode's
+   best-of-N / single-round default. A tie at or past X plays tiebreaker
+   sudden-death rounds. 0 keeps the mode default. Re-read at every round end. */
+int Arena_RoundWinLimit(void);
+
+/* Match win limit: arena_matchWinLimit. Each player on the winning side of a
+   match gets a match win (userinfo *arena_mwins, reset on connect/map load).
+   The first to reach the limit ends the session exactly like the server
+   time limit (final scoreboard, then the map reloads into warmup). */
+void Arena_FrameStart(int match);
+void Arena_OnPlayerConnect(int match, entity pl);
+void Arena_OnPlayerSpawn(int match, entity pl);
+bool Arena_OnPlayerRequestRespawn(int match, entity pl);
+void Arena_OnPlayerKilled(int match, entity victim, entity attacker);
+void Arena_OnPlayerPain(int match, entity victim);
+void Arena_OnPlayerDisconnect(int match, entity pl);
+bool Arena_OnClientCommand(int match, entity pl, string command);
 
 /* --- queue UX (U4) --- */
-void Arena_ChangeParticipation(entity pl, int newState, int reason);
-void Arena_SetReady(entity pl);
-void Arena_SetNotReady(entity pl);
-void Arena_SetSpectator(entity pl);
-void Arena_SpawnWaitingView(entity pl);
-void Arena_DemoteToFakeSpec(entity pl);
-void Arena_BroadcastState(void);
-void Arena_EnsureFreeplay(entity pl);
+void Arena_ChangeParticipation(int match, entity pl, int newState, int reason);
+void Arena_SetReady(int match, entity pl);
+void Arena_SetNotReady(int match, entity pl);
+void Arena_SetSpectator(int match, entity pl);
+void Arena_SpawnWaitingView(int match, entity pl);
+void Arena_DemoteToFakeSpec(int match, entity pl);
+void Arena_BroadcastState(int match);
+void Arena_EnsureFreeplay(int match, entity pl);
 
 /* --- queries (modes must use these instead of reading *arena_state) --- */
-int Arena_GetState(void);
-int Arena_GetPlayerState(entity pl);
-int Arena_GetResult(void);
-int Arena_GetWinnerSlot(void);
-entity Arena_CompetitorAt(int slot);
-int Arena_ReadyCount(void);
-int Arena_CompetitorCount(void);
-bool Arena_IsCompetitor(entity pl);
-int Arena_SlotForPlayer(entity pl);
+int Arena_GetState(int match);
+int Arena_GetPlayerState(int match, entity pl);
+int Arena_GetResult(int match);
+int Arena_GetWinnerSlot(int match);
+entity Arena_CompetitorAt(int match, int slot);
+int Arena_ReadyCount(int match);
+int Arena_CompetitorCount(int match);
+bool Arena_IsCompetitor(int match, entity pl);
+int Arena_SlotForPlayer(int match, entity pl);
+int Arena_TeamForSlot(int match, int slot);
+bool Arena_SlotsShareScore(int match, int first, int second);
 
 #endif

@@ -1,0 +1,66 @@
+--- a/engine/common/lobby_session.c
++++ b/engine/common/lobby_session.c
+@@ -846,6 +846,11 @@
+ {
+ 	if (!lobby.active)
+ 		return false;
++	/* A running match can accept drop-ins once its connection commit is ready.
++	 * Keep countdown, map startup and shutdown closed to new arrivals. */
++	if (lobby.state == LOBBY_STATE_INGAME)
++		return !lobby.start_published || lobby.start_published != lobby.start_nonce
++			|| !*lobby.listen_endpoint;
+ 	return lobby.state >= LOBBY_STATE_COUNTDOWN;
+ }
+ 
+--- a/engine/common/lobby_transport.c
++++ b/engine/common/lobby_transport.c
+@@ -508,24 +508,30 @@
+ 		Lobby_Transport_SendReliableAdr(&lobby_peer_addrs[i], msg, (size_t)n);
+ }
+ 
++static void Lobby_Transport_SendGameStartingToSeat(int seat, const char *mapname, const char *target)
++{
++	char msg[512];
++	int n;
++	if (!target || !*target)
++		return;
++	lobby_msg_seq++;
++	n = Lobby_FmtMsg(msg, sizeof(msg), "G:-1:%s|%s", mapname ? mapname : "start", target);
++	if (n > 0)
++		Lobby_Transport_SendReliableSeat(seat, msg, (size_t)n);
++}
++
+ /* Per-peer start commit (LAN loopback vs LAN IP vs online rtc). */
+ void Lobby_Transport_SendGameStartingToPeers(const char *mapname,
+ 	const char *(*target_for_peer)(int seat, void *ctx), void *ctx)
+ {
+ 	int i;
+-	char msg[512];
+-	int n;
+ 	const char *target;
+-	lobby_msg_seq++;
+ 	for (i = 0; i < lobby_num_peers; i++)
+ 	{
+ 		target = target_for_peer ? target_for_peer(lobby_peer_seats[i], ctx) : NULL;
+ 		if (!target || !*target)
+ 			target = "127.0.0.1:27500";
+-		n = Lobby_FmtMsg(msg, sizeof(msg), "G:-1:%s|%s",
+-			mapname ? mapname : "start", target);
+-		if (n > 0)
+-			Lobby_Transport_SendReliableAdr(&lobby_peer_addrs[i], msg, (size_t)n);
++		Lobby_Transport_SendGameStartingToSeat(lobby_peer_seats[i], mapname, target);
+ 	}
+ }
+ 
+@@ -784,6 +790,11 @@
+ 					if (n > 0)
+ 						Lobby_Transport_SendReliableAdr(&net_from, reply, (size_t)n);
+ 					Lobby_Transport_PushRosterAdr(&net_from);
++					/* Replay the published game only to this arrival, including join
++					 * retries. Existing guests must not reconnect or restart the map. */
++					if (lobby.state == LOBBY_STATE_INGAME)
++						Lobby_Transport_SendGameStartingToSeat(seat, lobby.start_map,
++							Lobby_ConnectTargetForPeer(seat, NULL));
+ 				}
+ 				if (!rejoin)
+ 				{

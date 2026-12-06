@@ -18,9 +18,9 @@
 
 #define STILETTO_GRAPPLE_PULL			600.0f
 #define STILETTO_GRAPPLE_CHARGE_MAX		3
-#define STILETTO_GRAPPLE_RECHARGE_GROUNDED	0.6f
+#define STILETTO_GRAPPLE_RECHARGE_GROUNDED	1.2f
 #define STILETTO_GRAPPLE_RECHARGE_AIRBORNE	1.2f
-#define STILETTO_GRAPPLE_RECHARGE_WALL		1.75f
+#define STILETTO_GRAPPLE_RECHARGE_WALL		2.0f
 #define STILETTO_GRAPPLE_HOP_FORWARD		480.0f
 #define STILETTO_GRAPPLE_HOP_UP			315.0f
 
@@ -84,6 +84,14 @@ Stiletto_ApplyMoveTuning(entity e)
 	float addMag;
 	float step;
 	vector addDelta;
+	/* Stuns cancel all ability gravity/impulse modifiers. */
+	if (pl.m_stilettoPunishState) return;
+
+	if ((pl.m_nuclideFlags & VFL_WARP_CLING) && pl.m_stilettoAirStallTime > 0.0f) {
+		pl.gravity = 0.0f;
+		pl.velocity = g_vec_null;
+		return;
+	}
 
 	if (pl.m_stilettoAirStallTime > 0.0f) {
 		pl.gravity *= STILETTO_AIR_STALL_GRAV_SCALE;
@@ -250,6 +258,7 @@ Stiletto_GrappleHop(entity e)
 	fwd = anglesToForward(pl.v_angle);
 	dir = normalize(fwd * 0.55f + rope * 0.45f);
 	pl.velocity += dir * STILETTO_GRAPPLE_HOP_FORWARD + [0, 0, STILETTO_GRAPPLE_HOP_UP];
+	Stiletto_Combat_MarkTool(pl);
 	pl.m_stilettoGrappleHeld = 0;
 }
 
@@ -276,7 +285,7 @@ Stiletto_Server_GrappleRecharge(entity e)
 	isGrounded = (pl.flags & FL_ONGROUND) ? true : false;
 	isOnWall = (pl.m_nuclideFlags & VFL_STILETTO_WALL) ? true : false;
 
-	/* Wall recharge: only recharge up to 1 charge, takes 1.75 seconds.
+	/* Wall recharge: only recharge up to 1 charge, takes 2 seconds.
 	 * Grounded + wall-touch is still grounded — don't apply the wall penalty. */
 	if (isOnWall && !isGrounded) {
 		/* Reset midair flag when touching wall */
@@ -423,6 +432,13 @@ Stiletto_UpdateWallState(entity e, vector moveWish)
 	float hitDist;
 	int i;
 
+	/* Keep warpknife wall cling pinned to the wall until its timer expires. */
+	if ((pl.m_nuclideFlags & VFL_WARP_CLING) && pl.m_stilettoAirStallTime > 0.0f
+	    && vlen(pl.m_stilettoWallNorm) > 0.0625f) {
+		pl.AddVFlags(VFL_STILETTO_WALL);
+		return;
+	}
+
 	pl.RemoveVFlags(VFL_STILETTO_WALL);
 	pl.m_stilettoWallNorm = g_vec_null;
 
@@ -517,6 +533,19 @@ Stiletto_UpdateWallState(entity e, vector moveWish)
 	pl.AddVFlags(VFL_STILETTO_WALL);
 }
 
+/* Command IDs stay distinct after a rejected prediction; bots/unsequenced
+ * movement use a counter. Physics only records state, never spawns render FX. */
+static void
+Stiletto_MarkAirEcho(ncPlayer pl, int kind)
+{
+    if (input_sequence > 0) {
+        pl.m_stilettoEchoSequence = (int)input_sequence;
+    } else {
+        pl.m_stilettoEchoSequence++;
+    }
+    pl.m_stilettoEchoKind = kind;
+}
+
 void
 Stiletto_PmGunjumpAir(entity e, int curButtons, vector moveWish)
 {
@@ -535,8 +564,8 @@ Stiletto_PmGunjumpAir(entity e, int curButtons, vector moveWish)
 		return;
 	}
 
-	/* on a wall the jump press belongs to the wall jump; no dash/stall here */
-	if (pl.m_nuclideFlags & VFL_STILETTO_WALL) {
+	/* on a wall or locked in warpknife wall cling: no air dash/stall */
+	if (pl.m_nuclideFlags & (VFL_STILETTO_WALL | VFL_WARP_CLING)) {
 		return;
 	}
 
@@ -563,7 +592,8 @@ Stiletto_PmGunjumpAir(entity e, int curButtons, vector moveWish)
 	horiz = sqrt(moveWish[0] * moveWish[0] + moveWish[1] * moveWish[1]);
 
 	if (horiz > STILETTO_AIR_MOVE_INPUT_THRESH
-	    && pl.m_stilettoAirDodgeCharges >= 1.0f) {
+	    && pl.m_stilettoAirDodgeCharges >= 1.0f
+	    && pl.m_julietOrbDebuffTime <= 0.0f) {
 		makevectors(input_angles);
 		fwd = v_forward;
 		right = v_right;
@@ -587,6 +617,7 @@ Stiletto_PmGunjumpAir(entity e, int curButtons, vector moveWish)
 
 		if (vlen(dodgeDir) >= 0.125f) {
 			pl.m_stilettoAirDodgeCharges -= 1.0f;
+			Stiletto_MarkAirEcho(pl, 1);
 
 #ifdef SERVER
 			pl.StartSoundDef("Player.AirDash", CHAN_AUTO, true);
@@ -604,8 +635,10 @@ Stiletto_PmGunjumpAir(entity e, int curButtons, vector moveWish)
 			return;
 		}
 	} else if (horiz <= STILETTO_AIR_MOVE_INPUT_THRESH
-	    && pl.m_stilettoAirStallCharges >= 1.0f) {
+	    && pl.m_stilettoAirStallCharges >= 1.0f
+	    && pl.m_julietOrbDebuffTime <= 0.0f) {
 		pl.m_stilettoAirStallCharges -= 1.0f;
+		Stiletto_MarkAirEcho(pl, acro ? 1 : 2);
 		Stiletto_Combat_MarkTool(pl);
 
 		if (acro) {
@@ -654,6 +687,11 @@ Stiletto_WallJump(entity e, int curButtons)
 	float along;
 
 	if (!(pl.m_nuclideFlags & VFL_STILETTO_WALL)) {
+		return;
+	}
+
+	/* Cannot jump off the wall while locked in warpknife wall cling. */
+	if (pl.m_nuclideFlags & VFL_WARP_CLING) {
 		return;
 	}
 
@@ -711,8 +749,15 @@ Stiletto_WallSlidePostMove(entity e)
 	vector wallNorm;
 	vector velFlat;
 	float awayDot;
+	if (pl.m_stilettoPunishState) return;
 
 	if (!(pl.m_nuclideFlags & VFL_STILETTO_WALL)) {
+		return;
+	}
+
+	/* Pin velocity to zero while locked in warpknife wall cling. */
+	if ((pl.m_nuclideFlags & VFL_WARP_CLING) && pl.m_stilettoAirStallTime > 0.0f) {
+		pl.velocity = g_vec_null;
 		return;
 	}
 
@@ -755,9 +800,15 @@ Stiletto_EndPhysicsFrame(entity e, int curButtons)
 	pl.m_stilettoWallJumpCooldown = max(0.0f, pl.m_stilettoWallJumpCooldown - input_timelength);
 	pl.m_stilettoParryTime = max(0.0f, pl.m_stilettoParryTime - input_timelength);
 	pl.m_stilettoAirStallTime = max(0.0f, pl.m_stilettoAirStallTime - input_timelength);
+	if ((pl.m_nuclideFlags & VFL_WARP_CLING)
+	    && (pl.m_stilettoAirStallTime <= 0.0f || (pl.flags & FL_ONGROUND))) {
+		pl.RemoveVFlags(VFL_WARP_CLING);
+	}
 	pl.m_stilettoLungeCooldown = max(0.0f, pl.m_stilettoLungeCooldown - input_timelength);
 	if (pl.m_stilettoLungeCharging) {
-		pl.m_stilettoLungeCharge += input_timelength;
+		/* Vanish Install (arch_install.qc) charges the lunge faster. */
+		pl.m_stilettoLungeCharge = min(STILETTO_LUNGE_CHARGE_TIME,
+			pl.m_stilettoLungeCharge + input_timelength * ArchInstall_LungeChargeScale(pl));
 	}
 
 	pl.m_stilettoPrevButtons = curButtons;
@@ -807,6 +858,7 @@ Stiletto_Lunge_PreMove(entity e)
 		return;
 	}
 
+	float powerScale = pl.m_stilettoLungeLaunch == STILETTO_LUNGE_LAUNCH_AIR ? 0.5f : 1.0f;
 	pl.m_stilettoLungeLaunch = 0;
 
 	makevectors(pl.v_angle);
@@ -815,7 +867,7 @@ Stiletto_Lunge_PreMove(entity e)
 	    + (STILETTO_LUNGE_IMPULSE_MAX - STILETTO_LUNGE_IMPULSE_MIN)
 	    * pl.m_stilettoLungeSeqStrength;
 
-	pl.velocity = dir * speed;
+	pl.velocity = dir * speed * powerScale;
 	pl.m_stilettoLungeFlight = 1;
 	pl.RemoveFlags(FL_ONGROUND);
 	Stiletto_Combat_MarkTool(pl);
@@ -825,12 +877,6 @@ void
 Stiletto_Lunge_PostMove(entity e)
 {
 	ncPlayer pl = (ncPlayer)e;
-
-	/* Mid-charge left the ground — cancel charge, no launch. */
-	if (pl.m_stilettoLungeCharging && !(pl.flags & FL_ONGROUND)) {
-		pl.m_stilettoLungeCharging = 0;
-		pl.m_stilettoLungeCharge = 0.0f;
-	}
 
 	if (!pl.m_stilettoLungeFlight && pl.m_stilettoLungeSeqStrength <= 0.0f) {
 		return;

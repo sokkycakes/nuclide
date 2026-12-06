@@ -46,6 +46,9 @@ ssqccore.txt
 *.way
 
 # Binary files
+/build/web/
+/dist/web/
+/Tools/web/__pycache__/
 *_x86*
 *_x64*
 *.dll
@@ -123,4 +126,14 @@ zp/
 /fteqw-world-next.exe
 /fteqw-world-menu-test.exe
 /fteqw-world-before-menu-fix-*.exe
+
+# Native particle workbench transport and generated studio.
+/base/data/stiletto_particle_preview/
+/base/particles/_stiletto_preview.cfg
+/base/particles/_stiletto_preview_*.cfg
+/base/maps/fte_particle_preview.ftew
+
+# Parallel Play integration clients and captures (authored arena stays tracked).
+/base/parallel_*.cfg
+/base/parallel_*.png
 

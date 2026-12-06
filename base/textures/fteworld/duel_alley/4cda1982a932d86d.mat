@@ -1,0 +1,8 @@
+{
+ program defaultwall#VERTEXLIT
+ diffusemap textures/prototype_red.png
+ {
+  map $diffuse
+  rgbgen vertex
+ }
+}

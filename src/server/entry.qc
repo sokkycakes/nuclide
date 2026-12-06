@@ -44,6 +44,12 @@ StartFrame(void)
 	if (g_mapCProgs && g_grMap && time > 1)
 		g_grMap.FrameStart();
 
+	/* Once per server tick, independent of client input frequency. */
+	for (entity gaugePlayer = world; (gaugePlayer = next.Player(gaugePlayer));) {
+		HeroDoubleLaser_UpdateCast(gaugePlayer);
+		HeroActions_UpdateGauge(gaugePlayer, frametime);
+		ArchInstall_ServerFrame(gaugePlayer);
+	}
 	Vote_Frame();
 }
 
@@ -187,7 +193,16 @@ The `self` global is the connecting ncSpectator in question.
 void
 SpectatorConnect(void)
 {
-	ents.ChangeToClass(self, "spectator");
+	/* Engine observers arrive as raw client edicts. There is no spectator
+	 * entityDef, so changeClass("spectator") leaves them uninitialized. */
+	spawnfunc_ncSpectator();
+	ncSpectator spec = (ncSpectator)self;
+	spec.classname = "spectator";
+	spec.solid = SOLID_NOT;
+	spec.movetype = MOVETYPE_NOCLIP;
+	spec.pvsflags = PVSF_IGNOREPVS;
+	spec.SendFlags = -1;
+	setsize(spec, [0,0,0], [0,0,0]);
 }
 
 /** Called when a ncSpectator leaves the server.
@@ -537,6 +552,7 @@ init(float prevprogs)
 	clientstat(STAT_USER + 1, EV_FLOAT, hudStatReload);
 	clientstat(STAT_USER + 2, EV_INTEGER, hudStatCharges);
 	clientstat(STAT_USER + 3, EV_FLOAT, hudStatMaxHealth);
+	clientstat(STAT_USER + 4, EV_FLOAT, hudStatAbilityCooldown);
 
 	/* DO NOT EVER CHANGE THESE. */
 	cvars.SetString("r_meshpitch", "1");

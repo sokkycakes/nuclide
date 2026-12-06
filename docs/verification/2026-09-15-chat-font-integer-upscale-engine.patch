@@ -1,0 +1,94 @@
+diff --git a/engine/gl/gl_font.c b/engine/gl/gl_font.c
+--- a/engine/gl/gl_font.c
++++ b/engine/gl/gl_font.c
+@@ -339,6 +339,7 @@
+ 	unsigned short truecharheight;	//what you actually got, for compat with dp's lets-use-the-wrong-size-for-double-padding-between-lines thing.
+ 	float scale;	//some sort of poop
+ 	short outline;
++	unsigned short rasterheight; // Optional low-resolution glyph size for integer enlargement.
+ 	unsigned int flags;
+ 
+ 	unsigned short faces;
+@@ -1386,10 +1387,12 @@
+ 			if (qface->ft.face)
+ 			{
+ 				FT_Face face = qface->ft.face;
+-
+-				if (qface->ft.activeheight != f->charheight)
++				int glyphheight = f->rasterheight ? f->rasterheight : f->charheight;
++				int glyphscale = f->charheight / glyphheight;
++
++				if (qface->ft.activeheight != glyphheight)
+ 				{
+-					if (!Font_ChangeFTSize(qface, f->charheight))
++					if (!Font_ChangeFTSize(qface, glyphheight))
+ 						return NULL;	//some sort of error.
+ 				}
+ 				if (charidx == 0xfffe || pFT_Get_Char_Index(face, charidx))	//ignore glyph 0 (undefined)
+@@ -1443,16 +1446,38 @@
+ 						}
+ 						else
+ 						{
+-							c = Font_LoadGlyphData(f, charidx, bm->pixel_mode, bm->buffer, bm->width, bm->rows, bm->pitch);
++							if (glyphscale > 1 && (bm->pixel_mode == FT_PIXEL_MODE_MONO || bm->pixel_mode == FT_PIXEL_MODE_GRAY || bm->pixel_mode == FT_PIXEL_MODE_BGRA))
++							{
++								// Replicate source pixels in the atlas, with no filtering or
++								// rerasterization at the larger display size.
++								unsigned int x, y, nw = bm->width * glyphscale, nh = bm->rows * glyphscale;
++								int bytes = bm->pixel_mode == FT_PIXEL_MODE_BGRA ? 4 : 1;
++								unsigned char *expanded = BZ_Malloc((size_t)nw * nh * bytes + 1);
++								for (y = 0; y < nh; y++)
++								{
++									const unsigned char *row = bm->buffer + (int)(y / glyphscale) * bm->pitch;
++									for (x = 0; x < nw; x++)
++									{
++										if (bm->pixel_mode == FT_PIXEL_MODE_MONO)
++											expanded[y*nw+x] = (row[(x/glyphscale)>>3] & (0x80 >> ((x/glyphscale)&7))) ? 255 : 0;
++										else
++											memcpy(expanded + ((size_t)y*nw+x)*bytes, row + (x/glyphscale)*bytes, bytes);
++									}
++								}
++								c = Font_LoadGlyphData(f, charidx, bytes == 4 ? FT_PIXEL_MODE_BGRA : FT_PIXEL_MODE_GRAY, expanded, nw, nh, nw*bytes);
++								BZ_Free(expanded);
++							}
++							else
++								c = Font_LoadGlyphData(f, charidx, bm->pixel_mode, bm->buffer, bm->width, bm->rows, bm->pitch);
+ 
+ 							if (c)
+ 							{
+-								c->advance = slot->advance.x >> 6;
+-								c->left = slot->bitmap_left;
++								c->advance = (slot->advance.x >> 6) * glyphscale;
++								c->left = slot->bitmap_left * glyphscale;
+ 								/*if(1)
+ 									c->top = f->truecharheight - slot->bitmap_top;
+ 								else*/
+-									c->top = f->charheight*3/4 - slot->bitmap_top;
++									c->top = (glyphheight*3/4 - slot->bitmap_top) * glyphscale;
+ 								return c;
+ 							}
+ 						}
+@@ -2382,6 +2407,8 @@
+ 			// Opt in per face so QC-loaded HUD fonts can use the same sharp
+ 			// rasterization as the console loadfont command's mono option.
+ 			// Interpret the requested font size in physical screen pixels.
++			if (!strncmp(parms, "raster=", 7))
++				f->rasterheight = bound(0, atoi(parms+7), 128);
+ 			if (!strncmp(parms, "pixels=", 7))
+ 			{
+ 				if (atoi(parms+7))
+@@ -2459,6 +2486,14 @@
+ 	if (f->flags & FONT_PIXELSIZE)
+ 	{
+ 		height = bound(1, (int)(vheight + 0.5f), 128);
++		f->charheight = f->truecharheight = height;
++	}
++
++	// Keep the source glyph grid intact: enlargement is always integral.
++	if (f->rasterheight)
++	{
++		f->rasterheight = min(f->rasterheight, height);
++		height = (height / f->rasterheight) * f->rasterheight;
+ 		f->charheight = f->truecharheight = height;
+ 	}
+ 

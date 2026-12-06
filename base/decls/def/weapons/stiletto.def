@@ -2,7 +2,8 @@ entityDef attack_stiletto_grapple_hook
 {
 	"spawnclass"		"ncAttack"
 	"grappleHook"		"1"
-	"model"				"progs/s_spike.mdl"
+	"model"				"models/projectiles/collier_grapple/hook.mdl"
+	"model_collision"	"progs/s_spike.mdl"
 }
 
 entityDef fireInfo_stiletto_grapple

@@ -159,9 +159,22 @@ CSQC_RendererRestarted(string rstr)
 	Font_Load("fonts/spectatorhud.font", FONT_SPEC);
 	Font_Load("fonts/spectatorhud_hint.font", FONT_SPEC_HINT);
 
+	shaderforname("textures/dirge/axe_trail");
+	shaderforname("textures/dirge/axe_trail_view");
+	shaderforname("textures/vfx/senko_weapon/trail");
+	GuardImpact_Precache();
+	shaderforname("textures/vfx/senko_guard/barrier");
+	MeleeImpact_Precache();
+	shaderforname("textures/dirge/sparkle_atlas");
+
 	/* Particles */
 	PART_DUSTMOTE = particleeffectnum("volume.dustmote");
 	PART_BURNING = particleeffectnum("burn.burning");
+	precache_model("models/vfx/paige_plot_armor.iqm");
+	particleeffectnum("paige_plot_armor.body");
+	g_guardOutlineShader = shaderforname("textures/vfx/paige_plot_armor/guard_outline");
+	g_guardTintShader = shaderforname("textures/vfx/paige_plot_armor/guard_tint");
+	g_lungeTintShader = shaderforname("textures/vfx/stiletto/lunge_charge");
 
 	/* 2D Pics */
 	precache_pic("gfx/vgui/icntlk_sv");
@@ -251,7 +264,7 @@ CSQC_Update2D(float w, float h, bool focus)
 	ncPlayer cl = (ncPlayer)pSeat->m_ePlayer;
 	self = cl;
 
-	/* Menu background maps: 3D scene only — no HUD/chrome (title menu owns UI). */
+	/* Menu background maps: 3D scene only â€” no HUD/chrome (title menu owns UI). */
 	if (serverkeyfloat("background") == 1) {
 		return;
 	}
@@ -400,6 +413,7 @@ View_DrawSpectatorInset(void)
 }
 
 var bool autocvar_overview_generate = false;
+var bool g_duelEntryPending;
 var bool autocvar_overview_test = false;
 var float autocvar_overview_fov = 10.0f;
 var vector autocvar_overview_origin = [0,0,4096];
@@ -435,6 +449,54 @@ Client_SendLocalKeys(bool forced)
 	}
 }
 
+/* An MVD viewer owns a virtual engine spectator, not a server-side ncPlayer.
+ * Keep the engine's free-camera controls and render recorded entities without
+ * running a followed player's input, prediction, or gameplay HUD callbacks. */
+void
+CSQC_DrawDemoSeat(int seat, float w, float h)
+{
+	pSeat = &g_seats[seat];
+	pSeatLocal = &g_seatslocal[seat];
+	g_view = g_viewSeats[seat];
+	pSeat->m_ePlayer = world;
+	setproperty(VF_ACTIVESEAT, (float)seat);
+	clearscene(); /* also initializes the native replay/free-camera refdef */
+	View_CalcViewport(seat, w, h);
+
+	vector cameraOrigin = getproperty(VF_ORIGIN);
+	vector cameraAngles = getproperty(VF_ANGLES);
+	/* Custom players are not native packet entities. FTE selects the target,
+	 * but its native refdef does not contain that player's recorded eye pose. */
+	entity target = findfloat(world, ::entnum, player_localentnum);
+	if (target != world && is.Player(target)) {
+		ncPlayer recordedPlayer = (ncPlayer)target;
+		cameraOrigin = recordedPlayer.GetEyePos();
+		cameraAngles = recordedPlayer.v_angle;
+	}
+
+	g_view.SetCameraOrigin(cameraOrigin);
+	g_view.SetCameraAngle(cameraAngles);
+	setproperty(VF_MIN, g_view.m_vecPosition);
+	setproperty(VF_SIZE, g_view.m_vecSize);
+	setproperty(VF_AFOV, cvar("fov"));
+	setproperty(VF_ORIGIN, cameraOrigin);
+	setproperty(VF_ANGLES, cameraAngles);
+	setproperty(VF_DRAWWORLD, (float)1);
+	setproperty(VF_DRAWENGINESBAR, (float)0);
+	setproperty(VF_DRAWCROSSHAIR, (float)0);
+	addentities(MASK_ENGINE);
+	addentities(MASK_GLOWS);
+	setproperty(VF_VIEWENTITY, player_localentnum);
+	SkyCamera_Setup(cameraOrigin);
+	CSQC_RenderScene();
+	EFX_UpdateListener(g_view);
+	DSP_UpdateSoundscape(g_view);
+	Chat_Draw();
+	Print_Draw();
+	if (pSeat->m_iScoresVisible)
+		Scores_Draw();
+}
+
 /** Called every single frame by the engine's renderer to construct a frame.
 This is for all clients on display. So we handle splitscreen/multiple-views
 in here.
@@ -462,7 +524,13 @@ CSQC_UpdateView(float w, float h, float focus)
 			g_vidsize[1] = h;
 			ClientGame_InitDone();
 			MOTD_Init();
-			VGUI_AutoMOTD();
+			string initMode = strtolower(serverinfo.GetString("mode"));
+			g_duelEntryPending = !isdemo() && (initMode == "duel" || initMode == "freezetag" || initMode == "archstiletto");
+			if (g_duelEntryPending) {
+				VGUI_MOTD_MarkDone();
+			} else if (!isdemo()) {
+				VGUI_AutoMOTD();
+			}
 			Sky_Update(true);
 		}
 	}
@@ -479,6 +547,9 @@ CSQC_UpdateView(float w, float h, float focus)
 	VGUI_HostMenu_Publish();
 	Fog_Update();
 	Sky_Update(false);
+	Music_DuelWarmupUpdate(serverinfo.GetString("mode"), ArenaViewInfo_String("arena_state"));
+	Music_MatchUpdate(serverinfo.GetString("mode"), ArenaViewInfo_String("arena_state"),
+		ArenaViewInfo_Integer("arena_music"), ArenaViewInfo_Integer("arch_boss"));
 	cvar_set("_background", serverkey("background"));
 
 	/* ensure background maps do not get paused */
@@ -494,11 +565,23 @@ CSQC_UpdateView(float w, float h, float focus)
 	 * split-screen view paths that bypass the normal player-seat loop.
 	 * While the selector is open, tolerate brief arena_state replication gaps
 	 * so we don't wipe webcore_arena_snapshot to active:false mid-load. */
-	if (numclientseats != 1.0f
-		|| (STRING_SET(serverinfo.GetString("arena_state")) == false && g_webcoreArenaSelectorOpen == false)) {
+	if (isdemo() || numclientseats != 1.0f
+		|| (STRING_SET(ArenaInfo_String("arena_state")) == false && g_webcoreArenaSelectorOpen == false)) {
 		WebCoreArenaUI_Clear();
 	} else if (numclientseats == 1.0f) {
 		WebCoreArenaUI_Publish();
+	}
+
+	/* Duel enters its selector directly. Wait for replicated arena/player
+	 * state (including per-player Parallel Play state), then open only once.
+	 * Joining an already-running round must not steal gameplay input. */
+	if (g_duelEntryPending && STRING_SET(ArenaInfo_String("arena_state"))) {
+		if (STRING_SET(getplayerkeyvalue(player_localnum, "*arena_state"))) {
+			g_duelEntryPending = false;
+			if (getplayerkeyfloat(player_localnum, "*arena_state") != 3) {
+				localcmd("showTeamSelectionMenu\n");
+			}
+		}
 	}
 
 	/* null our globals */
@@ -510,7 +593,10 @@ CSQC_UpdateView(float w, float h, float focus)
 	}
 
 	/* this is running whenever we're doing 'buildcubemaps' */
-	if (autocvar_overview_test == true) {
+	if (isdemo() == 2) {
+		for (s = 0; s < numclientseats; s++)
+			CSQC_DrawDemoSeat(s, w, h);
+	} else if (autocvar_overview_test == true) {
 		float totalWidth = 4096.0f;
 		float radFromFov = autocvar_overview_fov * (MATH_PI / 180.0f);
 		float newDistance = (totalWidth / 2.0f) / tan(radFromFov / 2.0f);
@@ -552,14 +638,16 @@ CSQC_UpdateView(float w, float h, float focus)
 			pSeatLocal = &g_seatslocal[s];
 			g_view = g_viewSeats[s];
 
-			pSeat->m_ePlayer = findfloat(world, ::entnum, player_localentnum);
+			/* Select the seat before resolving its input owner. FTE redirects
+			 * player_localentnum to a native chase target; predicting that entity
+			 * would apply this spectator's commands to a remote snapshot. */
+			setproperty(VF_ACTIVESEAT, (float)s);
+			pSeat->m_ePlayer = findfloat(world, ::entnum, player_localnum + 1);
 
             if (pSeat->m_ePlayer == world)
                 continue;
 
             cl = (ncPlayer)pSeat->m_ePlayer;
-			setproperty(VF_ACTIVESEAT, (float)s);
-
 			/* set up our single/split viewport */
 			View_CalcViewport(s, w, h);
 
@@ -661,6 +749,8 @@ CSQC_InputEvent(float fEventType, float fKey, float fCharacter, float fDeviceID)
 	case IE_JOYAXIS:
 		if (HubCamera_InputEvent(fEventType, fKey, fCharacter))
 			return (true);
+		/* let the engine apply stick axes to movement/look (joyadvaxis*);
+		   returning true here zeroes every controller axis */
 		return (false);
 	default:
 		return (true);
@@ -735,6 +825,10 @@ void
 CSQC_Input_Frame(void)
 {
 	entity me;
+
+	/* Leave native replay camera commands intact; never predict a demo target. */
+	if (isdemo() == 2)
+		return;
 
 	if (Util_IsPaused()) {
 		return;
@@ -892,7 +986,7 @@ Instead of the old flat orange centerprint buffer, route every centerprint
 through the GoldSrc-style HUD message system (the same path game_text /
 env_message / titles.txt use). They then share GoldSrc HudMessage behaviour:
 fade-in/out, colour and screen positioning, drawn by GameText_Draw(). Channel 0
-overwrites in place (HL game_text / Quake centerprint) — a new message restarts
+overwrites in place (HL game_text / Quake centerprint) â€” a new message restarts
 timing immediately. A message whose text matches a titles.txt entry inherits
 that entry's styling; a plain string falls back to the defaults in
 GameMessage_Setup() (centred, lower third, 0.5s fade in/out, 2s hold).
@@ -975,6 +1069,10 @@ remove the playback of sounds, skeletal objects and so on.
 void
 CSQC_Ent_Remove(void)
 {
+	/* This edict can be reused by an arriving weapon after an arena switch. */
+	if (self == g_pmoveVars)
+		g_pmoveVars = __NULL__;
+
 	if (self.identity) {
 		ncEntity me = (ncEntity)self;
 		me.removed = 1; /* mark this as cleanly removed */
@@ -1003,6 +1101,8 @@ that is the last thing that will be called.
 void
 CSQC_Shutdown(void)
 {
+	Music_DuelWarmupStop();
+	Music_MatchStop();
 	/* Render callbacks stop before this on disconnect; release any WebCore selector
 	 * before its engine-owned input/menu state can outlive CSQC. */
 	WebCoreArenaUI_Clear();

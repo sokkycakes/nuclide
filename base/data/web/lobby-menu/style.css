@@ -21,6 +21,10 @@ input { -webkit-user-select: text; user-select: text; }
 .ui-button:focus:not(:disabled) { box-shadow: inset 2px 0 0 #adc4df; }
 .ui-button:active:not(:disabled) { background-color: rgba(173,196,223,.23); }
 .map-preview { position: absolute; left: 50px; top: 66.75px; width: 522px; height: 175.245px; background: rgba(62,62,62,.65); overflow: hidden; pointer-events: none; }
+.map-thumbnail { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; }
+.map-thumbnail.is-loaded { opacity: 1; }
+.map-thumbnail img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.map-thumbnail-shade { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: linear-gradient(180deg, rgba(0,0,0,.5), rgba(0,0,0,.05) 50%, rgba(0,0,0,.6)); }
 .map-summary { position: absolute; left: 6px; top: 5.79px; width: 500px; font-size: 12px; line-height: 15px; color: rgba(255,255,255,.65); }
 .map-preview h1 { position: absolute; left: 7px; right: 7px; bottom: 2.48px; margin: 0; font-family: var(--body-font); font-size: 40px; font-weight: 700; line-height: 48px; color: rgba(255,255,255,.65); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lobby-menu { position: absolute; left: 53px; top: 252.2px; width: 518.391px; font: normal 16px/1 "standard 07_57", Consolas, monospace; letter-spacing: -.8px; text-transform: uppercase; color: #fff; }
@@ -53,6 +57,7 @@ input { -webkit-user-select: text; user-select: text; }
 .player-list { width: 282px; height: 326px; margin-top: 1px; background: rgba(0,0,0,.2); overflow-x: hidden; overflow-y: auto; }
 .player-slot { height: 44px; margin-bottom: 3px; }
 .nameplate { width: 100%; height: 44px; padding: 0 9px; background: #515151; display: flex; align-items: center; font: 16px/20px var(--menu-font); letter-spacing: .9216px; text-transform: uppercase; color: white; }
+.host-crown { display: block; width: 18px; height: 18px; flex-shrink: 0; margin-right: 6px; color: #e5c66a; }
 .slot-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slot-meta { flex-shrink: 0; margin-left: auto; padding-left: 6px; color: #adc4df; font-size: 11px; }
 .nameplate.is-ready { box-shadow: inset 2px 0 0 #adc4df; }
@@ -70,21 +75,39 @@ input { -webkit-user-select: text; user-select: text; }
 .leave-hint span { height: 32px; min-width: 74px; background: rgba(69,69,69,.91); padding: 0 4.4px; }
 .status-line { position: absolute; left: 54px; top: 675px; width: 843px; font: 13px/18px var(--body-font); color: #eaeef8; z-index: 30; pointer-events: none; }
 .status-line.error { color: #ffb3a9; }
-.dialog-backdrop { position: absolute; left: 0; top: 0; width: 960px; height: 720px; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.5); }
+/* Dialogs: same basemod chrome as the title menu's Join/Create Lobby and
+   Settings panels (title-menu-v2 .panel-bm / .btn-bm, settings/settings.css). */
+.dialog-backdrop { position: absolute; left: 0; top: 0; width: 960px; height: 720px; z-index: 20; display: flex; align-items: center; justify-content: center; background: var(--ui-backdrop); }
 .dismiss-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .dismiss-overlay:hover:not(:disabled), .dismiss-overlay:focus:not(:disabled) { background: transparent; box-shadow: none; }
-.dialog-panel { position: relative; width: 500px; padding: 24px; background: rgba(36,36,36,.97); color: #eaeef8; border-top: 2px solid #898989; border-bottom: 2px solid #898989; }
-.dialog-panel h2 { font: 28px/34px var(--menu-font); text-transform: uppercase; margin: 0 0 16px; }
-.dialog-panel p, .session-details { font: 13px/19px var(--body-font); color: #adadad; margin: 12px 0; }
-.choice-list { max-height: 60vh; overflow-y: auto; }
-.choice, .dialog-back { width: 100%; padding: 8px; font: 23.472px/29px var(--menu-font); text-transform: uppercase; }
-.choice:disabled { color: #6e6e6e; }
-.choice[aria-pressed="true"] { color: #adc4df; box-shadow: inset 2px 0 0 #adc4df; }
-.dialog-back { margin-top: 16px; border-top: 1px solid #666; }
-.limit-row { display: flex; align-items: center; margin: 12px 0; font: 20px/29px var(--menu-font); }
-.limit-row input { margin-left: auto; width: 80px; border: 1px solid #898989; border-radius: 0; background: #333; color: white; padding: 5px; font: 16px/20px var(--body-font); }
-.limit-row span { font: 13px/20px var(--body-font); padding-left: 10px; width: 65px; }
-.limit-row input:disabled { color: #888; }
+.dialog-panel { position: relative; width: 440px; max-height: 680px; display: flex; flex-direction: column; gap: 10px; padding: 0 0 14px; background: var(--ui-panel-bg); border: var(--ui-panel-frame); color: var(--ui-panel-fg); font-family: var(--ui-font); font-size: 13px; line-height: 1.25; letter-spacing: normal; text-transform: none; }
+.dialog-panel > * { flex: none; margin: 0 14px; }
+.dialog-panel h2 { margin: 0 0 4px; padding: 10px 14px; border-bottom: var(--ui-line); font-size: 13px; font-weight: 700; line-height: 1.25; letter-spacing: .06em; text-transform: uppercase; color: var(--ui-panel-title-fg); }
+.dialog-panel p, .session-details { margin: 0; font-size: 12px; line-height: 1.35; color: var(--ui-text-dim); }
+.session-details { color: var(--ui-label-fg); }
+.dialog-panel > p { margin: 0 14px; }
+/* Buttons = .btn-bm */
+.dialog-panel .choice, .dialog-panel .dialog-back { align-self: flex-start; width: auto; padding: 8px 12px; border: var(--ui-button-frame); background: var(--ui-button-bg); color: var(--ui-button-fg); font-size: 13px; font-weight: 700; line-height: 1.25; letter-spacing: .04em; text-transform: uppercase; box-shadow: none; }
+.dialog-panel .choice:hover:not(:disabled), .dialog-panel .choice:focus:not(:disabled),
+.dialog-panel .dialog-back:hover:not(:disabled), .dialog-panel .dialog-back:focus:not(:disabled) { border-color: var(--ui-button-hover-border); background: var(--ui-button-bg); color: var(--ui-button-fg); box-shadow: none; }
+.dialog-panel .choice:active:not(:disabled), .dialog-panel .dialog-back:active:not(:disabled) { background: var(--ui-button-active-bg); }
+.dialog-panel .choice:disabled { opacity: var(--ui-button-disabled-opacity); color: var(--ui-button-fg); }
+.dialog-panel .dialog-back, .dialog-panel .dialog-back:hover:not(:disabled), .dialog-panel .dialog-back:focus:not(:disabled) { background: transparent; }
+.dialog-panel .choice[role="switch"][aria-checked="true"] { border-color: var(--ui-accent); background: var(--ui-accent-bg); }
+/* Map / ruleset / server pickers = the Join Lobby LAN list */
+.choice-list { display: flex; flex-direction: column; border: var(--ui-line); background: var(--ui-list-bg); max-height: 420px; overflow-y: auto; }
+.dialog-panel .choice-list .choice { align-self: stretch; width: 100%; padding: 8px 10px; border: 0; border-bottom: var(--ui-line-soft); background: transparent; text-align: left; font-weight: normal; letter-spacing: normal; text-transform: none; }
+.dialog-panel .choice-list .choice:hover:not(:disabled), .dialog-panel .choice-list .choice:focus:not(:disabled) { border-color: var(--c-edge-soft); background: var(--ui-list-hover-bg); box-shadow: inset 2px 0 0 var(--ui-accent); }
+.dialog-panel .choice-list .choice[aria-pressed="true"], .dialog-panel .choice-list .choice[aria-pressed="true"]:hover:not(:disabled), .dialog-panel .choice-list .choice[aria-pressed="true"]:focus:not(:disabled) { background: var(--ui-list-selected-bg); color: var(--ui-highlight-fg); box-shadow: inset 3px 0 0 var(--ui-accent); }
+.choice-list p { padding: 8px 10px; }
+/* Lobby options body scrolls between the fixed head and Back */
+.options-content { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.options-content p { margin: -2px 0 4px; }
+.limit-row { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ui-label-fg); }
+.limit-row input { margin-left: auto; width: 80px; padding: 6px 8px; border: var(--ui-field-frame); border-radius: 0; background: var(--ui-field-bg); color: var(--ui-field-fg); font: inherit; font-weight: normal; letter-spacing: normal; }
+.limit-row input:focus { outline: none; border-color: var(--ui-accent); }
+.limit-row input:disabled { color: var(--ui-text-disabled); }
+.limit-row span { width: 60px; font-size: 12px; font-weight: normal; letter-spacing: normal; text-transform: none; color: var(--ui-text-dim); }
 .leave-dialog { width: 400px; }
 @media (prefers-reduced-motion: reduce) { .lobby-focus-bar { transition-duration: .01ms; } }
 /* server settings (the Server type row) and the guest's password prompt */

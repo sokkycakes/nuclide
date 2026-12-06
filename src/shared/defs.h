@@ -14,6 +14,42 @@
  * OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 */
 
+/* Arena ownership is allocated by the main progs, before RuleC loads. */
+.int pp_instance;
+.int pp_generation;
+#ifdef SERVER
+void PP_Assign(entity ent, int instance);
+void PP_UpdateSpectatorView(entity ent);
+void PP_Inherit(entity ent, entity source);
+bool PP_Compatible(entity a, entity b);
+float PP_EffectMask(vector position, entity source);
+
+/* Scope temporary effects as well as persistent networked entities. */
+__wrap void multicast(vector where, float destination)
+{
+    float previousMask = dimension_send;
+    if (destination <= MULTICAST_PVS_R) dimension_send = PP_EffectMask(where, self);
+    prior(where, destination);
+    dimension_send = previousMask;
+}
+
+__wrap void trailparticles(float effectnum, entity ent, vector start, vector end)
+{
+    float previousMask = dimension_send;
+    dimension_send = PP_EffectMask(start, ent ? ent : self);
+    prior(effectnum, ent, start, end);
+    dimension_send = previousMask;
+}
+
+__wrap void pointparticles(float effectnum, vector position, vector direction, float count)
+{
+    float previousMask = dimension_send;
+    dimension_send = PP_EffectMask(position, self);
+    prior(effectnum, position, direction, count);
+    dimension_send = previousMask;
+}
+#endif
+
 /* networking helpers */
 #define NETWORKED_INT(x) int x; int x ##_net;
 #define NETWORKED_FLOAT(x) float x; float x ##_net;
@@ -200,6 +236,11 @@ enumflags
 .float hudStatReload;  /* seconds remaining on the current reload         */
 .int hudStatCharges;   /* grapple-hook charges available (0..3)           */
 .float hudStatMaxHealth; /* max_health for proportional HUD thresholds    */
+.float hudStatAbilityCooldown; /* signature tool cooldown, seconds left    */
+/* m_timeUntilReloaded also carries every shot's fire delay, so the HUD reload
+ * timer tracks real reloads separately: set when one starts, cleared on finish. */
+.float hudReloadEnd;     /* absolute time the current reload completes     */
+.entity hudReloadWeapon; /* weapon that is reloading (switching away hides) */
 #endif
 
 void
@@ -238,10 +279,13 @@ precache_model(string m)
 __wrap string
 precache_sound(string sample)
 {
+	/* Match FTE's sound/ lookup followed by its gamedir-relative fallback. */
 	if (sample != "") /* not empty */
-		if not(whichpack(strcat("sound/", sample))) { /* not present on disk */
-			ncError("SFX sample %S does not exist.", sample);
-			return "misc/missing.wav";
+		if not(whichpack(strcat("sound/", sample))) {
+			if not(whichpack(sample)) {
+				ncError("SFX sample %S does not exist.", sample);
+				return "misc/missing.wav";
+			}
 		}
 
 	return prior(sample);

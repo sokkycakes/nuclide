@@ -1,0 +1,266 @@
+--- a/Tools/FTE/host/fte_render_harness.cpp
++++ b/Tools/FTE/host/fte_render_harness.cpp
+@@ -18,6 +18,10 @@
+ #include "FrameLoader.h"
+ #include "FrameView.h"
+ #include "ImageBuffer.h"
++#include "NativeImage.h"
++#include <cairo.h>
++#include <chrono>
++#include <cstdio>
+ #include "KeyboardEvent.h"
+ #include <unicode/putil.h>
+ #include "JSDOMWindow.h"
+@@ -293,6 +297,29 @@
+     } m_textCheckerClient;
+ };
+ 
++// Capture actual window damage, including canvas, CSS, image decode and scroll.
++// The stock EmptyChromeClient discards these notifications.
++class FTEChromeClient final : public EmptyChromeClient {
++public:
++    IntRect damage;
++    void invalidateRootView(const IntRect& rect) final { damage.unite(rect); }
++    void invalidateContentsAndRootView(const IntRect& rect) final { damage.unite(rect); }
++    void invalidateContentsForSlowScroll(const IntRect& rect) final { damage.unite(rect); }
++    void scroll(const IntSize&, const IntRect& rect, const IntRect& clip) final
++    {
++        // Repaint scrolled pixels; this offscreen client has no native window blit.
++        auto dirty = rect;
++        dirty.intersect(clip);
++        damage.unite(dirty);
++    }
++};
++
++static double frameClock()
++{
++    using namespace std::chrono;
++    return duration<double>(steady_clock::now().time_since_epoch()).count();
++}
++
+ struct ftewebcore_view_s {
+     ftewebcore_view_s(int initialWidth, int initialHeight, const ftewebcore_callbacks_t& initialCallbacks)
+         : width(std::max(initialWidth, 1))
+@@ -312,6 +339,7 @@
+         UniqueRef<FrameLoaderClient> loaderClient = WTFMove(concreteLoaderClient);
+         auto configuration = pageConfigurationWithEmptyClients(PAL::SessionID::defaultSessionID(), WTFMove(loaderClient));
+         configuration.editorClient = makeUniqueRef<FTEEditorClient>();
++        configuration.chromeClient = &chromeClient;
+         page = makeUnique<Page>(WTFMove(configuration));
+         page->settings().setScriptEnabled(true);
+         page->settings().setPluginsEnabled(false);
+@@ -568,69 +596,70 @@
+         if (!view || !callbacks.paint)
+             return;
+ 
+-        /* EmptyChromeClient::triggerRenderingUpdate is a no-op, so CSS
+-         * animations / rAF never advance unless we drive the page render
+-         * update ourselves each host frame. */
++        // Pump input/timers independently, but advance visual frames at most 60 Hz.
++        const double now = frameClock();
++        if (!visible || now < nextRenderingTime)
++            return;
++        nextRenderingTime = now + 1.0 / 60.0;
++        const double start = now;
+         page->isolatedUpdateRendering();
+-
+         page->layoutIfNeeded();
+-        Vector<IntRect> dirtyRects;
+-        if (!forceFullPaint) {
+-            for (auto& repaint : view->trackedRepaintRects()) {
+-                auto dirty = enclosingIntRect(repaint);
+-                dirty.intersect({ 0, 0, width, height });
+-                if (!dirty.isEmpty())
+-                    dirtyRects.append(dirty);
+-            }
+-        }
+-        /* WinCairo dirty tracking is incomplete; once loaded, keep painting. */
+-        if (forceFullPaint || dirtyRects.isEmpty()) {
+-            if (!forceFullPaint && !loadComplete)
+-                return;
+-            dirtyRects.clear();
+-            dirtyRects.append({ 0, 0, width, height });
+-        }
+-
++        ++renderUpdates;
++        updateSeconds += frameClock() - start;
++
++        IntRect frameRect { 0, 0, width, height };
+         FloatSize logicalSize { static_cast<float>(width), static_cast<float>(height) };
+         if (!paintBuffer || paintBuffer->logicalSize() != logicalSize) {
+             paintBuffer = ImageBuffer::create(logicalSize, RenderingPurpose::DOM, 1, DestinationColorSpace::SRGB(), PixelFormat::BGRA8);
+             forceFullPaint = true;
+-            dirtyRects.clear();
+-            dirtyRects.append({ 0, 0, width, height });
+         }
+         if (!paintBuffer)
+             return;
+-        IntRect frameRect { 0, 0, width, height };
+-        if (transparentClear || forceFullPaint)
+-            paintBuffer->context().clearRect(frameRect);
+-        /* Always snapshot the full frame into the reused buffer â€” partial
+-         * Cairo paints leave uncleared gaps with this port's dirty tracking. */
+-        if (transparentClear) {
+-            view->setTransparent(true);
+-            view->setBaseBackgroundColor(Color::transparentBlack);
+-        }
+-        view->paintContentsForSnapshot(paintBuffer->context(), frameRect, FrameView::ExcludeSelection, FrameView::DocumentCoordinates);
+-        PixelBufferFormat format { AlphaPremultiplication::Premultiplied, PixelFormat::BGRA8, DestinationColorSpace::SRGB() };
+-        auto pixels = paintBuffer->getPixelBuffer(format, frameRect);
+-        if (!pixels)
+-            return;
+-
+-        Vector<ftewebcore_rect_t> callbackDirty;
+-        for (auto& dirty : dirtyRects)
+-            callbackDirty.append({ dirty.x(), dirty.y(), dirty.width(), dirty.height() });
++        auto dirty = forceFullPaint ? frameRect : chromeClient.damage;
++        dirty.intersect(frameRect);
++        if (dirty.isEmpty())
++            return;
++        // Consume before painting so invalidations during paint survive to next frame.
++        chromeClient.damage = { };
++        forceFullPaint = false;
++        const double paintStart = frameClock();
++        auto& context = paintBuffer->context();
++        context.save();
++        context.clip(dirty);
++        context.clearRect(dirty);
++        view->paintContentsForSnapshot(context, dirty, FrameView::IncludeSelection, FrameView::ViewCoordinates);
++        context.restore();
++
++        // Cairo owns a persistent BGRA image: borrow it during the synchronous
++        // callback instead of allocating/copying a full-frame PixelBuffer.
++        auto image = paintBuffer->copyNativeImage(DontCopyBackingStore);
++        if (!image) {
++            forceFullPaint = true;
++            return;
++        }
++        auto* surface = image->platformImage().get();
++        cairo_surface_flush(surface);
++        ftewebcore_rect_t rect { dirty.x(), dirty.y(), dirty.width(), dirty.height() };
+         {
+             CallbackScope callbackScope;
+-            callbacks.paint(callbacks.userdata, pixels->bytes(), width, height, width * 4, callbackDirty.data(), callbackDirty.size());
+-        }
++            callbacks.paint(callbacks.userdata, cairo_image_surface_get_data(surface), width, height,
++                cairo_image_surface_get_stride(surface), &rect, 1);
++        }
++        ++paintCount;
++        paintedPixels += static_cast<uint64_t>(dirty.width()) * dirty.height();
++        paintSeconds += frameClock() - paintStart;
+         view->resetTrackedRepaints();
+-        /* Keep forcing full paints until the document finishes loading. */
+-        forceFullPaint = !loadComplete;
+     }
+ 
+     int width;
+     int height;
+     ftewebcore_callbacks_t callbacks { };
+     bool allowFileURLs { false };
++    FTEChromeClient chromeClient; // Must outlive Page.
++    bool visible { true };
++    double nextRenderingTime { 0 };
++    uint64_t renderUpdates { 0 }, paintCount { 0 }, paintedPixels { 0 };
++    double updateSeconds { 0 }, paintSeconds { 0 };
+     std::unique_ptr<Page> page;
+     FTEFrameLoaderClient* frameLoaderClient { nullptr };
+     String currentURL;
+@@ -658,6 +687,8 @@
+ 
+     void applyTransparentClear(bool enabled)
+     {
++        if (transparentClear == enabled)
++            return;
+         transparentClear = enabled;
+         auto* frameView = page ? page->mainFrame().view() : nullptr;
+         if (!frameView)
+@@ -900,6 +931,19 @@
+ {
+     if (!onEngineThread() || !view || view->destroyPending || !script)
+         return;
++    if (!std::strncmp(script, "__fte_visible:", 14)) {
++        bool visible = script[14] == '1';
++        if (view->visible != visible) {
++            view->visible = visible;
++            if (visible) {
++                view->page->resumeActiveDOMObjectsAndAnimations();
++                view->forceFullPaint = true;
++                view->nextRenderingTime = 0;
++            } else
++                view->page->suspendActiveDOMObjectsAndAnimations();
++        }
++        return;
++    }
+     /* ponytail: cmd:transparent routes through execute_javascript to avoid ABI bump; host intercepts this sentinel. */
+     if (!std::strncmp(script, "__fte_transparent:", 18)) {
+         view->applyTransparentClear(script[18] == '1');
+@@ -925,6 +969,14 @@
+ {
+     if (!onEngineThread() || insideUpdate || !view || view->destroyPending || !name)
+         return 0;
++    if (!std::strcmp(name, "frame_stats")) {
++        char stats[320];
++        std::snprintf(stats, sizeof(stats),
++            "{\"updates\":%llu,\"paints\":%llu,\"pixels\":%llu,\"update_ms\":%.3f,\"paint_ms\":%.3f}",
++            static_cast<unsigned long long>(view->renderUpdates), static_cast<unsigned long long>(view->paintCount),
++            static_cast<unsigned long long>(view->paintedPixels), view->updateSeconds * 1000, view->paintSeconds * 1000);
++        return copyProperty(stats, value, valueSize);
++    }
+     if (!std::strcmp(name, "renderer"))
+         return copyProperty("cairo-cpu", value, valueSize);
+     if (!std::strcmp(name, "load_state"))
+--- a/Source/WebCore/loader/EmptyClients.h
++++ b/Source/WebCore/loader/EmptyClients.h
+@@ -113,10 +113,10 @@
+     std::optional<PointerCharacteristics> pointerCharacteristicsOfPrimaryPointingDevice() const final { return std::nullopt; };
+     OptionSet<PointerCharacteristics> pointerCharacteristicsOfAllAvailablePointingDevices() const final { return { }; }
+ 
+-    void invalidateRootView(const IntRect&) final { }
++    void invalidateRootView(const IntRect&) override { }
+     void invalidateContentsAndRootView(const IntRect&) override { }
+-    void invalidateContentsForSlowScroll(const IntRect&) final { }
+-    void scroll(const IntSize&, const IntRect&, const IntRect&) final { }
++    void invalidateContentsForSlowScroll(const IntRect&) override { }
++    void scroll(const IntSize&, const IntRect&, const IntRect&) override { }
+ 
+     IntPoint screenToRootView(const IntPoint& p) const final { return p; }
+     IntRect rootViewToScreen(const IntRect& r) const final { return r; }
+--- a/Tools/FTE/CMakeLists.txt
++++ b/Tools/FTE/CMakeLists.txt
+@@ -6,7 +6,6 @@
+ target_include_directories(fte_render_harness PRIVATE
+     "${CMAKE_CURRENT_SOURCE_DIR}/host/include"
+     "${PROJECT_BINARY_DIR}"
+-    "${PROJECT_BINARY_DIR}/WebCore/DerivedSources"
+     "${PROJECT_BINARY_DIR}/DerivedSources"
+     "${PROJECT_BINARY_DIR}/DerivedSources/ForwardingHeaders"
+     "${PROJECT_BINARY_DIR}/DerivedSources/ForwardingHeaders/WebCore"
+@@ -31,7 +30,15 @@
+     WebKit::WTF
+ )
+ 
+-add_dependencies(fte_render_harness WebCore)
++# Windows forwarding headers are copied files. The historical batch-copy
++# macro lacks source dependencies; refresh this host's headers after WebCore
++# without changing the dependency graph for unrelated JSC/WTF targets.
++add_custom_target(fte_refresh_headers
++    COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/batch_copy.py
++        ${PROJECT_BINARY_DIR}/BatchCopy/WebCore_CopyPrivateHeaders_paths.txt
++    DEPENDS WebCore WebCore_CopyPrivateHeaders
++)
++add_dependencies(fte_render_harness fte_refresh_headers)
+ 
+ set_target_properties(fte_render_harness PROPERTIES
+     CXX_STANDARD 20
+--- a/Tools/FTE/tests/test_open_cpu_renderer.py
++++ b/Tools/FTE/tests/test_open_cpu_renderer.py
+@@ -183,7 +183,8 @@
+         self.assertIn("callbacks.js_query", harness)
+         self.assertIn("JSObjectMakeFunctionWithCallback", harness)
+         self.assertIn("page->userInputBridge()", harness)
+-        self.assertIn("trackedRepaintRects()", harness)
++        self.assertIn("configuration.chromeClient = &chromeClient", harness)
++        self.assertIn("invalidateContentsAndRootView", harness)
+         self.assertIn("insideUpdate = true", harness)
+         self.assertIn("allowFileURLs(!callbacks.resource_open)", harness)
+         self.assertIn('target.protocolIs("fte"_s)', harness)

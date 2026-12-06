@@ -14,9 +14,16 @@ export function normalize(data) {
     localSeat: data.localSeat == null ? -1 : data.localSeat,
     max: data.max || 16, map: data.map || '',
     ruleset: settings.ruleset || data.ruleset || '',
+    availableMaps: Array.isArray(data.availableMaps) ? data.availableMaps : [],
+    startBlockedReason: data.startBlockedReason || '',
     serverType: settings.servertype || data.serverType || 'LISTEN SERVER',
     timelimit: settings.timelimit == null ? '' : settings.timelimit,
     fraglimit: settings.fraglimit == null ? '' : settings.fraglimit,
+    // Host-local Duel round length (seconds, 0 = arena default); appended by the plugin.
+    roundTime: data.roundTime == null ? '' : data.roundTime,
+    // Host-local arena match win limit (0 = off); appended by the plugin.
+    matchWinLimit: data.matchWinLimit == null ? '' : data.matchWinLimit,
+    parallelPlay: settings.parallel_play === '1' || settings.parallel_play === 1 || settings.parallel_play === true,
     canLeave: data.canLeave !== false,
     canConfigure: !!(data.active && data.isHost && data.canChangeMap),
     canChat: !!data.canChat,
@@ -59,19 +66,41 @@ export const MAPS = [
   { id: 'lean', name: 'Lean Test' }
 ];
 export const RULESETS = [
-  { id: 'DUEL', name: 'Duel' }, { id: 'DEATHMATCH', name: 'Deathmatch' },
-  { id: 'TEAMDM', name: 'Team Deathmatch' }, { id: 'DOMINATION', name: 'Domination' },
-  { id: 'FREEZETAG', name: 'Freeze Tag' }, { id: 'ARCHSTILETTO', name: 'Archstiletto' }
+  { id: 'DUEL', name: 'Duel', prefix: 'duel_' },
+  { id: 'ARCHSTILETTO', name: 'Archstiletto', prefix: 'arch_' },
+  { id: 'FREEZETAG', name: 'Freeze Tag', prefix: 'ft_' },
+  { id: 'DEATHMATCH', name: 'Deathmatch' },
+  { id: 'TEAMDM', name: 'Team Deathmatch' },
+  { id: 'DOMINATION', name: 'Domination' }
 ];
 function choices(list, fallback) {
   const valid = (Array.isArray(list) ? list : []).filter(e => e && typeof e.id === 'string' && e.id)
     .map(e => ({ id: e.id, name: typeof e.name === 'string' && e.name ? e.name : e.id, available: e.available !== false, seatbots: e.seatbots === true }));
   return valid.length ? valid : fallback;
 }
-export function mapList(s) { return choices(s && s.maps, MAPS); }
+export function eligibleMaps(s) {
+  const mode = RULESETS.find(m => m.id === (s && s.ruleset));
+  if (!mode || !mode.prefix || !s || !Array.isArray(s.availableMaps)) return [];
+  return [...new Set(s.availableMaps)].filter(id => typeof id === 'string' &&
+    id.startsWith(mode.prefix) && id.replace(/\.map$/, '').length > mode.prefix.length && /^[a-z0-9_-]+(?:\.map)?$/.test(id) &&
+    !/test|dev|prototype|incomplete/.test(id)).sort().map(id => ({ id, name: mapTitle(id, s) }));
+}
+export function mapList(s) {
+  if (s && Array.isArray(s.maps) && s.maps.length) return choices(s.maps, MAPS);
+  if (s && Array.isArray(s.availableMaps) && s.availableMaps.length) return eligibleMaps(s);
+  return MAPS;
+}
 export function rulesetList(s) { return choices(s && s.rulesets, RULESETS); }
-export function mapTitle(id, s) { const entry = mapList(s).find(m => m.id === id); return entry ? entry.name : id || 'Waiting…'; }
-export function rulesetTitle(id, s) { const entry = rulesetList(s).find(r => r.id === id); return entry ? entry.name : id; }
+export function mapTitle(id, s) {
+  if (!id) return (s && Array.isArray(s.availableMaps) && !s.maps) ? 'No eligible map' : 'Waiting…';
+  const list = s && Array.isArray(s.maps) && s.maps.length ? choices(s.maps, MAPS) : MAPS;
+  const entry = list.find(m => m.id === id);
+  if (entry) return entry.name;
+  const raw = /\.map$/.test(id);
+  const name = id.replace(/\.map$/, '').replace(/^(duel_|arch_|ft_)/, '').split(/[_-]/).map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+  return name + (raw ? ' (.map)' : '');
+}
+export function rulesetTitle(id, s) { const entry = rulesetList(s).find(r => r.id === id); return entry ? entry.name : id || '—'; }
 // Rules that seat their own bots (scripts/lobby.txt "seatbots").
 export function seatBots(s) { const entry = rulesetList(s).find(r => r.id === s.ruleset); return !!(entry && entry.seatbots); }
 export function canDedicated(s) { return !!(s.hosting && Array.isArray(s.hosting.serverTypes) && s.hosting.serverTypes.indexOf('dedicated') !== -1); }

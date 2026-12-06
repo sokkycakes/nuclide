@@ -1,0 +1,5 @@
+// Optional chat treatment, selected with cg_chatPixelFont 1.
+// Rasterize at size 12, then enlarge each glyph pixel 2x at a fixed 24px size.
+path tahoma.ttf,fonts/IBMPlexSans-Medium.otf?mono=1&pixels=1&raster=12
+size 24
+rendersize "24 outline=1"

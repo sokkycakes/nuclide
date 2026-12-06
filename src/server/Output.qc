@@ -19,23 +19,24 @@ ncOutput::TriggerOutput(void)
 {
 	ncIO ourOwner = (ncIO)owner;
 	ncIO ourActivator = (ncIO)m_eActivator;
+	if (!PP_Compatible(ourOwner, this)) return;
 
 	/* plug into all the inputs. */
 	if (m_strTarget == "!self") {
 		if (ourOwner)
 			ourOwner.Input(ourOwner, m_strInput, m_strData);
 	} else if (m_strTarget == "!activator") {
-		if (ourActivator)
+		if (ourActivator && PP_Compatible(ourActivator, this))
 			ourActivator.Input(ourActivator, m_strInput, m_strData);
 	} else if (m_strTarget == "!target") {
 		ncEntity ourTarget = (ncEntity)find(world, ::targetname, ourOwner.target);
 
-		if (ourTarget)
+		if (ourTarget && PP_Compatible(ourTarget, this))
 			ourTarget.Input(ourActivator, m_strInput, m_strData);
 	} else if (m_strTarget == "!rules") {
 		ncRuleDelegate ourRules = ncRuleDelegate::ActiveInstance();
 
-		if (ourRules)
+		if (ourRules && PP_Compatible(ourRules, this))
 			ourRules.Input(ourActivator, m_strInput, m_strData);
 	} else {
 		if (!STRING_SET(m_strTarget)) {
@@ -46,7 +47,7 @@ ncOutput::TriggerOutput(void)
 		for (entity f = world; (f = find(f, ::targetname, m_strTarget));) {
 			ncEntity trigger = (ncEntity)f;
 
-			if (trigger.Input != __NULL__) {
+			if (trigger.Input != __NULL__ && PP_Compatible(trigger, this)) {
 				trigger.Input(m_eActivator, m_strInput, m_strData);
 			}
 		}

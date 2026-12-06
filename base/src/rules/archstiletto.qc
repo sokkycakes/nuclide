@@ -1,461 +1,214 @@
-/*
- * Copyright (c) 2026 Marco Cawthorne <marco@icculus.org>
- *
- * Permission to use, copy, modify, and distribute this software for any
- * purpose with or without fee is hereby granted, provided that the above
- * copyright notice and this permission notice appear in all copies.
- *
- * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
- * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
- * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
- * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
- * WHATSOEVER RESULTING FROM LOSS OF MIND, USE, DATA OR PROFITS, WHETHER
- * IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING
- * OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
- */
+/* One Archstiletto boss against the ready challengers. The director owns
+ * roster snapshots, fair boss rotation, shared challenger scores and rounds. */
+var float g_archDeadline;
+var float g_archRemaining;
+var float autocvar_arch_captureUnlock = 80;
+var float autocvar_arch_captureTime = 5;
+var vector g_archCaptureOrigin;
+var float g_archCaptureProgress;
+var float g_archCaptureLastTick;
+var int g_archCaptureSide;
+var bool g_archCaptureContested;
+var bool g_archCaptureOpen;
+var bool g_archCaptureLocated;
 
-/* Archstiletto (ruleset ARCHSTILETTO, R26): one boss against everyone else.
- *
- * Each round one competitor is the Archstiletto boss (hero_archstiletto with
- * archstiletto_bossHealth HP, 100 by default: roster R-HP3). The boss takes
- * double damage while airborne and no tool punish (R-HP5 / R-STUN3); it also
- * gets no post-hit i-frames or out-of-combat heal-to-full, which would make a
- * 100 HP pool unkillable at one damage per hit. Those rules live in the server
- * progs (stiletto_combat.qc) and switch on with the userinfo key
- * *stiletto_boss, which this mode sets on the boss only.
- * Everyone else is a challenger on a normal hero (Archstiletto is not offered
- * to challengers). The boss wins the round when every challenger is dead; the
- * challengers win when the boss dies.
- *
- * Boss rotation: the boss seat moves one seat along every round, in seat order
- * (seat order = ready-queue order, so last match's winner bosses first). The
- * match is one round per competitor by default (archstiletto_roundLimit 0),
- * so everyone bosses once; a tie on points plays sudden-death rounds that
- * keep rotating.
- *
- * Scoring: a boss win scores for the boss. A challenger win scores for the
- * challenger who landed the killing blow on the boss, or, when the boss died
- * some other way, for the challenger who dealt it the most damage.
- *
- * Sudden death (round timer ran out): the boss bleeds
- * archstiletto_suddenDeathBleed HP per second until someone wins.
- *
- * Seats: one boss plus up to seven challengers. Empty seats fill with bots up
- * to archstiletto_players for a waiting human (arena_bots); otherwise the
- * match starts with whoever is ready (two or more) after arena_fillWait. */
-
-var int autocvar_archstiletto_players = 4;			/* seats to fill (1 boss + challengers) */
-var int autocvar_archstiletto_roundLimit = 0;		/* 0 = one round per competitor */
-var float autocvar_archstiletto_bossHealth = 100.0f;
-var float autocvar_archstiletto_suddenDeathBleed = 5.0f;
-var float autocvar_archstiletto_roundCountdown = 3.0f;
-var float autocvar_archstiletto_roundCountdownStep = 0.5f;
-
-#define AS_TEAM_CHALLENGERS	1
-#define AS_TEAM_BOSS		2
-
-var int g_asBossSlot = -1;
-var int g_asRotation;
-entity g_asBoss;
-var int g_asLastResult;
-var int g_asKillerSlot = -1;
-var float g_asDamage[ARENA_MAXSLOTS];
-var float g_asBossHealth;
-var float g_asNextBleed;
-var int g_asPrevState;
-
-/* =========================================================================
- * Helpers
- * ========================================================================= */
-int
-AS_FullSeats(void)
+/* Feet must be on the platform: players below it or jumping across cannot cap. */
+bool Arch_InCapture(entity pl)
 {
-	int seats = autocvar_archstiletto_players;
-	if (seats < 2i) {
-		seats = 2i;
-	}
-	if (seats > ARENA_MAXSLOTS) {
-		seats = ARENA_MAXSLOTS;
-	}
-	return (seats);
+    vector feet = pl.origin;
+    feet[2] += pl.mins_z;
+    vector delta = feet - g_archCaptureOrigin;
+    return fabs(delta[0]) <= 112 && fabs(delta[1]) <= 112
+        && delta[2] >= -4 && delta[2] <= 12 && (pl.flags & FL_ONGROUND);
 }
 
-/* challengers play the normal roster; the boss hero is the mode's */
-void
-AS_RegisterChallengerRoster(int teamNum)
+int Arch_CaptureTick(int match)
 {
-	teams.AddClass(teamNum, "hero_collier");
-	teams.AddClass(teamNum, "hero_beaumont");
-	teams.AddClass(teamNum, "hero_vagrant");
-	teams.AddClass(teamNum, "hero_skipstream");
-	teams.AddClass(teamNum, "hero_angel");
-	teams.AddClass(teamNum, "hero_motionblue");
-	teams.AddClass(teamNum, "hero_juliet");
-	teams.AddClass(teamNum, "hero_clazy");
+    float elapsed = max(0, time - max(g_archCaptureLastTick, g_archDeadline));
+    g_archCaptureLastTick = time;
+    if (time < g_archDeadline) return 0;
+    if (!g_archCaptureOpen) {
+        g_archCaptureOpen = true;
+        for (entity viewer = world; (viewer = next.Player(viewer));)
+            centerprint(viewer, "CAPTURE POINT UNLOCKED!");
+    }
+    bool bossInside = false;
+    bool challengerInside = false;
+    for (int i = 0; i < ARENA_MAXSLOTS; i++) {
+        entity pl = Arena_CompetitorAt(match, i);
+        if (!pl) continue;
+        if (!is.Alive(pl)) continue;
+        if (!Arch_InCapture(pl)) continue;
+        if (i == 0) bossInside = true;
+        else challengerInside = true;
+    }
+    g_archCaptureContested = false;
+    if (bossInside) {
+        if (challengerInside) g_archCaptureContested = true;
+    }
+    if (g_archCaptureContested) return 0;
+    int side = 0i;
+    if (bossInside) side = 1i;
+    else if (challengerInside) side = 2i;
+    if (side != g_archCaptureSide || !side) g_archCaptureProgress = 0;
+    g_archCaptureSide = side;
+    if (!side) return 0;
+    g_archCaptureProgress += elapsed;
+    if (g_archCaptureProgress >= max(0.1, autocvar_arch_captureTime)) return side;
+    return 0i;
 }
 
-bool
-AS_IsBoss(entity pl)
+string Arch_SpawnClass(int match, entity pl, int slot)
 {
-	return (pl && pl == g_asBoss);
+    return slot == 0 ? "hero_archstiletto_boss" : Hero_ResolveSpawnHero(pl);
 }
 
-void
-AS_ClearBossMark(entity pl)
+string Arch_SpawnPoint(int match, int slot)
 {
-	if (pl && STRING_SET(userinfo.GetString(pl, "*stiletto_boss"))) {
-		userinfo.SetString(pl, "*stiletto_boss", "");
-	}
+    string point = slot == 0 ? "info_player_start" : (slot & 1) ? "info_player_team1" : "info_player_team2";
+    return find(world, ::classname, point) ? point : "info_player_deathmatch";
 }
 
-void
-AS_ClearBoss(void)
+void Arch_MatchReady(int match)
 {
-	AS_ClearBossMark(g_asBoss);
-	g_asBoss = __NULL__;
-	g_asBossSlot = -1i;
-	serverinfo.SetString("arch_boss", "");
+    /* The director spawns and holds the whole roster on countdown entry. */
+    entity boss = Arena_CompetitorAt(match, 0);
+    bprint(PRINT_HIGH, sprintf("%s is ARCHSTILETTO this match.\n", boss.netname));
 }
 
-/* who takes a challenger win */
-int
-AS_ChallengerCredit(void)
+bool Arch_Active(int match)
 {
-	int best = -1i;
-	float bestDamage = 0.0f;
-
-	if (g_asKillerSlot >= 0i && g_asKillerSlot != g_asBossSlot
-		&& Arena_CompetitorAt(g_asKillerSlot)) {
-		return (g_asKillerSlot);
-	}
-
-	for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
-		if (i == g_asBossSlot || !Arena_CompetitorAt(i)) {
-			continue;
-		}
-		if (best == -1i || g_asDamage[i] > bestDamage) {
-			best = i;
-			bestDamage = g_asDamage[i];
-		}
-	}
-	return (best);
+    return Arena_GetState(match) == ARENA_LIVE || Arena_GetState(match) == ARENA_SUDDEN_DEATH;
 }
 
-/* =========================================================================
- * Director hooks
- * ========================================================================= */
-void
-AS_RoundStart(void)
+int Arch_RoundWinTest(int match)
 {
-	int seats = Arena_CompetitorCount();
-	entity boss;
-	string bossMsg;
-
-	AS_ClearBoss();
-	if (seats < 2i) {
-		return;
-	}
-
-	g_asBossSlot = g_asRotation % seats;
-	g_asRotation++;
-	g_asKillerSlot = -1i;
-	g_asNextBleed = 0.0f;
-	for (int d = 0i; d < ARENA_MAXSLOTS; d++) {
-		g_asDamage[d] = 0.0f;
-	}
-
-	boss = Arena_CompetitorAt(g_asBossSlot);
-	g_asBoss = boss;
-
-	/* challengers first (team 1 spawn), then the boss alone at team 2's */
-	for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
-		entity c = Arena_CompetitorAt(i);
-		if (!c || c == boss) {
-			continue;
-		}
-		/* the director already spawned them on a challenger hero (both teams
-		   carry the challenger roster); only the side changes */
-		AS_ClearBossMark(c);
-		ents.Input(c, "SetTeam", itos(AS_TEAM_CHALLENGERS), c);
-		game.TeleportToSpawn(c);
-		centerprint(c, sprintf("%s ^7is the ARCHSTILETTO\nbring it down", boss.netname));
-	}
-
-	userinfo.SetString(boss, "*stiletto_boss", "1");
-	ents.Input(boss, "SetTeam", itos(AS_TEAM_BOSS), boss);
-	ents.ChangeToClass(boss, "hero_archstiletto");
-	ents.Input(boss, "SetMaxHealth", ftos(autocvar_archstiletto_bossHealth), boss);
-	ents.Input(boss, "SetHealth", ftos(autocvar_archstiletto_bossHealth), boss);
-	game.TeleportToSpawn(boss);
-	g_asBossHealth = boss.health;
-
-	bossMsg = sprintf("YOU ARE THE ARCHSTILETTO\n%d HP - mid-air hits hurt double", autocvar_archstiletto_bossHealth);
-	centerprint(boss, bossMsg);
-	serverinfo.SetString("arch_boss", boss.netname);
-	bprint(PRINT_HIGH, sprintf("%s ^7is the Archstiletto (%i challengers)\n", boss.netname, seats - 1i));
+    entity boss = Arena_CompetitorAt(match, 0);
+    bool bossAlive = boss && is.Alive(boss);
+    int challengers = 0;
+    for (int i = 1; i < ARENA_MAXSLOTS; i++) {
+        entity pl = Arena_CompetitorAt(match, i);
+        if (pl && is.Alive(pl)) challengers++;
+    }
+    if (!bossAlive && !challengers) return -1;
+    if (!challengers) return 1;
+    if (!bossAlive) return 2;
+    return Arch_CaptureTick(match);
 }
 
-void
-AS_PlayerDeath(entity victim, entity attacker)
+void Arch_RoundStart(int match)
 {
-	if (AS_IsBoss(victim)) {
-		g_asKillerSlot = is.Player(attacker) ? Arena_SlotForPlayer(attacker) : -1i;
-		if (is.Player(attacker) && attacker != victim) {
-			bprint(PRINT_HIGH, sprintf("%s ^7felled the Archstiletto\n", attacker.netname));
-		}
-	}
+    g_archDeadline = time + max(0, autocvar_arch_captureUnlock);
+    g_archCaptureLastTick = time;
+    g_archCaptureProgress = 0;
+    g_archCaptureSide = 0;
+    g_archCaptureContested = false;
+    g_archCaptureOpen = false;
+    /* The capture objective replaces the director's timed sudden death too. */
+    g_arena[match].SuddenNoTimer = true;
+    g_archRemaining = ceil(g_archDeadline - time);
 }
 
-int
-AS_RoundWinTest(void)
+void CodeCallback_Precaches(void)
 {
-	entity boss = g_asBoss;
-	bool bossUp;
-	int challengersUp = 0i;
-	int result = 0i;
-
-	if (g_asBossSlot < 0i || !boss) {
-		return (0i);
-	}
-
-	bossUp = is.Alive(boss) && Arena_SlotForPlayer(boss) == g_asBossSlot;
-	for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
-		entity c = Arena_CompetitorAt(i);
-		if (c && c != boss && is.Alive(c)) {
-			challengersUp++;
-		}
-	}
-
-	if (bossUp == false && challengersUp == 0i) {
-		result = -1i;
-	} else if (bossUp == false) {
-		int credit = AS_ChallengerCredit();
-		result = (credit >= 0i) ? credit + 1i : -1i;
-	} else if (challengersUp == 0i) {
-		result = g_asBossSlot + 1i;
-	}
-
-	if (result != 0i) {
-		g_asLastResult = result;
-	}
-	return (result);
+    Util_SharedPrecaches();
+    precache.Entity("hero_archstiletto_boss");
 }
 
-void
-AS_RoundEnd(void)
+void CodeCallback_StartGameType(void)
 {
-	string msg;
-	entity boss = g_asBoss;
-
-	if (g_asLastResult == -1i) {
-		msg = "DRAW";
-	} else if (g_asLastResult - 1i == g_asBossSlot) {
-		msg = sprintf("THE ARCHSTILETTO WINS\n%s", boss ? boss.netname : "");
-	} else {
-		entity credit = Arena_CompetitorAt(g_asLastResult - 1i);
-		msg = sprintf("THE CHALLENGERS WIN\n%s takes the round", credit ? credit.netname : "");
-	}
-	g_asLastResult = 0i;
-
-	for (entity p = world; (p = next.Player(p));) {
-		centerprint(p, msg);
-	}
-	bprint(PRINT_HIGH, sprintf("%s\n", strreplace("\n", " - ", msg)));
+    motd.LoadDefault();
+    g_archCaptureLocated = false;
+    serverinfo.SetString("arch_capture_origin", "");
+    game.SetSpawnPoint("info_intermission");
+    teams.SetUp(1, "Archstiletto", [255, 64, 64], false);
+    teams.SetUp(2, "Challengers", [47, 63, 183], false);
+    teams.SetSpawnPoint(1, find(world, ::classname, "info_player_team1") ? "info_player_team1" : "info_player_deathmatch");
+    teams.SetSpawnPoint(2, find(world, ::classname, "info_player_team2") ? "info_player_team2" : "info_player_deathmatch");
+    Hero_RegisterRoster(1);
+    Hero_RegisterRoster(2);
+    Hero_SetPolicy(HEROSWAP_BETWEENROUNDS, HEROCOMP_DUPLICATES);
+    Util_RemoveAllMonsters();
+    Util_SetItemRespawnTimers();
+    g_parallelPlay = false;
+    g_arenaMatchCount = 1;
+    serverinfo.SetString("arena_mode", "ARCHSTILETTO");
+    serverinfo.SetInteger("parallel_play", 0);
+    Arena_Configure(0, ARENASHAPE_BOSS, ARENAPROMO_ROTATE, 1);
+    Arena_SetSingleRound(0, true);
+    Arena_SetRoundCountdown(0, 3, 0.5f);
+    Arena_SetSpawnClassHook(Arch_SpawnClass);
+    Arena_SetSpawnPointHook(Arch_SpawnPoint);
+    Arena_SetMatchReadyHook(Arch_MatchReady);
+    Arena_SetHooks(0, Arch_RoundStart, __NULL__, Arch_RoundWinTest, __NULL__, __NULL__, __NULL__, __NULL__);
 }
 
-void
-AS_SuddenDeath(void)
+bool CodeCallback_PlayerCanAttack(entity pl)
 {
-	g_asNextBleed = time + 1.0f;
-	for (entity p = world; (p = next.Player(p));) {
-		centerprint(p, "SUDDEN DEATH\nthe Archstiletto is bleeding");
-	}
+    if (Arena_GetState(0) == ARENA_WARMUP) return true;
+    return Arch_Active(0) && Arena_IsCompetitor(0, pl);
 }
 
-void
-AS_SuddenDeathTick(void)
+void CodeCallback_PlayerKilled(entity victim, entity inflictor, entity attacker, string weapon)
 {
-	entity boss = g_asBoss;
-	float hp;
-
-	if (!boss || is.Alive(boss) == false || time < g_asNextBleed) {
-		return;
-	}
-	g_asNextBleed = time + 1.0f;
-
-	hp = boss.health - autocvar_archstiletto_suddenDeathBleed;
-	if (hp > 0.0f) {
-		ents.Input(boss, "SetHealth", ftos(hp), boss);
-		g_asBossHealth = hp;
-	} else {
-		ents.Input(boss, "Damage", "1000", world);
-	}
+    victim.deaths++;
+    combat.Obituary(victim.netname, attacker.netname, weapon, "");
+    Arena_OnPlayerKilled(0, victim, attacker);
 }
 
-/* track damage dealt to the boss (for crediting a challenger win) */
-void
-AS_PlayerPain(entity victim)
+/* Publish independently of the viewer/PVS, including spectators. Only send
+ * changed values; health updates on the next server frame after damage. */
+void Arch_HudValue(string key, float value)
 {
-	if (AS_IsBoss(victim) == false) {
-		return;
-	}
-	g_asBossHealth = victim.health;
+    string text = ftos(value);
+    if (serverinfo.GetString(key) != text) serverinfo.SetString(key, text);
 }
 
-/* =========================================================================
- * RuleC entry points
- * ========================================================================= */
-void
-CodeCallback_Precaches(void)
+void Arch_PublishHud(void)
 {
-	Util_SharedPrecaches();
-	precache_sound("common/countdown.ogg");
-	precache_sound("common/countdown-end.ogg");
-	precache_sound("common/countdown-mini.ogg");
-	precache_sound("common/countdown-end-mini.ogg");
+    int state = Arena_GetState(0);
+    entity boss = Arena_CompetitorAt(0, 0);
+    int alive = 0;
+    for (int i = 1; i < ARENA_MAXSLOTS; i++) {
+        entity challenger = Arena_CompetitorAt(0, i);
+        if (challenger && is.Alive(challenger)) alive++;
+    }
+    if (state == ARENA_WARMUP) g_archRemaining = 0;
+    else if (state == ARENA_COUNTDOWN) g_archRemaining = ceil(max(0, autocvar_arch_captureUnlock));
+    else if (Arch_Active(0)) g_archRemaining = max(0, ceil(g_archDeadline - time));
+    Arch_HudValue("arch_health", boss ? max(0, boss.health) : 0);
+    Arch_HudValue("arch_health_max", boss ? max(1, boss.max_health) : 100);
+    Arch_HudValue("arch_alive", alive);
+    Arch_HudValue("arch_remaining", g_archRemaining);
+    Arch_HudValue("arch_capture_open", Arch_Active(0) && g_archCaptureOpen);
+    Arch_HudValue("arch_capture_progress", Arch_Active(0) ? floor(100 * min(1, g_archCaptureProgress / max(0.1, autocvar_arch_captureTime))) : 0);
+    Arch_HudValue("arch_capture_side", Arch_Active(0) ? g_archCaptureSide : 0);
+    Arch_HudValue("arch_capture_contested", Arch_Active(0) && g_archCaptureContested);
+    /* Client music: the boss hears their own theme, everyone else the
+     * challengers' theme. Rotation changes this between matches. */
+    Arch_HudValue("arch_boss", boss ? num_for_edict(boss) : 0);
 }
 
-void
-CodeCallback_StartGameType(void)
+void Arch_LocateCapture(void)
 {
-	motd.LoadDefault();
-	game.SetSpawnPoint("info_intermission");
-
-	teams.SetUp(AS_TEAM_CHALLENGERS, "Challengers", [155, 205, 255], false);
-	teams.SetUp(AS_TEAM_BOSS, "Archstiletto", [255, 64, 64], false);
-	teams.SetSpawnPoint(AS_TEAM_CHALLENGERS, "info_player_deathmatch");
-	teams.SetSpawnPoint(AS_TEAM_BOSS, "info_player_deathmatch");
-
-	AS_RegisterChallengerRoster(AS_TEAM_CHALLENGERS);
-	AS_RegisterChallengerRoster(AS_TEAM_BOSS);
-	Hero_SetPolicy(HEROSWAP_ATSPAWN, HEROCOMP_DUPLICATES);
-
-	Util_RemoveAllMonsters();
-	Util_SetItemRespawnTimers();
-
-	Arena_Configure(ARENASHAPE_BOSS, ARENAPROMO_WINNERSTAYS, 1i);
-	Arena_SetRosterSize(AS_FullSeats(), (autocvar_archstiletto_roundLimit > 0i)
-		? autocvar_archstiletto_roundLimit : AS_FullSeats());
-	Arena_SetRoundCountdown(autocvar_archstiletto_roundCountdown, autocvar_archstiletto_roundCountdownStep);
-	Arena_SetAutoJoin(false);
-	Arena_SetHooks(AS_RoundStart, AS_PlayerDeath, AS_RoundWinTest, AS_RoundEnd,
-		AS_SuddenDeath, AS_SuddenDeathTick, AS_PlayerPain);
-
-	ArenaModes_Init("ARCHSTILETTO");
-	g_asBoss = __NULL__;
-	g_asBossSlot = -1i;
-	g_asRotation = 0i;
-	g_asPrevState = ARENA_WARMUP;
+    /* Optional map marker specifies floor center. Otherwise the boss start is
+     * authored 40 units over the floor (arch_alley: 16 48 -368). Keep floor
+     * placement authored: trace result globals were zero in the RuleC VM. */
+    entity marker = find(world, ::targetname, "arch_capture_point");
+    entity point = find(world, ::classname, "info_player_start");
+    if (!point) point = find(world, ::classname, "info_player_deathmatch");
+    if (!marker && !point) return;
+    g_archCaptureOrigin = marker ? marker.origin : point.origin - [0, 0, 40];
+    serverinfo.SetString("arch_capture_origin", vtos(g_archCaptureOrigin));
+    g_archCaptureLocated = true;
 }
 
-void
-CodeCallback_PlayerConnect(entity playerEntity)
+void CodeCallback_FrameStart(void)
 {
-	userinfo.SetString(playerEntity, "*stiletto_boss", "");
-	ArenaModes_PlayerConnect(playerEntity);
-}
-
-void
-CodeCallback_PlayerDisconnect(entity playerEntity)
-{
-	if (AS_IsBoss(playerEntity)) {
-		g_asBoss = __NULL__;
-	}
-	Arena_OnPlayerDisconnect(playerEntity);
-}
-
-void
-CodeCallback_PlayerSpawn(entity playerEntity)
-{
-	ArenaModes_PlayerSpawn(playerEntity);
-}
-
-bool
-CodeCallback_PlayerRequestRespawn(entity playerEntity)
-{
-	return (ArenaModes_PlayerRequestRespawn(playerEntity));
-}
-
-void
-CodeCallback_PlayerKilled(entity playerTarget, entity inflictor, entity attacker, string weapon)
-{
-	combat.Obituary(playerTarget.netname, attacker.netname, weapon, "");
-	playerTarget.deaths++;
-	Arena_OnPlayerKilled(playerTarget, attacker);
-}
-
-void
-CodeCallback_PlayerDamage(entity playerTarget, entity attacker, entity damageDecl)
-{
-	if (AS_IsBoss(playerTarget) && is.Player(attacker) && attacker != playerTarget) {
-		int slot = Arena_SlotForPlayer(attacker);
-		if (slot >= 0i) {
-			g_asDamage[slot] += max(0.0f, g_asBossHealth - playerTarget.health);
-		}
-	}
-	Arena_OnPlayerPain(playerTarget);
-}
-
-void
-CodeCallback_FrameStart(void)
-{
-	int state = Arena_GetState();
-	int full = AS_FullSeats();
-
-	/* a new match restarts the rotation; outside a match nobody is the boss */
-	if (state == ARENA_WARMUP) {
-		if (g_asBoss) {
-			AS_ClearBoss();
-		}
-		g_asRotation = 0i;
-	}
-
-	/* one round per seat unless archstiletto_roundLimit is set */
-	ArenaModes_SizeRoster(full, 1i, (autocvar_archstiletto_roundLimit > 0i)
-		? autocvar_archstiletto_roundLimit : -1i);
-	ArenaModes_BotTick(full);
-	ArenaModes_WarmupHint(full);
-
-	Arena_FrameStart();
-
-	state = Arena_GetState();
-	if (state == ARENA_MATCH_END && g_asPrevState != ARENA_MATCH_END
-		&& Arena_GetResult() == ARENARESULT_WIN && Arena_CompetitorAt(Arena_GetWinnerSlot() - 1i)) {
-		bprint(PRINT_HIGH, sprintf("%s ^7wins the match\n", Arena_CompetitorAt(Arena_GetWinnerSlot() - 1i).netname));
-	}
-	if (g_asPrevState == ARENA_MATCH_END && state != ARENA_MATCH_END) {
-		AS_ClearBoss();
-		g_asRotation = 0i;
-	}
-	g_asPrevState = state;
-}
-
-bool
-CodeCallback_CallRequestTeam(entity playerEntity, int teamNum)
-{
-	return (ArenaModes_CallRequestTeam(playerEntity, teamNum));
-}
-
-bool
-CodeCallback_ConsoleCommand(entity playerEntity, string command)
-{
-	if (ArenaModes_ConsoleCommand(command)) {
-		if (argv(0) == "arena_status") {
-			for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
-				entity c = Arena_CompetitorAt(i);
-				if (c) {
-					print(sprintf("  slot %i %s: %s, hp %d, boss-damage %d\n", i, c.netname,
-						(i == g_asBossSlot) ? "BOSS" : "challenger", c.health, g_asDamage[i]));
-				}
-			}
-		}
-		return (true);
-	}
-	return (false);
-}
-
-bool
-CodeCallback_ClientCommand(entity playerEntity, string command)
-{
-	return (ArenaModes_ClientCommand(playerEntity, command));
+    if (!g_archCaptureLocated) Arch_LocateCapture();
+    /* Capture final time before the director transitions out of LIVE. */
+    if (Arch_Active(0)) g_archRemaining = max(0, ceil(g_archDeadline - time));
+    Arena_FrameStart(0);
+    ArenaBots_Frame();
+    Arch_PublishHud();
 }

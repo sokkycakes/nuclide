@@ -18,8 +18,7 @@ NuclideLauncher/
 └── runtime/
     ├── qml.exe           # Qt's generic QML interpreter
     ├── Qt6*.dll
-    ├── plugins/
-    │   └── platforms/qwindows.dll
+    ├── platforms/qwindows.dll
     ├── qml/
     └── qt.conf
 ```
@@ -77,10 +76,9 @@ For offline builds or CI with a pre-provisioned kit, retain the explicit overrid
 
 The script copies `qml.exe`, `app/`, and the compiled bootstrap to `dist/`, then
 uses `windeployqt` to collect only the needed DLLs, plugins, QML imports, and,
-when discoverable, the MSVC runtime beneath `dist/runtime/`. If `windeployqt`
-cannot find the compiler runtime, the script prints a warning. Such a package
-requires the current x64 Microsoft Visual C++ Redistributable on the target PC;
-the Qt runtime itself remains private and needs no installation.
+the MSVC runtime beneath `dist/runtime/`. If `windeployqt` cannot find the
+compiler runtime, packaging searches the installed MSVC redist directory and
+fails if required DLLs remain missing. The Qt runtime needs no installation.
 
 Start the packaged application with:
 
@@ -88,16 +86,30 @@ Start the packaged application with:
 .\dist\NuclideLauncher.exe
 ```
 
-## Next step: real updater behavior
+## Updater behavior
 
-`app/main.qml` is an intentionally visual prototype. It simulates an update and
-has no download, hash validation, replacement, or engine-launch code yet. For a
-real playtester updater, keep the QML UI external and add a small native helper
-(or a dedicated updater executable) that owns HTTP downloads, SHA-256
-verification, atomic file replacement, and launching `engine/fteqw64.exe`.
+`app/main.qml` reads `app/config.json`, compares the server manifest version
+with `game/version.txt`, and offers an Update button. The native executable's
+`--apply` mode downloads and verifies files before replacing them. Uncheck
+**Verify checksums** before pressing Update to skip the extra disk read and
+SHA256 comparison for that update. Verification is on whenever the app opens;
+direct `--apply` runs also keep verification on. `launcher/`
+manifest entries install beside the updater; other entries install under
+`game/`. Updating the running launcher uses an `.old` rename. Press **Play** to
+launch `game/stiletto.exe` (falling back to `game/fteqw64.exe`) with `game/` as
+its working directory. Play remains available when offline, is disabled during
+updates, and leaves the updater open. Direct `NuclideLauncher.exe --play` also
+works. If the game is missing or cannot start, the launcher displays an error.
 
-The QML runtime is a good UI host, but it should not be trusted with updater
-privileges or package validation on its own.
+See [docs/updater.md](docs/updater.md) for the publish scripts and file allowlist.
+The shared gameplay inventory includes models, sound, textures, music, effects,
+UI and selected playable maps. Development maps and player data are excluded.
+`-PreviousManifest` skips unchanged uploads while retaining the complete file
+list for clients that skipped releases. `scripts/package-playtest.ps1` builds
+both clean archives from this same inventory and checks their manifest hashes.
+
+The native bootstrap links its C runtime statically. The packaging script
+bundles Qt's Visual C++ runtime DLLs and fails if required DLLs are missing.
 
 ## Qt licensing
 

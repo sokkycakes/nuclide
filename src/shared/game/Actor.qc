@@ -700,6 +700,9 @@ ncActor::Input(entity eAct, string strInput, string strData)
 	case "GiveItem":
 		GiveItem(strData);
 		break;
+	case "RefillWeapons":
+		RefillWeapons();
+		break;
 	case "GiveAmmo":
 		tokenize_console(strData);
 		int ammoNum = ammoNumForName(argv(0));
@@ -1380,6 +1383,22 @@ ncActor::GiveAmmo(int ammoType, int ammoAmount)
 	}
 
 	return (true);
+}
+
+void
+ncActor::RefillWeapons(void)
+{
+	ncItem linkedList = m_itemList;
+
+	while (linkedList) {
+		if (!STRING_SET(linkedList.declclass)) {
+			break;
+		}
+		if (is.Weapon(linkedList)) {
+			((ncWeapon)linkedList).Refill();
+		}
+		linkedList = (ncItem)linkedList.m_nextItem;
+	}
 }
 
 bool

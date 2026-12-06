@@ -131,7 +131,7 @@ function LobbyApp() {
         </Button>
       </footer>
     </section>
-    <div id="StatusLine" role="status" className={'status-line ' + (snapshot.error ? 'error' : '')}>{snapshot.error || connectionError || notice || (snapshot.phase === 'JOINING' || snapshot.phase === 'CLOSING' ? snapshot.status : '') || snapshot.warning}</div>
+    <div id="StatusLine" role="status" className={'status-line ' + (snapshot.error ? 'error' : '')}>{snapshot.error || connectionError || notice || snapshot.startBlockedReason || (snapshot.phase === 'JOINING' || snapshot.phase === 'CLOSING' ? snapshot.status : '') || snapshot.warning}</div>
     {dialog && dialog !== 'leave' && snapshot.isHost && <SettingsDialog key={dialog} kind={dialog} snapshot={snapshot} close={closeDialog} run={run} onReady={toggleReady} setNotice={setNotice}/>}
     {snapshot.needPassword && dialog !== 'leave' && <PasswordPrompt snapshot={snapshot} setNotice={setNotice} refresh={() => setTimeout(refresh, 50)}/>}
     {dialog === 'leave' && <div id="LeaveConfirm" className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="LeaveConfirmTitle">

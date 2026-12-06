@@ -1,0 +1,15 @@
+--- a/engine/common/lobby_session.c
++++ b/engine/common/lobby_session.c
+@@ -1411,7 +1411,11 @@
+     }
+ 	Cbuf_AddText("deathmatch 1\n", RESTRICT_LOCAL);
+ 	Cbuf_AddText(va("maxplayers %i\n", lobby_maxplayers.ival > 0 ? lobby_maxplayers.ival : 16), RESTRICT_LOCAL);
+-	Cbuf_AddText(va("map %s%s\n", mapname, atoi(InfoBuf_ValueForKey(&lobby.settings, "parallel_play")) ? ".ftew" : ""), RESTRICT_LOCAL);
++    /* The pool deduplicates BSP/FTEW names. Prefer the authored FTE world
++     * even without Parallel Play; preserve explicit raw .map selections. */
++    Cbuf_AddText(va("map %s%s\n", mapname,
++        !strchr(mapname, '.') && FS_FLocateFile(va("maps/%s.ftew", mapname), FSLF_IFFOUND, NULL)
++            ? ".ftew" : ""), RESTRICT_LOCAL);
+ #endif
+ 
+ 	Lobby_Emit(LOBBY_EVT_GAME_STARTING, -1, mapname);

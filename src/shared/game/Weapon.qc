@@ -1386,9 +1386,7 @@ ncWeapon::Attack(string fireInfo)
 #endif
 	}
 
-	float kickScale = bound(0.0f, autocvar(cg_weaponKickScale, 0.55f), 2.0f);
-	ourOwner.m_punchAngle += m_fiPunchAngle * kickScale;
-	ourOwner.m_punchVelocity += m_fiPunchSpring * 20.0f * kickScale;
+	/* Firing adds no camera punch. Existing damage/landing reactions keep decaying normally. */
 
 #ifdef SERVER
 	string fireSound = m_fiSndFire;
@@ -1787,8 +1785,16 @@ ncWeapon::PrimaryAttack(void)
 			}
 			return;
 		}
+		float julietShotLevel = ourOwner.m_julietChargeLevel;
 		if (Juliet_ChargePress(ourOwner) == false) {
 			return;
+		}
+		/* ChargePress also starts charging; recoil only when it fires. */
+		if (!ourOwner.m_julietCharging) {
+			float julietShotAnim = GetDefFloat(julietShotLevel >= 0.25f
+			    ? "act_charge_fire" : "act_fire");
+			SetWeaponFrame(julietShotAnim);
+			SetIdleNext(frameduration(m_viewModel, julietShotAnim));
 		}
 		ourOwner.gflags |= GF_SEMI_TOGGLED;
 		return;
@@ -1921,6 +1927,10 @@ ncWeapon::_ReloadFinished(void)
 	ncPlayer ourOwner = (ncPlayer)GetOwner();
 	int ammoToDeduct;
 
+	if (ourOwner.hudReloadWeapon == this) {
+		ourOwner.hudReloadEnd = 0;
+	}
+
 	if (m_fiInfiniteReserve == true) {
 		m_weaponClip = m_weaponClipSize;
 		WeaponStoppedReloading();
@@ -2027,6 +2037,8 @@ ncWeapon::Reload(void)
 
 	ourOwner.StartSoundDef(reloadSound, CHAN_AUTO, true);
 	ScheduleThink(_ReloadFinished, reloadTime - 0.1f);
+	ourOwner.hudReloadEnd = time + reloadTime - 0.1f;
+	ourOwner.hudReloadWeapon = this;
 	WeaponStartedReloading();
 
 #endif
@@ -2190,6 +2202,22 @@ ncWeapon::GetClipSize(void)
 	return (m_weaponClipSize);
 }
 
+/* A re-spawn that keeps the inventory (same hero, new round) never re-runs
+ * Spawned(), so the clip would otherwise carry over. GiveAmmo clamps to the
+ * owner's max and rejects out-of-range ammo types on its own. */
+void
+ncWeapon::Refill(void)
+{
+	ncActor weaponOwner = (ncActor)GetOwner();
+
+	if (m_weaponClipSize > 0i) {
+		m_weaponClip = m_weaponClipSize;
+	}
+	if (weaponOwner && weaponOwner._isActor) {
+		weaponOwner.GiveAmmo(m_primaryAmmoType, 9999i);
+	}
+}
+
 bool
 ncWeapon::RequiresAmmo(void)
 {
@@ -2320,6 +2348,8 @@ ncWeapon::SetAttackNext(float newDelay)
 		return;
 	}
 
+	/* Boss Installs raise attack speed: cooldowns shrink, hit windows do not. */
+	newDelay /= ArchInstall_AttackSpeed(ourOwner);
 	ourOwner.m_timeUntilNextAttack = newDelay;
 	SetReloadNext(newDelay);
 }
@@ -2368,6 +2398,7 @@ bool
 ncWeapon::CanFire(void)
 {
 	ncPlayer ourOwner = (ncPlayer)GetOwner();
+	if (ourOwner.m_heroWarpTime > 0 || ourOwner.m_heroWarpRecovery > 0) return false;
 
 	if (ourOwner.m_timeUntilNextAttack > 0.0f) {
 		return (false);

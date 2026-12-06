@@ -9,7 +9,7 @@ entityDef weapon_juliet_charge
 
 	"spawnclass"		"ncWeapon"
 	"model"				"progs/g_nail.mdl"
-	"model_view"		"models/v_kingcobra.mdl"
+	"model_view"		"models/weapons/juliet_armcannon/v_armcannon.iqm"
 	"snd_acquire"		"weapon.pickup"
 	"snd_respawn"		"item.respawn"
 	"spin"			"1"
@@ -23,9 +23,11 @@ entityDef weapon_juliet_charge
 	"ammoPerShot"		"0"
 	"clipSize"			"0"
 
-	"act_fire"			"0"
+	"act_fire"			"1"
+	"act_charge_fire"	"5"
 	"act_idle"			"0"
-	"act_draw"			"0"
+	// Sequence 0 is a looping idle, not an equip animation. Do not lock attacks for it.
+	"act_draw"			"-1"
 
 	"snd_fire"			"weapon_juliet.shot"
 	"snd_charge"			"weapon_juliet.charge"
@@ -63,32 +65,44 @@ entityDef damage_julietNear
 
 entityDef damage_julietFull
 {
-	"damage"	"4"
+	"damage"	"1"
+	"push"		"0"
+	"ignoreHitInvulnerability" "1"
+	"julietOrbDebuff" "1"
 }
 
 entityDef projectile_juliet_min
 {
 	"inherit"		"projectile_nail"
+	"model"			"models/projectiles/collier_bullet.iqm"
+	"smoke_fly"		"weapon_hltrail.trail"
 	"def_damage"	"damage_julietMin"
-	"offset"		"20 0 -7"
+	// Imported IQM idle muzzle, including the authored -11 / 0 / -2 placement.
+	"offset"		"22.567 4.32909 -8.81332"
+	"aim_from_muzzle"	"1"
 	"velocity"		"1380"
-	"modelscale"	"3"
-	"mins"			"0 -1.143 -1.143"
-	"maxs"			"10.356 1.143 1.143"
+	"modelscale"	"1"
+	// Preserve the old effective collision bounds (previous mins/maxs * 3).
+	"mins"			"0 -3.429 -3.429"
+	"maxs"			"31.068 3.429 3.429"
 	"fuse"			"0.8"
 	"detonate_on_fuse"	"0"
 	"detonate_on_actor"	"1"
 	"detonate_on_world"	"1"
 }
 
-/* Charged balls. modelscale also scales the bbox — keep it near 1. */
+/* Charged balls. Keep the hidden sprite for bounds/networking; native particles
+ * provide the visible orb. modelscale still controls the existing collision box. */
 entityDef projectile_juliet_orb
 {
+	"guardParry"			"1"
 	"spawnclass"			"ncProjectile"
 	"model"				"sprites/glow01.spr"
 	"rendermode"			"5"
-	"renderamt"			"255"
-	"offset"			"48 0 0"
+	"renderamt"			"0"
+	"smoke_fly"			"weapon_juliet.orb_mid"
+	"offset"			"22.567 4.32909 -8.81332"
+	"aim_from_muzzle"	"1"
 	"mins"				"-11 -11 -11"
 	"maxs"				"11 11 11"
 	"modelscale"			"1"
@@ -111,6 +125,7 @@ entityDef projectile_juliet_mid
 entityDef projectile_juliet_near
 {
 	"inherit"		"projectile_juliet_orb"
+	"smoke_fly"		"weapon_juliet.orb_near"
 	"def_damage"		"damage_julietNear"
 	"velocity"		"400"
 	"modelscale"		"1.75"
@@ -120,8 +135,11 @@ entityDef projectile_juliet_near
 entityDef projectile_juliet_full
 {
 	"inherit"		"projectile_juliet_orb"
+	"smoke_fly"		"weapon_juliet.orb_full"
 	"def_damage"		"damage_julietFull"
-	"velocity"		"180"
-	"modelscale"		"2"
-	"fuse"			"2.0"
+	"velocity"		"70"
+	"modelscale"		"3.2"
+	"damage_volume_interval" "0.2"
+	"detonate_on_actor" "0"
+	"fuse"			"4.0"
 }

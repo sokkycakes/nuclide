@@ -1,0 +1,40 @@
+{
+  "server": "http://192.168.1.74/",
+  "verifiedUtc": "2026-10-06T23:06:04.7803420Z",
+  "sftpUpload": true,
+  "rangeAndResume": true,
+  "resumedFileSha256Matched": true,
+  "httpWritesBlocked": true,
+  "concurrentDownloads": 4,
+  "perDownloadLimitMiBPerSecond": 8,
+  "downloads": [
+    {
+      "download": 1,
+      "bytes": 67108864,
+      "seconds": 8.009659,
+      "sha256Matched": true
+    },
+    {
+      "download": 2,
+      "bytes": 67108864,
+      "seconds": 7.999095,
+      "sha256Matched": true
+    },
+    {
+      "download": 3,
+      "bytes": 67108864,
+      "seconds": 8.010946,
+      "sha256Matched": true
+    },
+    {
+      "download": 4,
+      "bytes": 67108864,
+      "seconds": 8.013984,
+      "sha256Matched": true
+    }
+  ],
+  "browsingRequestsWhileDownloading": 35,
+  "maxBrowsingResponseSeconds": 0.0177,
+  "totalDownloadTestSeconds": 8.296,
+  "scope": "LAN only; sustained concurrency test, not a maximum throughput benchmark"
+}

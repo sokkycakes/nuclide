@@ -56,6 +56,7 @@ entityDef fireInfo_motionbluePrimary
 
 entityDef projectile_motionblue_slug
 {
+	"guardParry"			"1"
 	"spawnclass"			"ncProjectile"
 	"model"					"progs/missile.mdl"
 	"offset"				"20 0 -7"

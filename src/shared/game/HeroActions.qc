@@ -10,6 +10,9 @@
 #define HERO_WARP_COOLDOWN_DIST		2000
 #define HERO_WARP_GHOST_DURATION	1.0
 
+/* True only while HeroActions_InputFrame dispatches a tool press edge. */
+bool g_heroToolFromInputFrame;
+
 void HeroActions_WarpknifeClear(entity player);
 void HeroActions_WarpknifeFrame(entity player);
 void HeroActions_WarpknifePress(entity player);
@@ -26,6 +29,9 @@ void HeroActions_WarpknifeGhostRemove(void);
 void
 HeroActions_Reset(entity player)
 {
+#ifdef SERVER
+	HeroDoubleLaser_Reset(player);
+#endif
 	HeroActions_ClearMeleeWeapon(player);
 	HeroActions_WarpknifeClear(player);
 	HeroActions_InitResources(player);
@@ -43,14 +49,74 @@ HeroActions_WarpknifeClear(entity player)
 	}
 
 	pl = (ncPlayer)player;
+	if (pl.m_heroWarpTime > 0) {
+		setorigin(pl, pl.m_heroWarpSafeOrigin);
+		if (!pl.HasVFlags(VFL_FAKESPEC)) pl.solid = SOLID_SLIDEBOX;
+	}
+	pl.m_heroWarpTime = pl.m_heroWarpRecovery = 0;
+	pl.m_heroWarpTarget = __NULL__;
 	if (pl.m_heroWarpKnife && !wasfreed(pl.m_heroWarpKnife)) {
-		remove(pl.m_heroWarpKnife);
+		((ncProjectile)pl.m_heroWarpKnife).Destroy();
 	}
 	pl.m_heroWarpKnife = __NULL__;
 	pl.m_heroToolHeld = false;
 	pl.m_heroWarpPickupHoldStart = 0;
 	pl.m_stilettoLungeCharging = 0;
 	pl.m_stilettoLungeCharge = 0.0f;
+}
+
+/* Check the destination hull only: the route intentionally ignores walls.
+ * Try the approach side first, then other points on the same range ring. */
+bool
+HeroActions_WarpDestination(ncPlayer pl, ncPlayer target)
+{
+	vector dir = pl.m_heroWarpApproach;
+	for (int i = 0; i < 8; i++) {
+		float yaw = (float)i * (M_PI / 4);
+		vector rotated = [dir[0] * cos(yaw) - dir[1] * sin(yaw),
+			dir[0] * sin(yaw) + dir[1] * cos(yaw), 0];
+		vector dst = target.origin + rotated * pl.m_heroWarpRange;
+		tracebox(dst, pl.mins, pl.maxs, dst, MOVE_NORMAL, pl);
+		if (!trace_startsolid && !trace_allsolid) {
+			pl.m_heroWarpDestination = dst;
+			pl.m_heroWarpSafeOrigin = dst;
+			return true;
+		}
+	}
+	return false;
+}
+
+void
+HeroActions_WarpChargeStart(ncPlayer pl, ncProjectile knife)
+{
+	ncPlayer target = (ncPlayer)knife.m_warpAttachedPlayer;
+	if (!target || wasfreed(target)) return;
+	if (target.health <= 0 || target.HasVFlags(VFL_FAKESPEC)) return;
+	HeroActions_EnsureMeleeWeapon(pl);
+	pl.m_heroWarpRange = 89 * 1.5;
+	if (pl.m_heroMeleeWeapon)
+		pl.m_heroWarpRange = max(1, pl.m_heroMeleeWeapon.GetDefFloat("melee_range")) * 1.5;
+	vector approach = pl.origin - target.origin;
+	approach[2] = 0;
+	if (vlen(approach) < 0.01) approach = '1 0 0';
+	pl.m_heroWarpApproach = normalize(approach);
+	if (!HeroActions_WarpDestination(pl, target)) return;
+	pl.m_heroWarpStart = pl.origin;
+	pl.m_heroWarpTarget = target;
+	pl.m_heroWarpTime = 1.6f;
+	Stiletto_Combat_MarkTool(pl);
+	pl.m_heroWarpRecovery = 0;
+	pl.m_heroWarpPickupHoldStart = 0;
+	pl.m_stilettoAirStallTime = 0;
+	pl.m_stilettoDashAddVel = g_vec_null;
+	pl.RemoveVFlags(VFL_STILETTO_WALL);
+	pl.flags &= ~FL_ONGROUND;
+	pl.velocity = g_vec_null;
+	pl.solid = SOLID_NOT;
+	pl.m_stilettoEchoSequence++;
+	pl.m_stilettoEchoKind = 3;
+	knife.Destroy();
+	pl.m_heroWarpKnife = __NULL__;
 }
 
 void
@@ -73,31 +139,28 @@ void
 HeroActions_WarpknifeGhost(entity player, vector dest)
 {
 	ncPlayer p = (ncPlayer)player;
-	entity g;
 	vector t;
+	vector ang;
 
 	if (!p) {
 		return;
 	}
 
-	g = spawn();
-	if (!g) {
-		return;
-	}
-
-	setmodel(g, p.model);
-	setorigin(g, p.origin);
 	t = dest - p.origin;
 	t_z = 0;
-	g.angles = vlen(t) > 0 ? vectoangles(t) : p.angles;
-	g.frame = frameforname(g.modelindex, "treadwater") + 13.40;
-	g.skin = p.skin;
-	g.solid = SOLID_NOT;
-	g.movetype = MOVETYPE_NONE;
-	g.alpha = 0.3;
-	g.effects |= EF_FULLBRIGHT | EF_NOSHADOW;
-	g.nextthink = time + HERO_WARP_GHOST_DURATION;
-	g.think = HeroActions_WarpknifeGhostRemove;
+	ang = vlen(t) > 0 ? vectoangles(t) : p.angles;
+
+	WriteByte(MSG_MULTICAST, SVC_CGAMEPACKET);
+	WriteByte(MSG_MULTICAST, EV_WARP_GHOST);
+	WriteEntity(MSG_MULTICAST, p);
+	WriteShort(MSG_MULTICAST, p.modelindex);
+	WriteCoord(MSG_MULTICAST, p.origin[0]);
+	WriteCoord(MSG_MULTICAST, p.origin[1]);
+	WriteCoord(MSG_MULTICAST, p.origin[2]);
+	WriteAngle(MSG_MULTICAST, ang[0]);
+	WriteAngle(MSG_MULTICAST, ang[1]);
+	WriteAngle(MSG_MULTICAST, ang[2]);
+	multicast(p.origin, MULTICAST_PVS);
 }
 
 void
@@ -109,12 +172,14 @@ HeroActions_WarpknifeFire(entity player)
 	if (!pl || pl.m_heroWarpKnife) {
 		return;
 	}
-	if (time < pl.m_heroWarpReloadEnd) {
+	if (!HeroActions_CanAttack(pl)) return;
+	if (time < pl.m_heroWarpNextTime || time < pl.m_heroWarpReloadEnd) {
 		return;
 	}
 
 	wp = ncProjectile_SpawnDef("projectile_vagrant_warpknife", pl);
 	if (wp) {
+		pl.Event_FireWeapon();
 		pl.m_heroWarpKnife = wp;
 		pl.m_heroWarpThrowTime = time;
 		SoundDef_Play(pl, CHAN_WEAPON, "Weapon_Axe.Miss");
@@ -138,24 +203,36 @@ HeroActions_WarpknifeTeleport(entity player, float dist)
 	}
 
 	wk = (ncProjectile)o.m_heroWarpKnife;
+	if (wk.m_warpAttachedPlayer) {
+		HeroActions_WarpChargeStart(o, wk);
+		return;
+	}
 	dst = wk.origin;
 	HeroActions_WarpknifeGhost(o, dst);
-	off = 24;
-	if (wk.m_lastPlaneNormal_z >= -0.5 && wk.m_lastPlaneNormal_z <= 0.5) {
-		off = 6;
-	}
+	bool verticalWall = (fabs(wk.m_lastPlaneNormal[2]) <= 0.35f);
+	off = verticalWall ? 18.0f : 24.0f;
 	dst += wk.m_lastPlaneNormal * off;
+	if (verticalWall) {
+		tracebox(dst, o.mins, o.maxs, dst, MOVE_NORMAL, o);
+		if (trace_startsolid) {
+			dst = wk.origin + wk.m_lastPlaneNormal * 24.0f;
+		}
+	}
 	setorigin(o, dst);
+	o.flags &= ~FL_ONGROUND;
+	Stiletto_Combat_MarkTool(o);
 	o.SetVelocity([0, 0, 0]);
 	o.SetAngles(o.v_angle);
 
-	if (wk.m_lastPlaneNormal_z >= -0.1 && wk.m_lastPlaneNormal_z <= 0.1) {
+	if (verticalWall) {
 		o.m_stilettoAirStallTime = 1.5f;
-		o.AddVFlags(VFL_STILETTO_WALL);
+		o.AddVFlags(VFL_STILETTO_WALL | VFL_WARP_CLING);
 		o.m_stilettoWallNorm = wk.m_lastPlaneNormal;
+	} else {
+		o.RemoveVFlags(VFL_WARP_CLING);
 	}
 
-	remove(o.m_heroWarpKnife);
+	((ncProjectile)o.m_heroWarpKnife).Destroy();
 	o.m_heroWarpKnife = __NULL__;
 	o.m_heroWarpPickupHoldStart = 0;
 
@@ -164,7 +241,7 @@ HeroActions_WarpknifeTeleport(entity player, float dist)
 	} else {
 		float n = bound(0, (dist - HERO_WARP_COOLDOWN_FLAT) / (HERO_WARP_COOLDOWN_DIST - HERO_WARP_COOLDOWN_FLAT), 1.0);
 		cd = HERO_WARP_COOLDOWN_MIN + n * (HERO_WARP_COOLDOWN_MAX - HERO_WARP_COOLDOWN_MIN);
-		o.m_stilettoAirStallTime = 1.3f;
+		o.m_stilettoAirStallTime = max(o.m_stilettoAirStallTime, 1.3f);
 		o.AddVFlags(VFL_FROZEN);
 		freezer = spawn();
 		if (freezer) {
@@ -186,7 +263,17 @@ HeroActions_WarpknifePress(entity player)
 		return;
 	}
 
+	if (!HeroActions_CanAttack(pl)) return;
 	if (pl.m_heroWarpKnife) {
+		if (wasfreed(pl.m_heroWarpKnife) || ((ncProjectile)pl.m_heroWarpKnife).removed)
+			pl.m_heroWarpKnife = __NULL__;
+	}
+	if (pl.m_heroWarpKnife) {
+		ncProjectile knife = (ncProjectile)pl.m_heroWarpKnife;
+		if (knife.m_warpAttachedPlayer) {
+			if (time >= pl.m_heroWarpNextTime) HeroActions_WarpChargeStart(pl, knife);
+			return;
+		}
 		d = vlen(pl.origin - pl.m_heroWarpKnife.origin);
 		if (d <= HERO_WARP_PICKUP_RANGE) {
 			pl.m_heroWarpPickupHoldStart = time;
@@ -220,11 +307,16 @@ HeroActions_WarpknifeFrame(entity player)
 		return;
 	}
 
+	if (pl.m_heroWarpKnife) {
+		if (wasfreed(pl.m_heroWarpKnife) || ((ncProjectile)pl.m_heroWarpKnife).removed)
+			pl.m_heroWarpKnife = __NULL__;
+	}
 	if (pl.m_heroWarpKnife && pl.m_heroToolHeld) {
-		if (vlen(pl.origin - pl.m_heroWarpKnife.origin) <= HERO_WARP_PICKUP_RANGE
+		if (!((ncProjectile)pl.m_heroWarpKnife).m_warpAttachedPlayer
+		    && vlen(pl.origin - pl.m_heroWarpKnife.origin) <= HERO_WARP_PICKUP_RANGE
 		    && pl.m_heroWarpPickupHoldStart > 0
 		    && (time - pl.m_heroWarpPickupHoldStart) >= HERO_WARP_PICKUP_HOLD) {
-			remove(pl.m_heroWarpKnife);
+			((ncProjectile)pl.m_heroWarpKnife).Destroy();
 			pl.m_heroWarpKnife = __NULL__;
 			pl.m_heroWarpPickupHoldStart = 0;
 			return;
@@ -244,18 +336,145 @@ HeroActions_WarpknifeFrame(entity player)
 		HeroActions_WarpknifeClear(pl);
 		return;
 	}
-	if (pl.m_stilettoLastDamageTime > pl.m_heroWarpThrowTime) {
+	if (!((ncProjectile)pl.m_heroWarpKnife).m_warpAttachedPlayer
+	    && pl.m_stilettoLastDamageTime > pl.m_heroWarpThrowTime) {
 		HeroActions_WarpknifeClear(pl);
 	}
 }
 #endif
 
 #ifndef SERVER
+.float warpGhostBorn;
+
+static float
+HeroActions_WarpknifeGhostDraw(void)
+{
+	float age = cltime - self.warpGhostBorn;
+	if (age < 0.0f || age >= HERO_WARP_GHOST_DURATION) {
+		if (self.skeletonindex) {
+			skel_delete(self.skeletonindex);
+			self.skeletonindex = 0;
+		}
+		remove(self);
+		return PREDRAW_NEXT;
+	}
+	float fade = 1.0f - (age / HERO_WARP_GHOST_DURATION);
+	self.alpha = 0.45f * fade;
+	self.colormod = [0.65f, 0.85f, 1.0f];
+	self.forceshader = shaderforname("textures/vfx/stiletto/onion");
+	addentity(self);
+	return PREDRAW_NEXT;
+}
+
+void
+HeroActions_WarpknifeGhostParse(void)
+{
+	float entNum = readentitynum();
+	float mdlIdx = readshort();
+	vector org;
+	vector ang;
+	org[0] = readcoord();
+	org[1] = readcoord();
+	org[2] = readcoord();
+	ang[0] = readangle();
+	ang[1] = readangle();
+	ang[2] = readangle();
+
+	ncPlayer pl = (ncPlayer)findfloat(world, ::entnum, entNum);
+	entity g = spawn();
+	if (!g) {
+		return;
+	}
+
+	g.classname = "warpknife_ghost";
+	g.modelindex = (pl && pl.modelindex) ? pl.modelindex : mdlIdx;
+	if (!g.modelindex) {
+		remove(g);
+		return;
+	}
+
+	if (pl && pl.GetDefBool("model_ground_crouch") && (pl.IsCrouching() || pl.HasVFlags(VFL_SLIDING))) {
+		float standMinZ = pl.m_pmoveVars.GetStandingMins()[2];
+		float crouchMinZ = pl.m_pmoveVars.GetCrouchMins()[2];
+		if (crouchMinZ > standMinZ) {
+			org[2] += (crouchMinZ - standMinZ);
+		}
+	}
+
+	setsize(g, [-32, -32, -48], [32, 32, 48]);
+	setorigin(g, org);
+	g.angles = ang;
+	g.scale = (pl && pl.scale > 0.0f) ? pl.scale : 1.0f;
+	g.skin = pl ? pl.skin : 0;
+	float dashFrame = frameforname(g.modelindex, "Esc_BoostDash_Air_Front");
+	if (dashFrame >= 0) {
+		g.frame = dashFrame;
+		g.frame1time = 0.22f;
+	} else {
+		g.frame = pl ? pl.frame : 3;
+		g.frame1time = pl ? pl.frame1time : 0.0f;
+		if (pl && pl.skeletonindex) {
+			g.skeletonindex = skel_create(g.modelindex);
+			if (g.skeletonindex) {
+				skel_copybones(g.skeletonindex, pl.skeletonindex, 0, 0);
+			}
+		}
+	}
+	g.solid = SOLID_NOT;
+	g.movetype = MOVETYPE_NONE;
+	g.effects = EF_FULLBRIGHT | EF_NOSHADOW;
+	g.drawmask = MASK_ENGINE;
+	g.warpGhostBorn = cltime;
+	g.predraw = HeroActions_WarpknifeGhostDraw;
+}
+
 void HeroActions_WarpknifeClear(entity player) { }
 void HeroActions_WarpknifeFrame(entity player) { }
 void HeroActions_WarpknifePress(entity player) { }
 void HeroActions_WarpknifeRelease(entity player) { }
 #endif
+
+/* Shared prediction uses the authoritative, moving destination. The server
+ * refreshes it each movement step; duration is independent of travel distance. */
+bool
+HeroActions_WarpMove(entity player)
+{
+	ncPlayer pl = (ncPlayer)player;
+	if (pl.m_heroWarpTime <= 0) {
+		pl.m_heroWarpRecovery = max(0, pl.m_heroWarpRecovery - input_timelength);
+		return false;
+	}
+#ifdef SERVER
+	ncPlayer target = (ncPlayer)pl.m_heroWarpTarget;
+	bool valid = false;
+	if (target && !wasfreed(target))
+		valid = target.health > 0 && !target.HasVFlags(VFL_FAKESPEC);
+	if (valid) HeroActions_WarpDestination(pl, target);
+	else pl.m_heroWarpTime = min(pl.m_heroWarpTime, input_timelength);
+#endif
+	pl.m_heroWarpTime = max(0, pl.m_heroWarpTime - input_timelength);
+	float fraction = 1 - pl.m_heroWarpTime / 1.6f;
+	pl.solid = SOLID_NOT;
+	pl.velocity = g_vec_null;
+	pl.flags &= ~FL_ONGROUND;
+	pl.m_stilettoDashAddVel = g_vec_null;
+	pl.m_stilettoAirStallTime = 0;
+	setorigin(pl, pl.m_heroWarpStart + (pl.m_heroWarpDestination - pl.m_heroWarpStart) * fraction);
+	if (pl.m_heroWarpTime <= 0) {
+#ifdef SERVER
+		// A previously safe destination may have become occupied. Fall back to
+		// the launch point if all current target-relative landing points fail.
+		tracebox(pl.origin, pl.mins, pl.maxs, pl.origin, MOVE_NORMAL, pl);
+		if (trace_startsolid || trace_allsolid) setorigin(pl, pl.m_heroWarpStart);
+		pl.m_heroWarpTarget = __NULL__;
+		pl.m_heroWarpNextTime = time + 4.0f;
+		pl.m_heroWarpReloadEnd = pl.m_heroWarpNextTime;
+#endif
+		pl.solid = SOLID_SLIDEBOX;
+		pl.m_heroWarpRecovery = 0.8f;
+	}
+	return true;
+}
 
 void
 HeroActions_HeroToolPress(entity player)
@@ -304,6 +523,24 @@ HeroActions_HeroToolPress(entity player)
 		pl.m_stilettoGrappleActionHeld = 1;
 #endif
 		Archstiletto_AbilityPress(pl);
+		return;
+	}
+
+	/* Juliet's tool mode depends on held movement. Client prediction runs from
+	 * the input frame; the server only gets the reliable cmd (button 11 does
+	 * not reach it), so read the player's last usercmd movement there. */
+	if (tool == "juliet") {
+		vector move = input_movevalues;
+#ifdef SERVER
+		if (pl.m_stilettoGrappleActionHeld) {
+			return;
+		}
+		pl.m_stilettoGrappleActionHeld = 1;
+		if (!g_heroToolFromInputFrame) {
+			move = pl.movement;
+		}
+#endif
+		Juliet_ToolPress(pl, move);
 		return;
 	}
 
@@ -357,6 +594,13 @@ HeroActions_HeroToolRelease(entity player)
 		return;
 	}
 
+	if (tool == "juliet") {
+#ifdef SERVER
+		pl.m_stilettoGrappleActionHeld = 0;
+#endif
+		return;
+	}
+
 #ifdef SERVER
 	if (!pl.m_stilettoGrappleActionHeld) {
 		return;
@@ -380,11 +624,10 @@ HeroActions_ClearMeleeWeapon(entity player)
 
 	pl = (ncPlayer)player;
 #ifdef SERVER
-	if (pl.m_heroMeleeWeapon) {
-		if (!wasfreed(pl.m_heroMeleeWeapon)) {
-			remove(pl.m_heroMeleeWeapon);
-		}
-		pl.m_heroMeleeWeapon = __NULL__;
+	ncWeapon melee = pl.m_heroMeleeWeapon;
+	pl.m_heroMeleeWeapon = __NULL__;
+	if (melee && !wasfreed(melee) && is.Weapon(melee) && melee.owner == pl) {
+		melee.Destroy();
 	}
 #endif
 }
@@ -402,15 +645,16 @@ HeroActions_EnsureMeleeWeapon(entity player)
 
 	pl = (ncPlayer)player;
 #ifdef SERVER
+	meleeDef = pl.GetDefString("hero_tool") == "juliet"
+		? Juliet_MeleeDef(pl) : pl.GetDefString("hero_melee_weapon");
+	/* An empty bank does not destroy a weapon whose delayed hit is pending. */
+	if (!STRING_SET(meleeDef)) return;
 	if (pl.m_heroMeleeWeapon && !wasfreed(pl.m_heroMeleeWeapon)) {
-		return;
+		if (pl.m_heroMeleeWeapon.declclass == meleeDef || pl.m_heroMeleeHolster > 0.0f) return;
+		HeroActions_ClearMeleeWeapon(pl);
 	}
 
 	pl.m_heroMeleeWeapon = __NULL__;
-	meleeDef = pl.GetDefString("hero_melee_weapon");
-	if (!STRING_SET(meleeDef)) {
-		return;
-	}
 
 	w = (ncWeapon)EntityDef_CreateClassname(meleeDef);
 	if (!w) {
@@ -452,6 +696,16 @@ HeroActions_MeleePress(entity player)
 		return;
 	}
 
+	if (pl.m_heroMeleeCooldown > 0.0f) {
+		return;
+	}
+
+	bool julietMelee = pl.GetDefString("hero_tool") == "juliet";
+	meleeDef = julietMelee ? Juliet_MeleeDef(pl) : pl.GetDefString("hero_melee_weapon");
+	if (!STRING_SET(meleeDef)) return;
+	if (julietMelee && (pl.m_timeUntilNextAttack > 0.0f
+	    || pl.m_heroMeleeHolster > 0.0f || (pl.gflags & GF_SEMI_TOGGLED))) return;
+
 #ifdef SERVER
 	/* Idempotent vs cmd + button-10 rising edge in the same beat. */
 	if (time < pl.m_heroMeleeNextTime) {
@@ -466,13 +720,15 @@ HeroActions_MeleePress(entity player)
 	}
 
 	melee._PrimaryAttack();
+	/* PrimaryAttack has no return value; a positive new attack lock confirms
+	 * acceptance. Refused attacks must retain the charge. */
+	if (julietMelee && pl.m_timeUntilNextAttack > 0.0f) Juliet_MeleeConsume(pl);
 #else
 	/* Predict fire lock + gun holster; swing/damage stay server-only. */
 	if (pl.m_timeUntilNextAttack > 0.0f) {
 		return;
 	}
 
-	meleeDef = pl.GetDefString("hero_melee_weapon");
 	if (!STRING_SET(meleeDef)) {
 		return;
 	}
@@ -481,10 +737,16 @@ HeroActions_MeleePress(entity player)
 	if (rate <= 0.0f) {
 		rate = 0.5f;
 	}
+	/* Boss Installs shorten the cooldown; mirrors SetAttackNext and the holster. */
+	rate /= ArchInstall_AttackSpeed(pl);
 
 	pl.m_timeUntilNextAttack = rate;
 	if (!STRING_SET(EntityDef_GetKeyValue(meleeDef, "model_view"))) {
 		pl.m_heroMeleeHolster = rate;
+	}
+	if (julietMelee) {
+		Juliet_MeleeConsume(pl);
+		pl.PlayGesture(frameforname(pl.modelindex, EntityDef_GetKeyValue(meleeDef, "act_attack")), -1);
 	}
 #endif
 }
@@ -503,13 +765,16 @@ HeroActions_InputFrame(entity player, int currentButtons, int previousButtons)
 	}
 
 	pl = (ncPlayer)player;
+	HeroActions_UpdateGuard(pl);
 	toolNow = currentButtons & INPUT_HERO_TOOL;
 	toolPrev = previousButtons & INPUT_HERO_TOOL;
 	meleeNow = currentButtons & INPUT_MELEE;
 	meleePrev = previousButtons & INPUT_MELEE;
 
 	if (toolNow && !toolPrev) {
+		g_heroToolFromInputFrame = true;
 		HeroActions_HeroToolPress(pl);
+		g_heroToolFromInputFrame = false;
 	} else if (!toolNow && toolPrev) {
 		HeroActions_HeroToolRelease(pl);
 	}
@@ -520,58 +785,103 @@ HeroActions_InputFrame(entity player, int currentButtons, int previousButtons)
 
 #ifdef SERVER
 	HeroActions_WarpknifeFrame(pl);
-
-	/* Guard heartbeat expiry: lost -hero_guard cannot stick forever. */
-	if (pl.m_heroGuardHeld && pl.m_heroGuardExpire > 0 && time > pl.m_heroGuardExpire) {
-		HeroActions_SetGuardHeld(pl, false);
-	}
+	ArchInstall_InputFrame(pl, currentButtons, previousButtons);
 #endif
 }
 
 /* ===================== Phase 4+: Guard ===================== */
 
 void
+HeroActions_ClearGuard(entity player)
+{
+    if (!player) return;
+    ncPlayer pl = (ncPlayer)player;
+    pl.m_heroGuardState = HERO_GUARD_OFF;
+#ifdef SERVER
+    pl.m_heroGuardHeld = false;
+    pl.m_heroGuardExpire = 0;
+    pl.m_heroGuardParryEnd = 0;
+    pl.m_heroGuardReleaseEnd = 0;
+#endif
+}
+
+void
+HeroActions_UpdateGuard(entity player)
+{
+#ifdef SERVER
+    if (!player) return;
+    ncPlayer pl = (ncPlayer)player;
+    /* Check before damage and attack gates too, regardless of input ordering. */
+    if ((pl.m_heroGuardHeld && pl.m_heroGuardExpire > 0 && time >= pl.m_heroGuardExpire)
+        || (pl.m_heroGuardState == HERO_GUARD_LINGER && time >= pl.m_heroGuardReleaseEnd)) {
+        HeroActions_ClearGuard(pl);
+    }
+#endif
+}
+
+void
 HeroActions_SetGuardHeld(entity player, bool held)
 {
-	ncPlayer pl;
-
-	if (!player) {
-		return;
-	}
-
-	pl = (ncPlayer)player;
-
+    if (!player) return;
+    ncPlayer pl = (ncPlayer)player;
 #ifdef SERVER
-	/* Dash recovery: no guard start until the cancel burst finishes. */
-	if (held && pl.m_julietDashRecovery > 0.0f) {
-		return;
-	}
+	HeroActions_UpdateGuard(pl);
+	if (held && pl.m_exLaserCastEnd > 0) return;
+	if (held && pl.m_julietDashRecovery > 0.0f) return;
 
-	if (held && !pl.m_heroGuardHeld) {
-		if (pl.m_activeWeapon) {
-			pl.m_activeWeapon.Release();
-		}
-		pl.m_heroGuardHP = pl.m_heroGuardHPMax;
-		/* CSQC store is cmd.qc +hero_guard; putting Juliet_ChargeStore here AVs fteqcc git-6739. */
-		pl.m_julietCharging = 0;
-		pl.m_julietMoveLatch = 0;
-		pl.StopSound(CHAN_WEAPON, true);
-		pl.SendFlags |= PLAYER_STILETTO;
-	}
-
-	pl.m_heroGuardHeld = held;
-	pl.m_heroGuardState = held ? 1 : 0;
-	if (held) {
-		pl.m_heroGuardExpire = time + 1.5;
-	} else {
-		pl.m_heroGuardExpire = 0;
-	}
-
-	if (autocvar_hero_actions_debug) {
-		print(sprintf("[hero_actions] guard=%d player=%d\n",
-			held, num_for_edict(pl)));
-	}
+    if (held) {
+        if (pl.m_heroGuardState == HERO_GUARD_OFF) {
+            /* Six 60-Hz frames from raising guard, not a heartbeat or a
+             * re-press while the previous guard is still lingering. */
+            pl.m_heroGuardParryEnd = time + HERO_GUARD_PARRY_TIME;
+            pl.m_heroGuardState = HERO_GUARD_HELD;
+            if (pl.m_activeWeapon) pl.m_activeWeapon.Release();
+            /* Preserve per-life guard HP and already-fired shot audio. */
+            if (pl.m_julietCharging) pl.StopSound(CHAN_WEAPON, true);
+            pl.m_julietCharging = 0;
+            pl.m_julietMoveLatch = 0;
+            pl.SendFlags |= PLAYER_STILETTO;
+        } else if (pl.m_heroGuardState == HERO_GUARD_LINGER) {
+            pl.m_heroGuardState = HERO_GUARD_HELD;
+        }
+        pl.m_heroGuardHeld = true;
+        pl.m_heroGuardExpire = time + 1.5;
+        pl.m_heroGuardReleaseEnd = 0;
+    } else if (pl.m_heroGuardHeld) {
+        pl.m_heroGuardHeld = false;
+        pl.m_heroGuardExpire = 0;
+        if (pl.m_heroGuardState == HERO_GUARD_PARRIED) {
+            HeroActions_ClearGuard(pl);
+        } else {
+            pl.m_heroGuardState = HERO_GUARD_LINGER;
+            pl.m_heroGuardReleaseEnd = time + HERO_GUARD_RELEASE_TIME;
+        }
+    }
+    /* Repeated release commands must not extend linger. */
+    if (autocvar_hero_actions_debug) {
+        print(sprintf("[hero_actions] guard=%d player=%d hp=%i\n",
+            held, num_for_edict(pl), pl.m_heroGuardHP));
+    }
 #endif
+}
+
+bool
+HeroActions_IsGuardActive(entity player)
+{
+    if (!player) return (false);
+    ncPlayer pl = (ncPlayer)player;
+    HeroActions_UpdateGuard(pl);
+#ifdef CLIENT
+    if (pSeat && pl == pSeat->m_ePlayer) {
+        if (pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC) || pl.m_julietDashRecovery > 0.0f)
+            return (false);
+        if (pSeat->m_iInputHeroGuard) return (true);
+        /* A confirmed perfect parry can release locally at once. Normal
+         * guard follows server state through the active release linger. */
+        return (pl.m_heroGuardState == HERO_GUARD_HELD || pl.m_heroGuardState == HERO_GUARD_LINGER);
+    }
+#endif
+    return (pl.m_heroGuardState != HERO_GUARD_OFF);
 }
 
 bool
@@ -584,7 +894,10 @@ HeroActions_CanAttack(entity player)
 	}
 
 	pl = (ncPlayer)player;
-	if (pl.m_heroGuardState) {
+	/* Dead bodies and temp spectators keep the ncPlayer class, so the
+	 * reliable +hero_tool / hero_melee / hero_guard cmds reach here with
+	 * only is.Player() in front of them. Mirror the RequestSlot gate. */
+	if (pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC)) {
 		return (false);
 	}
 #ifdef SERVER
@@ -593,7 +906,12 @@ HeroActions_CanAttack(entity player)
 	if (pl.movetype == MOVETYPE_NONE) {
 		return (false);
 	}
+	if (pl.m_exLaserCastEnd > 0) return false;
 #endif
+	if (HeroActions_IsGuardActive(pl)) {
+		return (false);
+	}
+	if (pl.m_heroWarpTime > 0 || pl.m_heroWarpRecovery > 0) return false;
 	if (pl.m_julietDashRecovery > 0.0f) {
 		return (false);
 	}
@@ -601,7 +919,7 @@ HeroActions_CanAttack(entity player)
 }
 
 float
-HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage)
+HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage, bool parryable)
 {
 	ncPlayer pl;
 	vector toAtk;
@@ -615,7 +933,7 @@ HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage)
 	}
 
 	pl = (ncPlayer)victim;
-	if (!pl || !pl.m_heroGuardState) {
+	if (!pl || !HeroActions_IsGuardActive(pl)) {
 		return damage;
 	}
 
@@ -634,8 +952,25 @@ HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage)
 	}
 
 #ifdef SERVER
-	/* Guard is a per-raise armor pool. Drive Groove additionally pays 1 pip/HP. */
-	absorb = min((int)floor(damage), pl.m_heroGuardHP);
+	/* Perfect parries absorb the entire hit even with empty guard/Drive pools. */
+	if (parryable && pl.m_heroGuardParryEnd > 0
+		&& time <= pl.m_heroGuardParryEnd) {
+		if (autocvar_hero_actions_debug) {
+			print(sprintf("[hero_actions] perfect parry player=%d damage=%g hp=%i\n",
+				num_for_edict(pl), damage, pl.m_heroGuardHP));
+		}
+		if (pl.m_heroGuardHeld) {
+			pl.m_heroGuardState = HERO_GUARD_PARRIED;
+		} else {
+			/* A tap can parry during linger; success cancels that linger. */
+			HeroActions_ClearGuard(pl);
+		}
+		return 0;
+	}
+
+	/* Block the entire hit for one Guard HP, regardless of damage amount.
+	 * Drive Groove also pays one pip per blocked hit. */
+	absorb = min(1, pl.m_heroGuardHP);
 	if (pl.m_heroGrooveType == HERO_GROOVE_DRIVE) {
 		resourcePips = (int)floor(pl.m_drive / HERO_DRIVE_PIP_COST);
 		absorb = min(absorb, resourcePips);
@@ -646,10 +981,7 @@ HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage)
 
 	if (absorb > 0) {
 		pl.m_heroGuardHP -= absorb;
-		damage -= absorb;
-		if (damage < 0) {
-			damage = 0;
-		}
+		damage = 0;
 
 		if (autocvar_hero_actions_debug) {
 			print(sprintf("[hero_actions] guard absorbed=%i remaining=%i damage=%g\n",
@@ -682,7 +1014,7 @@ HeroActions_InitResources(entity player)
 		dmax = 1000;
 	}
 	if (emax <= 0) {
-		emax = 3;
+		emax = 100;
 	}
 	if (guardMax <= 0) {
 		guardMax = 2;
@@ -692,17 +1024,45 @@ HeroActions_InitResources(entity player)
 	pl.m_exMax = emax;
 	pl.m_heroGuardHPMax = guardMax;
 	pl.m_heroGuardHP = guardMax;
-	if (grooveType == "ex") {
-		pl.m_heroGrooveType = HERO_GROOVE_EX;
-	} else {
+	if (grooveType == "drive") {
 		pl.m_heroGrooveType = HERO_GROOVE_DRIVE;
+	} else if (grooveType == "rage") {
+		pl.m_heroGrooveType = HERO_GROOVE_RAGE;
+	} else {
+		pl.m_heroGrooveType = HERO_GROOVE_EX;
 	}
 	pl.m_drive = 0;
 	pl.m_ex = 0;
+#ifdef SERVER
+	/* Death can be followed by a temporary spectator reset before respawn. */
+	if (pl.m_exDeathAwardPending && pl.m_heroGrooveType == HERO_GROOVE_EX) {
+		pl.m_ex = pl.m_exMax;
+		if (pl.health > 0 && !pl.IsFakeSpectator())
+			pl.m_exDeathAwardPending = false;
+	}
+	if (pl.m_infiniteGroove && cvar("sv_cheats") == 1) {
+		pl.m_drive = pl.m_driveMax;
+		pl.m_ex = pl.m_exMax;
+	}
+#endif
 	pl.m_heroWeaponMode = 0;
 	pl.m_heroMeleeHolster = 0.0f;
-	HeroActions_SetGuardHeld(pl, false);
+	pl.m_heroMeleeCooldown = 0.0f;
+	HeroActions_ClearGuard(pl);
 }
+
+#ifdef SERVER
+void
+HeroActions_FillEXOnDeath(entity player)
+{
+	if (!player) return;
+	ncPlayer pl = (ncPlayer)player;
+	if (pl.m_heroGrooveType != HERO_GROOVE_EX || pl.m_exMax <= 0) return;
+	pl.m_ex = pl.m_exMax;
+	pl.m_exDeathAwardPending = true;
+	pl.SendFlags |= PLAYER_HERO_ACTIONS;
+}
+#endif
 
 /* ===================== Phase 5: Weapon mode ===================== */
 
@@ -753,6 +1113,46 @@ HeroActions_CycleWeaponMode(entity player)
 
 /* ===================== Phase 6: Drive / EX ===================== */
 
+/* World-space origin distance, linear between contact and 300 units. */
+float
+HeroActions_EXRegenRate(float distance)
+{
+	return 1.0f + 2.0f * (1.0f - bound(0.0f, distance / 300.0f, 1.0f));
+}
+
+void
+HeroActions_UpdateGauge(entity player, float delta)
+{
+#ifdef SERVER
+	if (!player || delta <= 0.0f) return;
+	ncPlayer pl = (ncPlayer)player;
+	if (cvar("sv_cheats") != 1) pl.m_infiniteGroove = false;
+	if (pl.m_infiniteGroove) {
+		pl.m_drive = pl.m_driveMax;
+		pl.m_ex = pl.m_exMax;
+		return;
+	}
+	if (!pl._isPlayer || pl.classname == "spectator" || pl.health <= 0 || pl.IsFakeSpectator()
+		|| pl.IsRealSpectator() || pl.m_heroGrooveType != HERO_GROOVE_EX
+		|| pl.m_exMax <= 0 || pl.m_ex >= pl.m_exMax) return;
+
+	float nearest = 300.0f;
+	ncRuleDelegate rules = (ncRuleDelegate)ncRuleDelegate::ActiveInstance();
+	bool teamplay = false;
+	if (rules) teamplay = rules.IsTeamplay();
+	for (entity other = world; (other = next.Player(other));) {
+		if (other == pl || other.classname == "spectator") continue;
+		ncPlayer opponent = (ncPlayer)other;
+		if (opponent.health <= 0 || opponent.IsFakeSpectator() || opponent.IsRealSpectator()) continue;
+		if (teamplay && pl.team == opponent.team) continue;
+		if (!PP_Compatible(pl, opponent)) continue;
+		nearest = min(nearest, vlen(opponent.origin - pl.origin));
+	}
+	pl.m_ex = bound(0.0f, pl.m_ex + HeroActions_EXRegenRate(nearest) * delta, pl.m_exMax);
+#endif
+}
+
+
 void
 HeroActions_AddDrive(entity player, int amount)
 {
@@ -782,6 +1182,7 @@ HeroActions_SpendDrive(entity player, int amount)
 
 	pl = (ncPlayer)player;
 #ifdef SERVER
+	if (pl.m_infiniteGroove && cvar("sv_cheats") == 1) return (true);
 	if (pl.m_drive < amount) {
 		return (false);
 	}
@@ -805,7 +1206,7 @@ HeroActions_AddEX(entity player, int amount)
 #ifdef SERVER
 	pl.m_ex = bound(0, pl.m_ex + amount, pl.m_exMax);
 	if (autocvar_hero_actions_debug) {
-		print(sprintf("[hero_actions] ex=%i/%i\n", pl.m_ex, pl.m_exMax));
+		print(sprintf("[hero_actions] ex=%g/%i\n", pl.m_ex, pl.m_exMax));
 	}
 #endif
 }
@@ -821,6 +1222,7 @@ HeroActions_SpendEX(entity player, int amount)
 
 	pl = (ncPlayer)player;
 #ifdef SERVER
+	if (pl.m_infiniteGroove && cvar("sv_cheats") == 1) return (true);
 	if (pl.m_ex < amount) {
 		return (false);
 	}
@@ -844,19 +1246,50 @@ HeroActions_CanUseAction(entity player, string actionId)
 	if (pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC)) {
 		return (false);
 	}
-	if (pl.m_heroGuardState) {
+	if (HeroActions_IsGuardActive(pl)) {
 		return (false);
 	}
 	if (actionId == "drive_pulse") {
-		return (pl.m_drive >= 200);
+		return (pl.m_heroGrooveType == HERO_GROOVE_DRIVE && pl.m_drive >= 200);
 	}
-	if (actionId == "ex_pulse") {
-		return (pl.m_ex >= 1);
+	if (actionId == "ex_pulse" || actionId == "double_laser") {
+		return (pl.m_heroGrooveType == HERO_GROOVE_EX && pl.m_exMax > 0 && pl.m_ex >= pl.m_exMax);
 	}
 	return (false);
 }
 
 /* ===================== Phase 7: Slot protocol ===================== */
+
+#ifdef SERVER
+/* Announce a committed Groove Action to every client that can see the player. */
+void
+HeroActions_MarkGrooveAction(entity player, int kind)
+{
+	if (!player) return;
+	ncPlayer pl = (ncPlayer)player;
+	pl.m_heroGrooveActionSequence++;
+	pl.m_heroGrooveActionKind = kind;
+	pl.SendFlags |= PLAYER_HERO_ACTIONS;
+}
+
+void
+HeroActions_RequestGrooveRelease(entity player)
+{
+	if (!player) return;
+	ncPlayer pl = (ncPlayer)player;
+	if (!pl._isPlayer || pl.classname == "spectator" || pl.health <= 0
+		|| pl.IsFakeSpectator() || pl.IsRealSpectator()) return;
+	/* The boss's Gauge Action starts Rage Install early instead. */
+	if (ArchInstall_GrooveRelease(pl)) return;
+	/* Shift release is an automatic Groove-Z action only at full charge. */
+	if (pl.m_heroGrooveType == HERO_GROOVE_EX) {
+		if (pl.m_exMax <= 0 || pl.m_ex < pl.m_exMax) return;
+	} else if (pl.m_heroGrooveType == HERO_GROOVE_DRIVE) {
+		if (pl.m_driveMax <= 0 || pl.m_drive < pl.m_driveMax) return;
+	} else return;
+	HeroActions_RequestSlot(pl, 0, "groove");
+}
+#endif
 
 void
 HeroActions_RequestSlot(entity player, int slot, string context)
@@ -910,7 +1343,7 @@ HeroActions_RequestSlot(entity player, int slot, string context)
 	}
 
 	/* Whitelist */
-	if (actionId != "drive_pulse" && actionId != "ex_pulse") {
+	if (actionId != "drive_pulse" && actionId != "ex_pulse" && actionId != "double_laser") {
 		if (autocvar_hero_actions_debug) {
 			print(sprintf("[hero_actions] rejected action '%s'\n", actionId));
 		}
@@ -921,18 +1354,25 @@ HeroActions_RequestSlot(entity player, int slot, string context)
 		return;
 	}
 
+	if (actionId == "double_laser") {
+		HeroDoubleLaser_Fire(pl);
+		return;
+	}
+
 	if (actionId == "drive_pulse") {
 		if (!HeroActions_SpendDrive(pl, 200)) {
 			return;
 		}
 		pl.AddVelocity(anglesToForward(pl.v_angle) * 320);
+		HeroActions_MarkGrooveAction(pl, HERO_GROOVE_ACTION_DRIVE_PULSE);
 	} else if (actionId == "ex_pulse") {
-		if (!HeroActions_SpendEX(pl, 1)) {
+		if (!HeroActions_SpendEX(pl, pl.m_exMax)) {
 			return;
 		}
 		if (pl.health < pl.max_health) {
 			pl.SetHealth(min(pl.max_health, pl.health + 1));
 		}
+		HeroActions_MarkGrooveAction(pl, HERO_GROOVE_ACTION_EX_PULSE);
 	}
 
 	pl.m_heroActionNextTime = now + 0.35;
@@ -969,16 +1409,17 @@ HeroActions_PublishHud(entity player)
 		cvar_set("webcore_hud_ammo_max", "0");
 	}
 	cvar_set("webcore_hud_health", itos(floor(pl.health)));
-	cvar_set("webcore_hud_health_max", itos(floor(pl.max_health)));
+	/* max_health is not networked to CSQC; the server mirrors it in a stat.
+	 * Publishing the local field fought the HUD module over this cvar. */
+	cvar_set("webcore_hud_health_max", itos(floor(getstatf(STAT_USER + 3))));
 	cvar_set("webcore_hud_drive", ftos(pl.m_drive));
 	cvar_set("webcore_hud_drive_max", ftos(pl.m_driveMax));
 	cvar_set("webcore_hud_ex", ftos(pl.m_ex));
 	cvar_set("webcore_hud_ex_max", ftos(pl.m_exMax));
-	cvar_set("webcore_hud_guard", ftos(pl.m_heroGuardState));
+	cvar_set("webcore_hud_guard", ftos(HeroActions_IsGuardActive(pl)));
 	cvar_set("webcore_hud_guard_hp", ftos(pl.m_heroGuardHP));
 	cvar_set("webcore_hud_guard_hp_max", ftos(pl.m_heroGuardHPMax));
 	cvar_set("webcore_hud_groove", ftos(pl.m_heroGrooveType));
 	cvar_set("webcore_hud_mode", ftos(pl.m_heroWeaponMode));
 }
 #endif
-

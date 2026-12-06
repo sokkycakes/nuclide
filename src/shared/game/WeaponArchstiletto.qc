@@ -20,11 +20,6 @@ Archstiletto_AbilityPress(entity playerEnt)
 		return;
 	}
 
-	/* Ground charge only; ignore air holds that aren't wall re-lunges. */
-	if (!(o.flags & FL_ONGROUND)) {
-		return;
-	}
-
 	if (o.m_stilettoLungeCooldown > 0.0f) {
 		return;
 	}
@@ -54,12 +49,6 @@ Archstiletto_AbilityRelease(entity playerEnt)
 
 	o.m_stilettoLungeCharging = 0;
 
-	/* Walked off a ledge mid-charge — cancel, no launch. */
-	if (!(o.flags & FL_ONGROUND)) {
-		o.m_stilettoLungeCharge = 0.0f;
-		return;
-	}
-
 	held = o.m_stilettoLungeCharge;
 	o.m_stilettoLungeCharge = 0.0f;
 
@@ -78,4 +67,7 @@ Archstiletto_AbilityRelease(entity playerEnt)
 	o.m_stilettoLungeSeqStrength = strength;
 	o.m_stilettoLungeCooldown = STILETTO_LUNGE_COOLDOWN;
 	Stiletto_Lunge_RequestLaunch(o, strength);
+	/* Scale the final impulse, not charge fraction (which has a base speed). */
+	if (!(o.flags & FL_ONGROUND))
+		o.m_stilettoLungeLaunch = STILETTO_LUNGE_LAUNCH_AIR;
 }

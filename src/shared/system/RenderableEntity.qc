@@ -46,19 +46,27 @@ void ncRenderableEntity::ReloadVideoResources( void ) {
 	_UpdateGeomset();
 }
 
-void ncRenderableEntity::_UpdateGeomset(void)
+string HeroPlayerSkinData(float modelIndex, int geomset)
 {
 	/* unpack our half bytes */
-	int firstBody = (m_geomsetField & 0x0F);
-	int secondBody = ((m_geomsetField >> 4) & 0x0F);
-	int thirdBody = ((m_geomsetField >> 8) & 0x0F);
-	int fourthBody = ((m_geomsetField >> 12) & 0x0F);
+	int firstBody = (geomset & 0x0F);
+	int secondBody = ((geomset >> 4) & 0x0F);
+	int thirdBody = ((geomset >> 8) & 0x0F);
+	int fourthBody = ((geomset >> 12) & 0x0F);
 
 	//print(sprintf("%i body 0: %i body 1: %i body 2: %i body 3: %i\n", m_geomsetField , firstBody, secondBody, thirdBody, fourthBody));
 
-	setcustomskin(this, "",
-		sprintf("geomset 0 %i\ngeomset 1 %i\ngeomset 2 %i\ngeomset 3 %i\n", firstBody, secondBody, thirdBody, fourthBody)
-	);
+	string skinData = sprintf("geomset 0 %i\ngeomset 1 %i\ngeomset 2 %i\ngeomset 3 %i\n", firstBody, secondBody, thirdBody, fourthBody);
+	/* GoldSrc embeds Collier's skin. Keep its bodygroups and animations while
+	 * supplying baked RGB player-color layers with the original alpha cutouts. */
+	if (modelnameforindex(modelIndex) == "models/player/jennifer2/jennifer2.mdl")
+		skinData = strcat(skinData, "replace common/hlmodel_masked models/player/hero_colors/collier\nreplace common/hlmodel models/player/hero_colors/collier_accessories\n");
+	return skinData;
+}
+
+void ncRenderableEntity::_UpdateGeomset(void)
+{
+	setcustomskin(this, "", HeroPlayerSkinData(modelindex, m_geomsetField));
 }
 #endif
 
@@ -339,7 +347,7 @@ ncRenderableEntity::ReceiveEntity(float flNew, float flChanged)
 
 	if (flChanged & RDENT_CHANGED_SIZE)
 		setsize(this, mins * scale, maxs * scale);
-	if (flChanged & RDENT_CHANGED_BODY)
+	if (flChanged & (RDENT_CHANGED_BODY | RDENT_CHANGED_MODELINDEX))
 		_UpdateGeomset();
 	if (flChanged & RDENT_CHANGED_MODELINDEX) {
 		_ModelChanged();

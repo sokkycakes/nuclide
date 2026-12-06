@@ -63,6 +63,7 @@ entityDef debris_nail
 
 entityDef projectile_nail
 {
+	"guardParry"			"1"
 	"spawnclass"			"ncProjectile"
 	"model"					"progs/spike.mdl"
 	"mins"					"0 0 0"

@@ -1,0 +1,29 @@
+// Shared EX move. Two separate hits; each can be guarded/parried.
+entityDef damage_ex_double_laser
+{
+ "damage" "1"
+ "ignoreHitInvulnerability" "1"
+ "push" "0"
+}
+entityDef projectile_ex_double_laser
+{
+ "spawnclass" "ncEXLaser"
+ "model" "sprites/glow01.spr"
+ "rendermode" "5"
+ "renderamt" "0"
+ "modelscale" "1"
+ "mins" "-2 -2 -2"
+ "maxs" "2 2 2"
+ "velocity" "355.55556"
+ "offset" "0 0 0"
+ "health" "0"
+ "def_damage" "damage_ex_double_laser"
+ "guardParry" "1"
+ "detonate_on_actor" "1"
+ "detonate_on_world" "1"
+ "detonate_on_fuse" "0"
+ "smoke_fly" "ex_double_laser.trail"
+ "model_detonate" "ex_double_laser.hit"
+ "light_color" "0.2 0.6 1"
+ "light_radius" "48"
+}

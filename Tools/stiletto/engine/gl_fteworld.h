@@ -132,6 +132,11 @@ static qboolean QDECL FTEW_Load(model_t *world, void *buffer, size_t size)
             AddPointToBounds(leaf->mins,m->mins,m->maxs);AddPointToBounds(leaf->maxs,m->mins,m->maxs);++leaf;
         }
         BIH_Build(m,leafs,leaf-leafs);BZ_Free(leafs);
+        /* These patches came from the shared map, not live brush edits.
+         * Otherwise sign-on clears the client's already loaded geometry and
+         * streams every triangle back after spawning. Later edits still set
+         * brushesedited through the normal terrain insertion/deletion path. */
+        ((heightmap_t *)m->terrain)->brushesedited=false;
         if(m->mins[0]>m->maxs[0]){VectorClear(m->mins);VectorClear(m->maxs);}
         if(s) m->loadstate=MLS_LOADED;
     }

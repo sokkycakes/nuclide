@@ -10,17 +10,19 @@ from urllib.parse import unquote, urlsplit
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / '_lobby_diag/figma-port'
+OUT = ROOT / os.environ.get('LOBBY_TEST_OUTPUT', 'worldsrc/build/lobby-catalog/webcore')
 spec = importlib.util.spec_from_file_location('webcore_types', ROOT.parent / 'workspace/webcore-fte/Tools/FTE/tests/test_timer_runtime.py')
 t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
-SNAPSHOT = dict(active=True, sessionId='ui-test', revision=1, uiVersion=1, isHost=True,
-    localSeat=0, phase='WAITING', status='Waiting for players', map='envtest', max=16,
+SNAPSHOT = dict(active=True, sessionId='ui-test', revision=1, uiVersion=1, parallelPlayVersion=1, isHost=True,
+    localSeat=0, phase='WAITING', status='Waiting for players', map='duel_alley', max=16,
+    availableMaps=['duel_alley', 'duel_alley.map', 'duel_alley.map.bak', 'duel_test.map', 'arch_nucleus', 'envtest', 'arch_testbed', 'duel_test'],
     roomCode='A41B9C', network='online', canReady=True, canStart=True, canCancel=False,
     canChangeMap=True, canLeave=True, canChat=True, serverTime=1000,
-    settings=dict(ruleset='DUEL', servertype='LISTEN SERVER', timelimit='10', fraglimit='20'),
+    settings=dict(ruleset='DUEL', servertype='LISTEN SERVER', timelimit='10', fraglimit='20', parallel_play='0'),
     players=[dict(seat=0,name='PlayerName',host=True,ready=False,connected=True)])
 
 def main():
+    OUT.mkdir(parents=True, exist_ok=True)
     directory = os.add_dll_directory(str(ROOT))
     lib = c.WinDLL(str(ROOT / 'ftewebcore.dll'))
     get = lib.ftewebcore_get_api; get.argtypes=[c.c_uint32,c.POINTER(t.API)]; get.restype=c.c_int
@@ -33,10 +35,11 @@ def main():
     for path in [ROOT/'base/data/web/hud/assets/fonts/TradeGothicNextLTProBdCn.ttf', ROOT/'base/data/web/ql-menu/assets/standard_07_57.ttf'] + list((ROOT/'base/data/web/lobby-menu/assets/fonts').glob('*.ttf')):
         assert gdi.AddFontResourceExW(str(path),16,None), 'Unable to register ' + path.name
         fonts.append(str(path))
-    buffers=[]; results=[]; messages=[]; actions=[]; errors=[]; paints=[]; sounds=[]
+    buffers=[]; results=[]; messages=[]; actions=[]; errors=[]; paints=[]; sounds=[]; resource_requests=[]
     connection = {'available': True}
     @t.RESOURCE_OPEN
     def resource_open(_u,url,data,size,mime,resource):
+        resource_requests.append(url.decode())
         parts=urlsplit(url.decode()); path=(ROOT/'base'/parts.netloc/unquote(parts.path).lstrip('/')).resolve()
         if ROOT/'base' not in path.parents or not path.is_file(): return 0
         payload=path.read_bytes(); buf=c.create_string_buffer(payload)
@@ -59,7 +62,10 @@ def main():
                 if action.startswith('chat:'):
                     text=bytes.fromhex(action[5:]).decode(); messages.append(dict(id=len(messages)+1,seat=0,name='PlayerName',text=text))
                 elif action.startswith('setmap:'): SNAPSHOT['map']=action[7:]
-                elif action.startswith('setruleset:'): SNAPSHOT['settings']['ruleset']=action[11:]
+                elif action.startswith('setparallel:'): SNAPSHOT['settings']['parallel_play']=action[12:]
+                elif action.startswith('setruleset:'):
+                    SNAPSHOT['settings']['ruleset']=action[11:]
+                    SNAPSHOT['map']={'DUEL':'duel_alley','ARCHSTILETTO':'arch_nucleus','FREEZETAG':''}[action[11:]]
                 elif action in ('ready','unready'):
                     next(p for p in SNAPSHOT['players'] if p['seat']==SNAPSHOT['localSeat'])['ready']=action=='ready'
                 SNAPSHOT['revision']+=1
@@ -109,7 +115,10 @@ def main():
         pump(1); focus(view,1)
         js("window.addEventListener('error',function(e){fte_query('error:'+e.message);});")
         assert value("!!document.getElementById('BtnLobbyOptions')"), 'Bundle did not mount'
-        assert value("document.getElementById('ImgLevelImage').textContent")=='Env Test'
+        assert value("document.getElementById('ImgLevelImage').textContent")=='Alley'
+        thumbnail=value("(function(){var e=document.getElementById('MapThumbnail');return e ? {src:e.src.slice(0,70),width:e.naturalWidth,complete:e.complete} : null})()")
+        assert thumbnail['width']==1044, ('Exported overview thumbnail did not decode',thumbnail,resource_requests)
+        assert value("document.querySelector('.map-thumbnail').classList.contains('is-loaded')"), 'Decoded thumbnail must be visible'
         assert value("document.activeElement.id")=='BtnLobbyOptions', 'Initial keyboard focus missing'
         assert not sounds, 'Initial focus should be silent'
         bar=value("(function(){var e=document.getElementById('LobbyFocusBar'),r=e.getBoundingClientRect(),c=getComputedStyle(e);return [r.x,r.y,r.width,r.height,c.backgroundColor,c.transitionDuration]})()")
@@ -119,6 +128,22 @@ def main():
         assert panel[:4]==[39,14,544,693] and 'linear-gradient' in panel[4] and '4.8077%' in panel[4] and '95%' in panel[4], panel
         assert value("document.getElementById('BgPanel').previousElementSibling===null"), 'Background panel must paint behind lobby content'
         assert value("document.querySelector('.leave-hint img').naturalWidth > 0"), 'Figma Escape asset did not decode'
+        before_hover_sounds = len(sounds)
+        move(view, 100, 288); pump(.05)
+        entered_ruleset_sounds = len(sounds)
+        for x in range(101, 181):
+            move(view, x, 288)
+        pump(.1)
+        assert entered_ruleset_sounds == before_hover_sounds + 1, ('Ruleset rollover should play once on entry', sounds[before_hover_sounds:])
+        assert len(sounds) == entered_ruleset_sounds, ('Ruleset rollover repeated while moving inside the same button', sounds[before_hover_sounds:])
+        for control, y in [('BtnLobbyOptions', 264), ('BtnChangeRuleset', 288)]:
+            before = len(sounds)
+            move(view, 80, y); pump(.05)
+            assert len(sounds) == before + 1, (control, 'Entry must play once', sounds[before:])
+            for x in range(81, 301):
+                move(view, x, y); pump(.005)
+            assert len(sounds) == before + 1, (control, 'Movement within a row must remain silent', sounds[before:])
+            assert value('document.activeElement.id') == control
         capture('lobby-webcore-960')
         connection['available'] = False; pump(.6)
         assert value("document.getElementById('StatusLine').textContent")==''
@@ -137,10 +162,30 @@ def main():
         assert value("Math.round(document.getElementById('LobbyFocusBar').getBoundingClientRect().y)")==276
         assert value("document.getElementById('BtnChangeRuleset').classList.contains('is-selected')")
         click('#RulesetChoices .choice:nth-child(2)'); pump(.4)
-        assert SNAPSHOT['settings']['ruleset']=='DEATHMATCH'
+        assert SNAPSHOT['settings']['ruleset']=='ARCHSTILETTO'
+        assert value("!document.querySelector('.map-thumbnail.is-loaded')"), 'Missing thumbnail should retain the placeholder without a stale Alley image'
         assert value("!document.getElementById('view-settings')")
-        click('#BtnChangeMap'); click('[data-map="lean"]'); pump(.4)
-        assert SNAPSHOT['map']=='lean'
+        click('#BtnChangeMap')
+        assert value("Array.from(document.querySelectorAll('[data-map]')).map(b=>b.dataset.map)")==['arch_nucleus']
+        click('[data-map="arch_nucleus"]'); pump(.4)
+        assert SNAPSHOT['map']=='arch_nucleus'
+        click('#BtnChangeRuleset')
+        assert value("Array.from(document.querySelectorAll('#RulesetChoices .choice')).map(b=>b.textContent)")==['Duel','Archstiletto','Freeze Tag']
+        click('#RulesetChoices .choice:nth-child(3)'); pump(.4)
+        click('#BtnChangeMap')
+        assert value("document.querySelectorAll('[data-map]').length")==0
+        assert 'No eligible maps installed for Freeze Tag' in value("document.getElementById('MapChoices').textContent")
+        click('#BtnSettingsBack'); click('#BtnChangeRuleset'); click('#RulesetChoices .choice:nth-child(1)'); pump(.4)
+        click('#BtnChangeMap')
+        assert value("Array.from(document.querySelectorAll('[data-map]')).map(b=>b.dataset.map)")==['duel_alley','duel_alley.map']
+        assert value("document.querySelector('[data-map=\"duel_alley.map\"]').textContent")=='Alley (.map)'
+        click('[data-map="duel_alley.map"]'); pump(.4)
+        assert SNAPSHOT['map']=='duel_alley.map'
+        assert actions[-1]=='setmap:duel_alley.map'
+        assert value("document.getElementById('MapThumbnail').naturalWidth")==1044, 'Raw-map variant should share its overview thumbnail'
+        click('#BtnChangeMap')
+        click('[data-map="duel_alley"]'); pump(.4)
+        assert value("document.querySelector('.map-thumbnail').classList.contains('is-loaded')"), 'Thumbnail must recover after changing maps'
         js("document.getElementById('BtnChangeMap').focus()")
         key(133)
         assert value("document.activeElement.id")=='BtnServerType', 'ArrowDown should move within the lobby list'
@@ -153,7 +198,20 @@ def main():
         SNAPSHOT['canChangeMap']=False; SNAPSHOT['revision']+=1; pump(.4)
         assert value("document.activeElement.id")=='BtnLobbyOptions', 'Focus must leave a setting when it becomes disabled'
         SNAPSHOT['canChangeMap']=True; SNAPSHOT['revision']+=1; pump(.4)
-        click('#BtnLobbyOptions'); click('#TimeLimit')
+        click('#BtnLobbyOptions')
+        assert value("document.getElementById('ParallelPlay').getAttribute('aria-checked')")=='false'
+        click('#ParallelPlay'); pump(.4)
+        assert SNAPSHOT['settings']['parallel_play']=='1' and actions[-1]=='setparallel:1'
+        assert value("document.getElementById('ParallelPlay').getAttribute('aria-checked')")=='true'
+        capture('parallel-play-settings')
+        click('#ParallelPlay'); pump(.4)
+        assert SNAPSHOT['settings']['parallel_play']=='0' and actions[-1]=='setparallel:0'
+        SNAPSHOT['parallelPlayVersion']=0; SNAPSHOT['revision']+=1; pump(.4)
+        assert value("document.getElementById('ParallelPlay').disabled"), 'Old engine must not offer an unwired toggle'
+        SNAPSHOT['parallelPlayVersion']=1; SNAPSHOT['settings']['ruleset']='ARCHSTILETTO'; SNAPSHOT['revision']+=1; pump(.4)
+        assert value("document.getElementById('ParallelPlay').disabled"), 'Parallel Play currently requires Duel'
+        SNAPSHOT['settings']['ruleset']='DUEL'; SNAPSHOT['revision']+=1; pump(.4)
+        click('#TimeLimit')
         key(27); assert value("!document.getElementById('view-settings')")
         assert sounds[-1]=='misc/menu3', 'Escape should play the title menu back sound'
         click('#BtnLeaveLobby')

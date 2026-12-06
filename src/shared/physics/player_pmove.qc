@@ -463,7 +463,7 @@ ncPlayer::Physics_MaxSpeed(void)
 			/* While sliding we want to maintain momentum, not cap to
 			 * crouch speed. Use current horizontal speed as the cap. */
 			float slideSpeed = Slide_HorizSpeed(this);
-			wishSpeed = max(slideSpeed, crouchSpeed);
+			wishSpeed = (m_stilettoBackstabSlowTime > 0 || m_julietOrbInside > 0) ? walkSpeed : max(slideSpeed, crouchSpeed);
 		} else {
 			wishSpeed = crouchSpeed;
 		}
@@ -473,7 +473,8 @@ ncPlayer::Physics_MaxSpeed(void)
 		wishSpeed = walkSpeed;
 	}
 
-	return wishSpeed * speedMod;
+	/* Rage Install (arch_install.qc) raises the boss's ground speed. */
+	return wishSpeed * speedMod * ArchInstall_MoveScale(this) * (m_stilettoBackstabSlowTime > 0.0f ? 0.3f : (m_julietOrbInside > 0.0f ? 0.75f : 1.0f));
 }
 
 void
@@ -502,7 +503,7 @@ ncPlayer::Physics_InputPreMove(void)
 			canMove = false;
 	}
 
-	if (m_nuclideFlags & VFL_FROZEN || movetype == MOVETYPE_NONE) {
+	if (m_nuclideFlags & (VFL_FROZEN | VFL_WARP_CLING) || movetype == MOVETYPE_NONE) {
 		canMove = false;
 	}
 
@@ -582,6 +583,7 @@ ncPlayer::Physics_InputPostMove(void)
 	m_timeUntilReloaded = max(0, m_timeUntilReloaded - input_timelength);
 	m_timeUntilNextIdle = max(0, m_timeUntilNextIdle - input_timelength);
 	m_heroMeleeHolster = max(0, m_heroMeleeHolster - input_timelength);
+	m_heroMeleeCooldown = max(0, m_heroMeleeCooldown - input_timelength);
 	m_weaponAnimTime += input_timelength;
 
 	Physics_InputSprint();
@@ -622,6 +624,28 @@ ncPlayer::Physics_InputPostMove(void)
 void
 ncPlayer::Physics_Run(void)
 {
+	/* Check before hero movement, weapon processing and saved-input actions.
+	 * The flag is predicted/networked with PLAYER_FLAGS on both VMs. */
+	if (HasVFlags(VFL_INCAPACITATED)) {
+		velocity = g_vec_null;
+		input_movevalues = g_vec_null;
+		input_buttons = 0;
+		impulse = 0;
+		return;
+	}
+#ifdef CLIENT
+	/* Entity arrival order is not guaranteed. Wait for global movement settings
+	 * instead of writing gravity into world or a recycled network edict. */
+	if (!g_pmoveVars || wasfreed(g_pmoveVars) || g_pmoveVars.classname != "ncPMoveVars")
+		return;
+#endif
+	/* Archstiletto: challengers are not solid to each other. */
+	ArchChallengers_UpdateCollision(this);
+	if (HeroActions_WarpMove(this)) {
+		Stiletto_Combat_PostMove(this);
+		Physics_InputPostMove();
+		return;
+	}
 	float flFallVel = (flags & FL_ONGROUND) ? 0 : -velocity[2];
 	float flBaseVel =  m_pmoveBaseVelocity[2];
 	bool wasOnGround = (flags & FL_ONGROUND) ? true : false;
@@ -633,6 +657,8 @@ ncPlayer::Physics_Run(void)
 	if (m_goombaFallSpeed < 0.0f) {
 		m_goombaFallSpeed = 0.0f;
 	}
+
+	Juliet_MeleeLockMovement(this);
 
 	saved_input_movevalues = input_movevalues;
 	saved_input_buttons = input_buttons;
@@ -660,6 +686,7 @@ ncPlayer::Physics_Run(void)
 
 #ifdef SERVER
 	Stiletto_Server_GrappleRecharge(this);
+	Stiletto_Combat_UpdateOrbOverlap(this);
 #endif
 
 	sprintFail = ((input_buttons & INPUT_CROUCH) || (input_buttons & INPUT_PRONE)) ? true : false;
@@ -690,6 +717,8 @@ ncPlayer::Physics_Run(void)
 
 	/* Arch lunge: charge slow + pending look-vector impulse */
 	Stiletto_Lunge_PreMove(this);
+	/* Boss piledrive: hold, hop and forced plunge while carrying someone */
+	ArchSlam_PreMove(this);
 
 	/* a fully-stunned hero can't air-dodge or wall-jump out of the punish.
 	 * Jump now drives both: dash/stall fire only off a wall, the wall jump only
@@ -700,6 +729,8 @@ ncPlayer::Physics_Run(void)
 		Stiletto_PmGunjumpAir(this, saved_input_buttons, saved_input_movevalues);
 		Stiletto_WallJump(this, saved_input_buttons);
 	}
+
+	Stiletto_Backstab_ClampSpeed(this);
 
 	/* handle footsteps */
 	Footsteps_Update();
@@ -718,7 +749,12 @@ ncPlayer::Physics_Run(void)
 	 * step uses near-zero friction while sliding. */
 	Slide_OnPhysicsStart(this);
 
-	{
+	if ((m_nuclideFlags & VFL_WARP_CLING) && m_stilettoAirStallTime > 0.0f) {
+		/* Smash-style warpknife wall cling: stay completely pinned to the wall
+		 * with zero gravity drift until the cling timer expires. */
+		velocity = g_vec_null;
+		flags &= ~FL_ONGROUND;
+	} else {
 		float savedWorldGrav = g_pmoveVars.g_gravity;
 
 		if (m_pmoveVars && m_pmoveVars.pm_gravity > 0.0f) {
@@ -731,6 +767,9 @@ ncPlayer::Physics_Run(void)
 		}
 		g_pmoveVars.g_gravity = savedWorldGrav;
 	}
+
+	/* Apply authored melee travel before checking landings and wall contact. */
+	Juliet_MeleeRootMove(this);
 
 	/* Slide post-physics: apply slope projection or flat-ground drag. */
 	Slide_ApplyGravityProjection(this);
@@ -778,6 +817,7 @@ ncPlayer::Physics_Run(void)
 	/* tool punish: start the landing stun, expire it, run OOC regen (server) */
 	Stiletto_Combat_PostMove(this);
 	Stiletto_Lunge_PostMove(this);
+	ArchSlam_PostMove(this);
 
 	gravity = stilettoGravSave;
 

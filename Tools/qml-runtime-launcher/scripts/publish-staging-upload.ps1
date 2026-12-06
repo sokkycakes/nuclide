@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Generate and upload the Nuclide updater staging drop to copyparty.
+  Generate and upload the Nuclide updater staging drop to the download server.
 #>
 [CmdletBinding()]
 param(
@@ -10,17 +10,30 @@ param(
     [string]$OutputDirectory,
     [string]$PreviousManifest,
     [string[]]$AdditionalFiles,
-    [string]$StagingBaseUrl = "https://yhost.heartheartheart.xyz/copyparty/stilettoplaytestbuilds/staging",
+    [string]$StagingBaseUrl = "https://downloads.heartheartheart.xyz/stilettoplaytestbuilds/staging",
     [string]$DropRoot,
     [switch]$SkipSync,
-    [string]$LauncherRoot
+    [string]$LauncherRoot,
+    [switch]$UpdaterOnly,
+    [string]$UpdaterArchive,
+    [string]$ArchiveBaseUrl,
+    [string]$SevenZip = 'C:/Program Files/7-Zip/7z.exe'
 )
 
-$CopypartyCredential = $env:COPYPARTY_PW
 $ErrorActionPreference = "Stop"
-
-if ([string]::IsNullOrWhiteSpace($CopypartyCredential) -or $CopypartyCredential -eq "REPLACE_ME") {
-    throw "Set env COPYPARTY_PW before publishing."
+. (Join-Path $PSScriptRoot '../../download-server/sftp.ps1')
+. (Join-Path $PSScriptRoot 'updater-package.ps1')
+$projectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+if (-not $LauncherRoot) { $LauncherRoot = $projectRoot }
+if ([IO.Path]::GetFullPath($LauncherRoot).TrimEnd('\', '/') -eq $projectRoot) {
+    & (Join-Path $PSScriptRoot 'build-updater.ps1') | Out-Host
+    if (-not $UpdaterArchive) { $UpdaterArchive = Join-Path $projectRoot 'updater.7z' }
+}
+$manifestUrl = $StagingBaseUrl.TrimEnd('/') + '/manifest.json'
+$updaterFiles = @(Get-UpdaterPayloadFiles -LauncherRoot $LauncherRoot -ManifestUrl $manifestUrl)
+if ($UpdaterArchive) {
+    if (-not $ArchiveBaseUrl) { $ArchiveBaseUrl = $StagingBaseUrl.TrimEnd('/') -replace '/staging$', '' }
+    Update-UpdaterArchive -ArchivePath $UpdaterArchive -LauncherRoot $LauncherRoot -ManifestUrl $manifestUrl -SevenZip $SevenZip
 }
 
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
@@ -47,7 +60,41 @@ if (Test-Path $manifestPath -PathType Leaf) {
     $manifestWriteTimeUtc = (Get-Item $manifestPath).LastWriteTimeUtc
 }
 
-& (Join-Path $PSScriptRoot "publish-staging.ps1") @publishArgs
+if ($UpdaterOnly) {
+    # An updater release must retain the public gameplay inventory and payloads.
+    $manifest = Get-DownloadServerManifest -BaseUrl $StagingBaseUrl
+    if (-not $manifest.version -or -not $manifest.files.Count) { throw 'The public manifest is incomplete.' }
+    if (-not $Version) { $Version = (Get-Date).ToString('yyyy.MMdd.HHmm') }
+    if ($Version -eq $manifest.version) { throw 'An updater release needs a new version so existing installs offer Update.' }
+    $manifest.version = $Version
+    $manifest.notes = if ($Notes) { $Notes } else { 'Updater fixes; gameplay files unchanged.' }
+    $manifest.files = @($manifest.files | Where-Object { $_.path -notin $updaterFiles.path }) + @(
+        $updaterFiles | ForEach-Object {
+            [ordered]@{
+                path = $_.path
+                url = $StagingBaseUrl.TrimEnd('/') + '/' + $_.path + '?mime=application/octet-stream'
+                sha256 = (Get-FileHash -LiteralPath $_.source -Algorithm SHA256).Hash.ToLowerInvariant()
+                size = (Get-Item -LiteralPath $_.source).Length
+            }
+        }
+    )
+    [void][IO.Directory]::CreateDirectory($out)
+    foreach ($entry in $updaterFiles) {
+        $destination = Join-Path $out $entry.path
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))
+        if ([IO.Path]::GetFullPath($entry.source) -eq [IO.Path]::GetFullPath($destination)) { throw 'OutputDirectory overlaps the updater source.' }
+        Copy-Item -LiteralPath $entry.source -Destination $destination -Force
+    }
+    $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+    Set-Content -LiteralPath (Join-Path $out 'version.txt') -Value $Version -Encoding ascii
+} else {
+    & (Join-Path $PSScriptRoot "publish-staging.ps1") @publishArgs
+}
+
+# Refresh the public installer even when the gameplay manifest has no changes.
+if ($UpdaterArchive) {
+    Send-DownloadServerFiles -Files @([pscustomobject]@{Source=$UpdaterArchive;Path='updater.7z'}) -BaseUrl $ArchiveBaseUrl
+}
 
 if (-not (Test-Path $manifestPath -PathType Leaf)) {
     Write-Host "Nothing changed — generate returned without writing a drop."
@@ -61,52 +108,22 @@ if ($manifestExisted) {
     }
 }
 
-function ConvertTo-EncodedRelativePath([string]$Path) {
-    return (($Path -split '[\\/]') | ForEach-Object { [Uri]::EscapeDataString($_) }) -join "/"
+$payloadFiles = if ($UpdaterOnly) {
+    @($updaterFiles | ForEach-Object { Get-Item -LiteralPath (Join-Path $out $_.path) }) +
+        @(Get-Item -LiteralPath (Join-Path $out 'version.txt'))
+} else {
+    Get-ChildItem -LiteralPath $out -File -Recurse |
+        Where-Object { $_.FullName -ne $manifestPath } | Sort-Object FullName
 }
-
-function Send-CopypartyFile([IO.FileInfo]$File) {
-    $relative = $File.FullName.Substring($out.Length).TrimStart("\", "/")
-    $url = $StagingBaseUrl.TrimEnd("/") + "/" + (ConvertTo-EncodedRelativePath $relative)
-    Write-Host "  uploading $relative"
-
-    $request = [Net.HttpWebRequest]::CreateHttp($url)
-    $request.Method = "PUT"
-    $request.Headers.Add("PW", $CopypartyCredential)
-    $request.Headers.Add("Replace", "1")
-    $request.ContentType = "application/octet-stream"
-    $request.ContentLength = $File.Length
-    $request.AllowWriteStreamBuffering = $false
-
-    $source = $File.OpenRead()
-    try {
-        $target = $request.GetRequestStream()
-        try { $source.CopyTo($target) } finally { $target.Dispose() }
-    } finally {
-        $source.Dispose()
+$uploads = @($payloadFiles | ForEach-Object {
+    [PSCustomObject]@{
+        Source = $_.FullName
+        Path = $_.FullName.Substring($out.Length).TrimStart('\', '/').Replace('\', '/')
     }
-
-    try {
-        $response = [Net.HttpWebResponse]$request.GetResponse()
-        try {
-            if ([int]$response.StatusCode -lt 200 -or [int]$response.StatusCode -ge 300) {
-                throw "HTTP $([int]$response.StatusCode) $($response.StatusDescription)"
-            }
-        } finally { $response.Dispose() }
-    } catch [Net.WebException] {
-        $status = if ($_.Exception.Response) {
-            $r = [Net.HttpWebResponse]$_.Exception.Response
-            try { "HTTP $([int]$r.StatusCode) $($r.StatusDescription)" } finally { $r.Dispose() }
-        } else {
-            $_.Exception.Message
-        }
-        throw "Upload failed for '$relative': $status"
-    }
-}
-
-$payloadFiles = Get-ChildItem -File -Recurse $out | Where-Object { $_.FullName -ne $manifestPath }
-foreach ($file in $payloadFiles) { Send-CopypartyFile $file }
-Send-CopypartyFile (Get-Item $manifestPath)
+})
+# Publish the manifest only once all payloads have transferred and been renamed.
+$uploads += [PSCustomObject]@{ Source = $manifestPath; Path = 'manifest.json' }
+Send-DownloadServerFiles -Files $uploads -BaseUrl $StagingBaseUrl
 
 Write-Host ""
 Write-Host "Published staging version to:"

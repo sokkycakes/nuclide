@@ -1125,6 +1125,7 @@ ncMonster::AttackMelee(void)
 
 		ncDict damageDecl = spawn(ncDict);
 		damageDecl.AddKey("damage", GetSubDefString(m_defMelee, "damage"));
+		damageDecl.AddKey("guardParry", "1");
 		targetEnt.Damage(this, this, damageDecl, 1.0, vectorNormalize(angles), trace_endpos);
 		remove(damageDecl);
 

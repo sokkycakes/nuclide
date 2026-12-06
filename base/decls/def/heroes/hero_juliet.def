@@ -1,8 +1,10 @@
 // Juliet -- 4 HP zoner. Smash Dark Samus IQM (own anim set; not alice2-family).
-// Charge gun is QC on ncPlayer. hero_tool none so she does not inherit grapple.
+// Charge gun is QC on ncPlayer. hero_tool juliet: ability banks the gun charge
+// (Juliet_ChargeBank) for her signature tool; it does not inherit grapple.
 entityDef hero_juliet
 {
 	"inherit"				"hero_base"
+	"snd_death"				"Player.JulietDeath"
 
 	"model"					"models/player/damus.iqm"
 	/* Visual size is baked into the IQM (export Scale 4.0). Player ents do not
@@ -38,7 +40,10 @@ entityDef hero_juliet
 	/* Upward velocity on 2nd jump; default pm_jumpheight is ~265. */
 	"stiletto_double_jump_height"	"300"
 
-	"hero_tool"				"none"
+	"hero_tool"				"juliet"
+	"hero_melee_weapon"		"hero_juliet_psycho_knife"
+	"hero_melee_weapon_stage3" "hero_juliet_psycho_blade"
+	"fullBodyGestures"		"1"
 
 	"pm_gravity"			"560"
 }

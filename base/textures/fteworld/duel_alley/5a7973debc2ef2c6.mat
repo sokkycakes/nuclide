@@ -1,0 +1,12 @@
+{
+ surfaceparm trans
+ surfaceparm nonsolid
+ program defaultwall#VERTEXLIT#MASK=0.5#MASKLT
+ diffusemap textures/measure/ladder.tga
+ {
+  map $diffuse
+  rgbgen vertex
+  alphaFunc GE128
+  depthWrite
+ }
+}

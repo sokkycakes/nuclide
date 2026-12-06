@@ -18,6 +18,30 @@ static entityDef_t g_entDefTable[ENTITYDEF_MAX];
 static int g_entDefCount;
 static string g_entDefInclude;
 
+/* class:key -> value cache for EntityDef_GetKeyValue(). Every uncached lookup
+   re-tokenizes the def (and its inheritance chain) and allocates one temp
+   string per argv() call; hot callers (pmove, weapons, arena UI, bots) turned
+   that into thousands of temp strings per frame, which drove the QC garbage
+   collector into main-thread stalls. Values are copied engine-side. */
+static hashtable g_entDefKVCache;
+/* Network IDs are stable until another definition file is read. */
+static hashtable g_entDefNetNameCache;
+#define ENTDEF_KV_MISSING "<entdef:missing>"
+#define ENTDEF_KV_EMPTY "<entdef:empty>"
+
+static void
+EntityDef_InvalidateKVCache(void)
+{
+	if (g_entDefKVCache) {
+		hash_destroytab(g_entDefKVCache);
+		g_entDefKVCache = 0;
+	}
+	if (g_entDefNetNameCache) {
+		hash_destroytab(g_entDefNetNameCache);
+		g_entDefNetNameCache = 0;
+	}
+}
+
 #ifdef SERVER
 static string g_lastSpawnData;
 #endif
@@ -41,6 +65,9 @@ EntityDef_ReadFile(string filePath)
 	currentDef.eventList = "";
 	currentDef.inheritID = -1i;
 	currentDef.precacheDone = 0;
+
+	/* defs are changing; cached lookups (including misses) are stale */
+	EntityDef_InvalidateKVCache();
 
 	/* bounds check */
 	if (g_entDefCount >= ENTITYDEF_MAX) {
@@ -279,6 +306,8 @@ EntityDef_GetKeyValue(string className, string keyName)
 {
 	float spawnWords = 0;
 	string inheritKeys = __NULL__;
+	string cacheKey;
+	string cached;
 
 	static string lastClass, lastKey, lastResult;
 
@@ -293,6 +322,19 @@ EntityDef_GetKeyValue(string className, string keyName)
 
 	if (autocvar_entityDef_profile) {
 		breakpoint();
+	}
+
+	/* full cache: two temp strings (key + result) instead of one per token */
+	if (!g_entDefKVCache) {
+		g_entDefKVCache = hash_createtab(4096, EV_STRING);
+	}
+	cacheKey = strcat(className, "|", keyName);
+	cached = hash_get(g_entDefKVCache, cacheKey, ENTDEF_KV_MISSING);
+	if (cached != ENTDEF_KV_MISSING) {
+		lastClass = className;
+		lastKey = keyName;
+		lastResult = (cached == ENTDEF_KV_EMPTY) ? "" : cached;
+		return (lastResult);
 	}
 
 	/* loop through all defs */
@@ -313,6 +355,7 @@ EntityDef_GetKeyValue(string className, string keyName)
 						lastClass = className;
 						lastKey = keyName;
 						lastResult = argv(c+1);
+						hash_add(g_entDefKVCache, cacheKey, STRING_SET(lastResult) ? lastResult : ENTDEF_KV_EMPTY, EV_STRING);
 						return (lastResult);
 					}
 				}
@@ -327,6 +370,11 @@ EntityDef_GetKeyValue(string className, string keyName)
 		}
 	}
 
+	/* remember misses too: hot callers probe optional keys every time */
+	hash_add(g_entDefKVCache, cacheKey, ENTDEF_KV_EMPTY, EV_STRING);
+	lastClass = className;
+	lastKey = keyName;
+	lastResult = "";
 	return "";
 }
 
@@ -750,14 +798,23 @@ EntityDef_IDFromName(string defName)
 string
 EntityDef_NameFromNetID(int defNum)
 {
+	string key = itos(defNum);
+	if (!g_entDefNetNameCache)
+		g_entDefNetNameCache = hash_createtab(512, EV_STRING);
+	string cached = hash_get(g_entDefNetNameCache, key, ENTDEF_KV_MISSING);
+	if (cached != ENTDEF_KV_MISSING)
+		return cached == ENTDEF_KV_EMPTY ? "" : cached;
+
 	for (int i = 0i; i < g_entDefCount; i++) {
 		int checkSum = ourCRC(g_entDefTable[i].entClass);
 
 		if (checkSum == defNum) {
+			hash_add(g_entDefNetNameCache, key, g_entDefTable[i].entClass);
 			return (g_entDefTable[i].entClass);
 		}
 	}
 
+	hash_add(g_entDefNetNameCache, key, ENTDEF_KV_EMPTY);
 	return "";
 }
 

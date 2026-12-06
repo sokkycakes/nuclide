@@ -11,6 +11,10 @@ target_compile_definitions(apply_path_test PRIVATE UNICODE _UNICODE WIN32_LEAN_A
 target_link_libraries(apply_path_test PRIVATE user32)
 
 if(MSVC)
+    # The bootstrap runs before the private Qt runtime can be loaded.
+    # Keep its C runtime inside the executable so a clean PC can start it.
+    set_property(TARGET NuclideLauncher apply_path_test PROPERTY
+        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     target_compile_options(NuclideLauncher PRIVATE /W4 /permissive-)
 else()
     target_compile_options(NuclideLauncher PRIVATE -Wall -Wextra -Wpedantic)

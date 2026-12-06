@@ -1,0 +1,19 @@
+// Internal arena elevation, never registered in the selectable hero roster.
+// Inherits Arch's current axe, pommel strike, lunge and animation setup.
+entityDef hero_archstiletto_boss
+{
+	"inherit" "hero_archstiletto"
+	"health" "100"
+	"max_health" "100"
+	"stiletto_arch_boss" "1"
+	// Installs (arch_install.qc): the EX bar is a damage-fed Rage meter.
+	"groove_type" "rage"
+	"modelscale" "1.2"
+	"model" "models/player/archstiletto_boss.iqm"
+
+	// Same pace as Vagrant: always at roster sprint speed, no sprint
+	// (CanSprint() is false when runspeed is 0). The roster Archstiletto
+	// keeps the hero_base defaults.
+	"pm_walkspeed" "400"
+	"pm_runspeed" "0"
+}

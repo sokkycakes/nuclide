@@ -87,6 +87,12 @@ ncSpectator::IsFakeSpectator(void)
 void
 ncSpectator::ProcessInput(void)
 {
+#ifdef CLIENT
+	/* Other arenas are intentionally absent from CSQC. Only the server can
+	 * cycle the complete roster; predicting against visible entities skips
+	 * targets and can replace the authoritative selection. */
+	if (serverinfo.GetInteger("parallel_play")) return;
+#endif
 	if (input_buttons & INPUT_PRIMARY) {
 		InputMode();
 	} else if (input_buttons & INPUT_SECONDARY) {
@@ -131,6 +137,9 @@ ncSpectator::WarpToTarget(void)
 	if (!IsValidChaseTarget(b))
 		return;
 
+#ifdef SERVER
+	PP_UpdateSpectatorView(this);
+#endif
 	setorigin(this, b.origin);
 }
 
@@ -375,7 +384,7 @@ ncSpectator::ReceiveEntity(float new, float flChanged)
 		 * of rolling back, because we'll apply the new server-verified values
 		 * right after anyway. */
 		/* FIXME: splitscreen */
-		if (entnum == player_localentnum) {
+		if (entnum == player_localnum + 1) {
 			CSQC_UpdateSeat();
 			pSeat = &g_seats[(int)getproperty(VF_ACTIVESEAT)];
 
@@ -731,6 +740,9 @@ ncSpectator::SpectatorTrackPlayer(void)
 		/* if the ent is dead... or not available in this current frame
 		   just warp to the last 'good' one */
 		if (b) {
+#ifdef SERVER
+			PP_UpdateSpectatorView(this);
+#endif
 			setorigin(this, b.origin);
 			spec_org = b.origin;
 		} else {

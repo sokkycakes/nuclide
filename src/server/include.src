@@ -15,6 +15,7 @@ entry.qc
 Schedule.qc
 AddonDelegate.qc
 MapDelegate.qc
+ParallelPlay.qc
 SessionManager.qc
 CaptureItem.qc
 CapturePoint.qc

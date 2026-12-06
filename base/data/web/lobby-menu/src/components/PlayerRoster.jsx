@@ -16,6 +16,9 @@ export function PlayerRoster({ snapshot: s, onCopy, onReady }) {
       {s.players.map(p => <div className="player-slot" role="listitem" key={p.seat}>
         <Button className={'nameplate ' + (p.ready ? 'is-ready' : '')} disabled={p.seat !== s.localSeat || !s.canReady}
           onClick={onReady} aria-label={p.name + (p.host ? ', host' : '') + (p.ready ? ', ready' : '') + (p.seat === s.localSeat ? ', toggle ready' : '')}>
+          {p.host && <svg className="host-crown" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M3 6l5 4 4-7 4 7 5-4-2 12H5L3 6zm2 14h14v2H5z" fill="currentColor" />
+          </svg>}
           <span className="slot-name">{p.name || 'Player'}</span>
           <span className="slot-meta">{p.ready ? 'READY' : p.connected === false ? '…' : ''}</span>
         </Button>

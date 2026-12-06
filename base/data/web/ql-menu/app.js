@@ -5,6 +5,17 @@
   const canvas = document.getElementById("c");
   const ctx = canvas.getContext("2d", { alpha: true });
   const toastEl = document.getElementById("toast");
+  let arenaStarted = false;
+  let arenaFramePending = false;
+  let arenaToastTimer = 0;
+  let arenaCursor = null;
+  let lastLayout = "";
+
+  function requestArenaFrame() {
+    if (!arenaStarted || arenaFramePending) return;
+    arenaFramePending = true;
+    requestAnimationFrame(frame);
+  }
 
   const W = 640;
   const H = 480;
@@ -19,10 +30,17 @@
     const scale = Math.min(aw / W, ah / H);
     const dw = Math.max(1, Math.floor(W * scale));
     const dh = Math.max(1, Math.floor(H * scale));
+    const key = [aw, ah, dw, dh].join(",");
+    if (key === lastLayout) return;
+    lastLayout = key;
     canvas.style.width = dw + "px";
     canvas.style.height = dh + "px";
     canvas.style.left = Math.floor((aw - dw) / 2) + "px";
     canvas.style.top = Math.floor((ah - dh) / 2) + "px";
+    if (arenaStarted) {
+      updateArenaCursor();
+      requestArenaFrame();
+    }
   }
   layoutCanvas();
   window.addEventListener("resize", layoutCanvas);
@@ -40,6 +58,7 @@
   function load(src) {
     const img = document.createElement("img");
     img.alt = "";
+    img.addEventListener("load", requestArenaFrame);
     const packed = window.QL_ASSETS && window.QL_ASSETS[src];
     img.src = packed || src;
     img.style.cssText = "display:block;max-width:128px;max-height:128px";
@@ -164,14 +183,24 @@
   const arenaFixture = demoMode && wantArena;
   let arenaSnapshot = null;
   let arenaLastPoll = 0;
+  let arenaPickerDismissed = false;
+  const arenaEntry = arenaMode ? window.createArenaEntry(ctx, load, hit, arenaAction, requestArenaFrame) : null;
+  if (arenaMode) {
+    // Keep shared QL hit coordinates, but rasterize the Figma entry at its native size.
+    canvas.width = 1024;
+    canvas.height = 768;
+    canvas.setAttribute("aria-label", "Duel Arena: join queue, choose hero, or spectate");
+    // Moving the cursor must not invalidate the entire arena canvas.
+    arenaCursor = document.createElement("img");
+    arenaCursor.src = A.cursor.src;
+    arenaCursor.alt = "";
+    arenaCursor.style.cssText = "position:absolute;pointer-events:none;z-index:2";
+    document.body.appendChild(arenaCursor);
+  }
 
   const ARENA_FIXTURE_HEROES = [
     { id: "hero_collier", name: "hero_collier" },
-    { id: "hero_beaumont", name: "hero_beaumont" },
     { id: "hero_vagrant", name: "hero_vagrant" },
-    { id: "hero_skipstream", name: "hero_skipstream" },
-    { id: "hero_angel", name: "hero_angel" },
-    { id: "hero_motionblue", name: "hero_motionblue" },
     { id: "hero_archstiletto", name: "hero_archstiletto" },
     { id: "hero_juliet", name: "Juliet" },
   ];
@@ -226,6 +255,17 @@
 
   function arenaAction(action) {
     if (!arenaMode) return false;
+    if (action.indexOf("preview:") !== 0) requestArenaFrame();
+    if (action === "returnToQueue") {
+      arenaPickerDismissed = true;
+      return true;
+    }
+    if (action.indexOf("preview:") === 0) {
+      if (demoMode) return true;
+      try { return JSON.parse(window.fte_query("arena_" + action) || "{}").ok === true; }
+      catch (e) { return false; }
+    }
+    if (action === "join" || action === "play" || action === "choosehero") arenaPickerDismissed = false;
     if (arenaFixture) {
       const a = arenaSnapshot || makeArenaFixture("waiting");
       const local = { ...(a.local || {}) };
@@ -240,7 +280,7 @@
         local.state = 0;
         a.local = local;
         arenaSnapshot = a;
-        toast("Hero set — press READY UP");
+        toast("Hero selected — spawn and close UI in engine");
         return true;
       }
       if (action === "join" || action === "play") {
@@ -256,7 +296,6 @@
       if (action === "choosehero") {
         local.joining = true;
         local.needsHero = true;
-        local.state = 0;
         a.local = local;
         arenaSnapshot = a;
         toast("CHOOSE HERO");
@@ -322,23 +361,34 @@
     }
     try {
       const raw = window.fte_query("getarena");
-      const snapshot = raw ? JSON.parse(raw) : null;
-      arenaSnapshot = snapshot && typeof snapshot === "object" && !Array.isArray(snapshot) ? snapshot : null;
+      if (raw !== syncArena.lastRaw) {
+        const snapshot = raw ? JSON.parse(raw) : null;
+        arenaSnapshot = snapshot && typeof snapshot === "object" && !Array.isArray(snapshot) ? snapshot : null;
+        syncArena.lastRaw = raw;
+        requestArenaFrame();
+      }
     } catch (e) {
+      if (arenaSnapshot) requestArenaFrame();
       arenaSnapshot = null;
+      syncArena.lastRaw = undefined;
     }
   }
 
   // Set dark background for standalone browser; transparent for WebCore
   if (demoMode) {
     document.body.style.background =
-      "radial-gradient(1200px 700px at 50% 20%, #1a2230 0%, #0a0c10 60%)";
+      arenaMode ? "#1e1e1e" : "radial-gradient(1200px 700px at 50% 20%, #1a2230 0%, #0a0c10 60%)";
   }
 
   function toast(msg) {
     state.status = msg;
     if (toastEl) toastEl.textContent = msg;
     state.flash = 1;
+    if (arenaMode) {
+      requestArenaFrame();
+      clearTimeout(arenaToastTimer);
+      arenaToastTimer = setTimeout(() => { state.flash = 0; requestArenaFrame(); }, 1700);
+    }
   }
 
   // Canvas text uses CSS @font-face faces from fonts.css — not QL bitmap atlases.
@@ -350,9 +400,11 @@
     ])
       .then(() => {
         menuFontReady = true;
+        requestArenaFrame();
       })
       .catch(() => {
         menuFontReady = true;
+        requestArenaFrame();
       });
   } else {
     menuFontReady = true;
@@ -1474,156 +1526,27 @@
     };
   }
 
-  /**
-   * Warmup join-row styling (intro.smenu):
-   * - chip: navright 80×20, label right-aligned at x+54 (leaves arrow clear)
-   * - join: bigred 103×24, label at x+86 (same as JOIN MATCH on warmup)
-   */
-  function drawArenaButton(id, label, x, y, onClick, opts = {}) {
-    const kind = opts.kind || "chip";
-    const active = !!opts.active;
-    const w = kind === "join" ? 103 : 80;
-    const h = kind === "join" ? 24 : 20;
-    const textX = x + (kind === "join" ? 86 : 54);
-    const textScale = kind === "join" ? 0.25 : 0.2;
-    const textFont = kind === "join" ? 24 : 16;
-    const hot = hit(id, x, y, w, h, onClick);
-    const art =
-      opts.img ||
-      (kind === "join" ? A.bigred : active || hot ? A.navrighty : A.navright);
-    drawImage(art, x, y, w, h);
-    text(label, textX, y + 18, {
-      scale: textScale,
-      fontSize: textFont,
-      align: "right",
-      color: hot || active ? FOCUS : "#fff",
-      baseline: "q3",
-    });
-  }
-
-  function arenaHeroLabel(hero) {
-    const raw = String((hero && (hero.name || hero.id)) || "");
-    return raw.replace(/^hero_/i, "");
-  }
-
   function drawArenaSelector() {
-    const a = arenaSnapshot;
     drawBackdrop();
-    if (!a || !a.active) {
-      text("Waiting for arena state…", 320, 235, { size: 16, align: "center", color: "#bbb" });
-      return;
-    }
-
-    const phase = String(a.phase || "WARMUP");
-    const local = a.local || {};
-    const playerState = Number(local.state || 0);
-    const needsHero = !!local.needsHero;
-    const heroName = local.hero || "No hero selected";
-    const players = (Array.isArray(a.players) ? a.players.filter(Boolean) : []).slice(0, 2);
-    const canReady = playerState === 0 && !!local.hero && !needsHero;
-    /* Inset from score panel right edge (68+504=572): chips end ~24px in. */
-    const chipX = 468;
-    const joinX = 445;
-
-    scoreInset(68, 58, 504, 332);
-    /* mode/modeName come from the snapshot (webcore_arena.qc); older
-       snapshots without them are Duel */
-    const modeId = String(a.mode || "duel").toLowerCase();
-    const modeName = String(a.modeName || (a.mode ? a.mode : "DUEL")).toUpperCase();
-    const isDuel = modeId === "duel";
-    text(`${modeName} ARENA`, 84, 88, { scale: 0.35, fontSize: 24, color: "#fff", baseline: "q3" });
-    text(String(a.map || "unknown").toUpperCase(), 84, 108, { scale: 0.2, fontSize: 16, color: FOCUS, baseline: "q3" });
-    text(phase, 550, 88, { scale: 0.26, fontSize: 24, align: "right", color: phase === "LIVE" ? "#7dff9a" : FOCUS, baseline: "q3" });
-    text(String(a.round || "Warmup"), 550, 108, { scale: 0.18, fontSize: 16, align: "right", color: "#aaa", baseline: "q3" });
-
-    text(isDuel ? "CURRENT DUEL" : "CURRENT MATCH", 92, 145, { scale: 0.18, fontSize: 16, color: "#aaa", baseline: "q3" });
-    if (players.length) {
-      players.forEach((name, i) => {
-        text(name, 105, 170 + i * 24, { scale: 0.24, fontSize: 24, color: i ? "#ff8a78" : "#9ecfff", baseline: "q3" });
-      });
-    } else {
-      text("Waiting for competitors", 105, 170, { scale: 0.22, fontSize: 24, color: "#777", baseline: "q3" });
-    }
-    text(`${Number(a.readyCount || 0)} queued and ready`, 92, 232, { scale: 0.2, fontSize: 16, color: "#bbb", baseline: "q3" });
-    text(`YOUR STATUS: ${needsHero ? "CHOOSE A HERO" : playerState === 1 ? "READY" : playerState === 2 ? "SPECTATING" : playerState === 3 ? "COMPETING" : canReady ? "PRESS READY UP" : "WAITING"}`, 92, 258, { scale: 0.2, fontSize: 16, color: needsHero || canReady ? FOCUS : "#ddd", baseline: "q3" });
-    text(`HERO: ${heroName}`, 92, 280, { scale: 0.2, fontSize: 16, color: "#aaa", baseline: "q3" });
-
-    if (needsHero) {
-      const heroGridX = 300;
-      const heroColStep = 88; /* 80px chip + 8px gutter */
-      text("SELECT YOUR HERO", heroGridX, 145, { scale: 0.2, fontSize: 16, color: FOCUS, baseline: "q3" });
-      const heroes = (Array.isArray(a.heroes) ? a.heroes : []).slice(0, 8);
-      heroes.forEach((hero, i) => {
-        const col = i % 2;
-        const row = Math.floor(i / 2);
-        drawArenaButton(
-          `hero:${hero.id}`,
-          arenaHeroLabel(hero),
-          heroGridX + col * heroColStep,
-          160 + row * 28,
-          () => arenaAction(`hero:${hero.id}`),
-          { active: local.hero === hero.id, img: local.hero === hero.id ? A.navrighty : A.navright }
-        );
-      });
-      const heroRows = Math.ceil(heroes.length / 2);
-      drawArenaButton("spectate", "SPECTATE", chipX, 160 + heroRows * 28 + 8, () => arenaAction("spectate"), {
-        img: A.navrighty,
-      });
-    } else {
-      let by = 206;
-      if (playerState === 2) {
-        /* Pure spectator — re-enter via the join/hero path */
-        drawArenaButton("play", "JOIN QUEUE", joinX, by, () => arenaAction("play"), { kind: "join" });
-      } else if (playerState === 1 || playerState === 3) {
-        /* Queued or live competitor: change hero and/or leave to non-competing spectate. */
-        drawArenaButton("choosehero", "CHOOSE HERO", chipX, by, () => arenaAction("choosehero"), {
-          img: A.navright,
-        });
-        by += 30;
-        drawArenaButton("leaveQueue", "LEAVE QUEUE", chipX, by, () => arenaAction("spectate"), {
-          img: A.navrighty,
-        });
-      } else if (canReady) {
-        /* Hero chosen, not queued yet */
-        drawArenaButton("ready", "READY UP", joinX, by, () => arenaAction("ready"), { kind: "join" });
-        by += 30;
-        drawArenaButton("choosehero", "CHOOSE HERO", chipX, by, () => arenaAction("choosehero"), {
-          img: A.navright,
-        });
-        by += 30;
-        drawArenaButton("leaveQueue", "LEAVE QUEUE", chipX, by, () => arenaAction("spectate"), {
-          img: A.navrighty,
-        });
-      } else {
-        drawArenaButton("join", "JOIN MATCH", joinX, by, () => arenaAction("join"), { kind: "join" });
-        by += 30;
-        drawArenaButton("spectate", "SPECTATE", chipX, by, () => arenaAction("spectate"), { img: A.navrighty });
-      }
-    }
-
-    text(state.status, 320, 342, {
-      scale: 0.18,
-      fontSize: 16,
-      align: "center",
-      color: state.flash > 0 ? FOCUS : "#aeb8c6",
-      alpha: 0.9,
-      baseline: "q3",
-    });
-    text("ESC  BACK", 532, 368, { scale: 0.18, fontSize: 16, align: "right", color: "#999", baseline: "q3" });
+    const snapshot = arenaPickerDismissed && arenaSnapshot ? {
+      ...arenaSnapshot, local: { ...arenaSnapshot.local, needsHero: false }
+    } : arenaSnapshot;
+    arenaEntry.draw(snapshot, state.hover,
+      state.flash > 0 && state.status === "Action unavailable" ? state.status : "");
   }
 
   let lastT = performance.now();
 
   function frame() {
+    arenaFramePending = false;
     const now = performance.now();
     layoutCanvas();
     if (arenaMode) {
+      ctx.setTransform(1.6, 0, 0, 1.6, 0, 0);
       hits.length = 0;
       syncArena(now);
-      if (state.flash > 0) state.flash = Math.max(0, state.flash - 0.01);
       drawArenaSelector();
-      drawCursor();
-      requestAnimationFrame(frame);
+      updateArenaCursor();
       return;
     }
     const dt = Math.min(0.05, (now - lastT) / 1000);
@@ -1677,6 +1600,15 @@
     requestAnimationFrame(frame);
   }
 
+  function updateArenaCursor() {
+    if (!arenaCursor) return;
+    const r = canvas.getBoundingClientRect();
+    arenaCursor.style.left = (r.left + (state.mx - CURSOR_HOT_X) * r.width / W) + "px";
+    arenaCursor.style.top = (r.top + (state.my - CURSOR_HOT_Y) * r.height / H) + "px";
+    arenaCursor.style.width = (32 * r.width / W) + "px";
+    arenaCursor.style.height = (32 * r.height / H) + "px";
+  }
+
   canvas.addEventListener("mousemove", (e) => {
     const p = canvasPoint(e);
     state.mx = p.x;
@@ -1688,10 +1620,13 @@
         break;
       }
     }
+    if (state.hover !== found) requestArenaFrame();
     state.hover = found;
+    updateArenaCursor();
   });
 
   canvas.addEventListener("click", (e) => {
+    requestArenaFrame();
     const p = canvasPoint(e);
     for (let i = hits.length - 1; i >= 0; i--) {
       const h = hits[i];
@@ -1733,18 +1668,29 @@
   const PAD_DIRS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
   window.addEventListener("keydown", (e) => {
+    if (arenaMode) requestArenaFrame();
+    if (arenaMode && e.key === "Tab") {
+      e.preventDefault();
+      if (hits.length) {
+        const current = hits.findIndex((h) => h.id === state.hover);
+        const next = e.shiftKey ? (current <= 0 ? hits.length - 1 : current - 1) : (current + 1) % hits.length;
+        state.hover = hits[next].id;
+      }
+      return;
+    }
     if (PAD_DIRS[e.key]) {
       e.preventDefault();
       padMove(PAD_DIRS[e.key][0], PAD_DIRS[e.key][1]);
       return;
     }
-    if (e.key === "Enter") {
+    if (e.key === "Enter" || (arenaMode && e.key === " ")) {
       e.preventDefault();
       const h = hits.find((x) => x.id === state.hover);
-      if (h) h.onClick(); else padMove(0, 1);
+      if (h) h.onClick(); else if (e.key === "Enter") padMove(0, 1);
       return;
     }
     if (arenaFixture) {
+      if (/^[1-5]$/.test(e.key)) arenaPickerDismissed = false;
       if (e.key === "1") {
         arenaSnapshot = makeArenaFixture("waiting");
         toast("Fixture: waiting");
@@ -1866,7 +1812,14 @@
         toast(`Assets ${decoded}/${total} — check WebCore image log`);
       }
     }
-    requestAnimationFrame(frame);
+    if (arenaMode) {
+      arenaStarted = true;
+      // FTE may dispatch Windows timers outside host.update(), where its query
+      // bridge is unavailable. Read snapshots during the next rendering update;
+      // unchanged snapshots still do not schedule a canvas redraw.
+      setInterval(() => requestAnimationFrame(() => syncArena(performance.now())), 120);
+      requestArenaFrame();
+    } else requestAnimationFrame(frame);
   };
   boot();
 })();

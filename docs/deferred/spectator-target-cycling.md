@@ -7,6 +7,13 @@ related_plan: docs/plans/2026-06-14-004-feat-spectator-hud-chrome-plan.md
 
 # Spectator target cycling — deferred
 
+**2026-09-15 update:** Cross-arena cycling, fake-spectator observer-list commands,
+and raw engine-spectator initialization are fixed and verified with six local
+network clients in Parallel Play. See
+[the fix and runtime checks](../solutions/runtime-errors/parallel-play-spectator-cycling.md).
+The historical investigation below is retained; it does not imply that unspawned
+lobby players have become chaseable or that every non-parallel setup was retested.
+
 **Status:** deferred / blocked on investigation  
 **Related plan:** [feat: Nuclide spectator HUD chrome](../plans/2026-06-14-004-feat-spectator-hud-chrome-plan.md)
 

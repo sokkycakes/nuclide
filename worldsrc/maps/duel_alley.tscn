@@ -1,0 +1,1113 @@
+[gd_scene format=4 uid="uid://crvxy0nwjpxe0"]
+
+[ext_resource type="Script" uid="uid://xgir76dhy2gs" path="res://addons/stiletto_tools/nodes/world.gd" id="1_e6hhl"]
+[ext_resource type="Script" uid="uid://bg7kj4bi00gxd" path="res://addons/stiletto_tools/nodes/entity.gd" id="2_oxbgj"]
+[ext_resource type="Script" uid="uid://q8usdpp8nl41" path="res://addons/stiletto_tools/nodes/convex_shape.gd" id="3_e67tv"]
+[ext_resource type="Texture2D" uid="uid://ds24ck18j52l3" path="res://maps/duel_alley_assets/00_texture_09.res" id="4_5igas"]
+[ext_resource type="Script" uid="uid://div0otwql1b1v" path="res://addons/stiletto_tools/nodes/mesh.gd" id="5_slhw4"]
+[ext_resource type="Texture2D" uid="uid://d07y4n11h1ufj" path="res://maps/duel_alley_assets/01_9076086d0f25f074.res" id="6_frqxm"]
+[ext_resource type="Texture2D" uid="uid://bmcri27ri13fs" path="res://maps/duel_alley_assets/02_prototype_red.res" id="7_f2flf"]
+[ext_resource type="Texture2D" uid="uid://canditl5hn31r" path="res://maps/duel_alley_assets/03_prototype_blue.res" id="8_kp07c"]
+[ext_resource type="Texture2D" uid="uid://epdt6h32vtm5" path="res://maps/duel_alley_assets/04_texture_07.res" id="9_uqckn"]
+[ext_resource type="Texture2D" uid="uid://ujmr6hiqx4ce" path="res://maps/duel_alley_assets/05_prototype_light.res" id="10_03p2f"]
+[ext_resource type="Texture2D" uid="uid://ddirewprf7uq1" path="res://maps/duel_alley_assets/06_texture_04.res" id="11_08yw6"]
+[ext_resource type="Texture2D" uid="uid://dw5u6t4sddhl2" path="res://maps/duel_alley_assets/07_texture_08.res" id="12_1uukn"]
+[ext_resource type="Texture2D" uid="uid://dpq4rwvcj6bek" path="res://maps/duel_alley_assets/08_mat_glass.res" id="13_tqlag"]
+[ext_resource type="Texture2D" uid="uid://mrat4y5k2i0k" path="res://maps/duel_alley_assets/09_ladder.res" id="14_o1b2t"]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_gxurc"]
+points = PackedVector3Array(0.25, -8.5, -1.25, 0.25, 8.5, -1.25, 0.25, -8.5, 1.25, 0.25, 8.5, 1.25, -0.25, -8.5, -1.25, -0.25, 8.5, -1.25, -0.25, -8.5, 1.25, -0.25, 8.5, 1.25)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 8.5), Plane(0, 0, 1, 1.25), Plane(-1, 0, 0, 0.25), Plane(0, -1, 0, 8.5), Plane(0, 0, -1, 1.25), Plane(1, 0, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_7sitq"]
+points = PackedVector3Array(0.25, -8.5, -1.25, 0.25, 8.5, -1.25, 0.25, -8.5, 1.25, 0.25, 8.5, 1.25, -0.25, -8.5, -1.25, -0.25, 8.5, -1.25, -0.25, -8.5, 1.25, -0.25, 8.5, 1.25)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 8.5), Plane(0, 0, 1, 1.25), Plane(-1, 0, 0, 0.25), Plane(0, -1, 0, 8.5), Plane(0, 0, -1, 1.25), Plane(1, 0, 0, 0.25)])
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qfdul"]
+resource_name = "texture_09"
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("4_5igas")
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_ws1jh"]
+_surfaces = [{
+"aabb": AABB(-19, -23.5, -42, 39, 25.5, 80),
+"attribute_data": PackedByteArray("/////xQG0L/I77q//////wAQTMDI77q//////wAQTMDuu8q//////xQG0L/uu8q//////8jvur+JyvQ//////+67yr+JyvQ//////+67yr9nID6+/////8jvur9nID6+/////xQG0D+JyvQ//////xQG0D9nID6+/////wAQTEBnID6+/////wAQTECJyvQ//////xQG0L/I77o//////xQG0L/uu8o//////wAQTMDuu8o//////wAQTMDI77o//////8jvuj+JyvQ//////8jvuj9nID6+/////+67yj9nID6+/////+67yj+JyvQ//////wAQTMCJyvQ//////wAQTMBnID6+/////xQG0L9nID6+/////xQG0L+JyvQ///////OrVkD+/88///////o95T/+/88///////o95T/XM8A///////OrVkDXM8A/////////zz+JyvQ//////9gzwD+JyvQ//////9gzwD9nID6+////////zz9nID6+//////OrVsCJyvQ///////OrVsBnID6+//////k95b9nID6+//////k95b+JyvQ///////OrVkD+/8+///////OrVkDXM8C///////o95T/XM8C///////o95T/+/8+//////wEA0L+JyvQ//////wEA0L9nID6+/////9ozwL9nID6+/////9ozwL+JyvQ///////k95T+JyvQ///////k95T9nID6+//////OrVkBnID6+//////OrVkCJyvQ/"),
+"format": 34359742495,
+"index_count": 72,
+"index_data": PackedByteArray("AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcAGAAZABoAGAAaABsAHAAdAB4AHAAeAB8AIAAhACIAIAAiACMAJAAlACYAJAAmACcAKAApACoAKAAqACsALAAtAC4ALAAuAC8A"),
+"material": SubResource("StandardMaterial3D_qfdul"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 48,
+"vertex_data": PackedByteArray("AACMwQAAAEAAAJhBAACMwQAAAEAAABhCAACYwQAAAEAAABhCAACYwQAAAEAAAJhBAACMwQAAvMEAABhCAACYwQAAvMEAABhCAACYwQAAAEAAABhCAACMwQAAAEAAABhCAACYwQAAvMEAAJhBAACYwQAAAEAAAJhBAACYwQAAAEAAABhCAACYwQAAvMEAABhCAACMwQAAvMEAAJhBAACYwQAAvMEAAJhBAACYwQAAvMEAABhCAACMwQAAvMEAABhCAACMwQAAvMEAAJhBAACMwQAAAEAAAJhBAACYwQAAAEAAAJhBAACYwQAAvMEAAJhBAACMwQAAvMEAABhCAACMwQAAAEAAABhCAACMwQAAAEAAAJhBAACMwQAAvMEAAJhBAACgQQAAAEAAACjCAACgQQAAAEAAALjBAACUQQAAAEAAALjBAACUQQAAAEAAACjCAACgQQAAvMEAALjBAACUQQAAvMEAALjBAACUQQAAAEAAALjBAACgQQAAAEAAALjBAACUQQAAvMEAACjCAACUQQAAAEAAACjCAACUQQAAAEAAALjBAACUQQAAvMEAALjBAACgQQAAvMEAACjCAACUQQAAvMEAACjCAACUQQAAvMEAALjBAACgQQAAvMEAALjBAACgQQAAvMEAACjCAACgQQAAAEAAACjCAACUQQAAAEAAACjCAACUQQAAvMEAACjCAACgQQAAvMEAALjBAACgQQAAAEAAALjBAACgQQAAAEAAACjCAACgQQAAvMEAACjC/3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f/9//38AgP9//3//fwCA/3//f/9/AID/f/9//38AgAAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7///////38AgP//////fwCA//////9/AID//////38AgP///3//f/+/////f/9//7////9//3//v////3//f/+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f/9//38AgP9//3//fwCA/3//f/9/AID/f/9//38AgAAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7///////38AgP//////fwCA//////9/AID//////38AgP///3//f/+/////f/9//7////9//3//v////3//f/+/")
+}]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_n3xu1"]
+resource_name = "9076086d0f25f074"
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("6_frqxm")
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_vhodh"]
+_surfaces = [{
+"aabb": AABB(-17.5, -23.5, 20.5, 6, 1, 17.5),
+"attribute_data": PackedByteArray("/////82RvUCwFvJA/////2TCfECwFvJA/////2TCfECWjudA/////82RvUCWjudA/////xQGUMGWjudA/////2K+58CWjudA/////2K+58CwFvJA/////xQGUMGwFvJA/////2K+58DNkb3A/////2K+58BkwnzA/////xQGUMFkwnzA/////xQGUMHNkb3A/////82RvcCwFvJA/////82RvcCWjudA/////2TCfMCWjudA/////2TCfMCwFvJA/////xQGUEGwFvJA/////2K+50CwFvJA/////2K+50CWjudA/////xQGUEGWjudA/////xQGUMHNkb1A/////xQGUMFkwnxA/////2K+58BkwnxA/////2K+58DNkb1A"),
+"format": 34359742495,
+"index_count": 36,
+"index_data": PackedByteArray("AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcA"),
+"material": SubResource("StandardMaterial3D_n3xu1"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 24,
+"vertex_data": PackedByteArray("AACMwQAAvMEAAKRBAAA4wQAAvMEAAKRBAAA4wQAAtMEAAKRBAACMwQAAtMEAAKRBAAA4wQAAtMEAABhCAAA4wQAAtMEAAKRBAAA4wQAAvMEAAKRBAAA4wQAAvMEAABhCAACMwQAAtMEAAKRBAAA4wQAAtMEAAKRBAAA4wQAAtMEAABhCAACMwQAAtMEAABhCAACMwQAAvMEAABhCAACMwQAAtMEAABhCAAA4wQAAtMEAABhCAAA4wQAAvMEAABhCAACMwQAAvMEAABhCAACMwQAAvMEAAKRBAACMwQAAtMEAAKRBAACMwQAAtMEAABhCAACMwQAAvMEAABhCAAA4wQAAvMEAABhCAAA4wQAAvMEAAKRBAACMwQAAvMEAAKRB//////9/AID//////38AgP//////fwCA//////9/AID///9//3//v////3//f/+/////f/9//7////9//3//v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+//3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AIAAAP9//3//vwAA/3//f/+/AAD/f/9//78AAP9//3//v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+/")
+}]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_43ifs"]
+resource_name = "prototype_red"
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("7_f2flf")
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_lgrrl"]
+_surfaces = [{
+"aabb": AABB(-17.5, -22.5, -19, 30, 5, 57),
+"attribute_data": PackedByteArray("/////zhhwj/0uwg//////yHZez/0uwg//////yHZez+AV+c+/////zhhwj+AV+c+/////zehkj/0uwg//////zehkj+AV+c+/////zvy+z+AV+c+/////zvy+z/0uwg//////zehir9wwnQ//////zvy879wwnQ//////zvy879Cstc+/////zehir9Cstc+/////zhhur/0uwg//////zhhur+AV+c+/////yHZa7+AV+c+/////yHZa7/0uwg//////zehir/0uwg//////zvy87/0uwg//////zvy87+AV+c+/////zehir+AV+c+/////zehir84YYK//////zehir9Csve+/////zvy879Csve+/////zvy8784YYK//////woDAMBxwvw+/////woDAMDMkT2//////2uRu7/MkT2//////2uRu79xwvw+/////zHfoz+z0vE8/////2uRuz/CTcC9/////woDAEDCTcC9/////woDAECz0vE8/////zHfo79xwvy+/////zHfo7/MkT0//////woDAMDMkT0//////woDAMBxwvy+/////woDAMCz0vE8/////woDAMDCTcC9/////2uRu7/CTcC9/////zHfo7+z0vE8/////3HC/D6z0vE8/////8yRPb+z0vE8/////8yRPb/CTcC9/////3HC/D7CTcC9/////x179r70uwg//////28Tgr/0uwg//////28Tgr+AV+c+/////x179r6AV+c+/////5K9Wr/0uwg//////5K9Wr+AV+c+/////664Ab2AV+c+/////664Ab30uwg//////5K9aj/s2DO9/////1fcwD3s2DO9/////1fcwD3eJhS//////5K9aj/eJhS//////+OE6b70uwg//////+OE6b6AV+c+/////+g2oT2AV+c+/////+g2oT30uwg//////5K9aj/0uwg//////1fcwD30uwg//////1fcwD2AV+c+/////5K9aj+AV+c+/////5K9aj9YTpi8/////5K9aj/cJgQ//////1fcwD3cJgQ//////1fcwD1YTpi8"),
+"format": 34359742495,
+"index_count": 102,
+"index_data": PackedByteArray("AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcAGAAZABoAGAAaABsAHAAdAB4AHAAeAB8AIAAhACIAIAAiACMAJAAlACYAJAAmACcAKAApACoAKAAqACsALAAtAC4ALAAuAC8AMAAxADIAMAAyADMANAA1ADYANAA2ADcAOAA5ADoAOAA6ADsAPAA9AD4APAA+AD8AQABBAEIAQABCAEMA"),
+"material": SubResource("StandardMaterial3D_43ifs"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 68,
+"vertex_data": PackedByteArray("AABIQQAAlMEAAJhBAADAQAAAlMEAAJhBAADAQAAAjMEAAJhBAABIQQAAjMEAAJhBAADAQAAAlMEAABBBAADAQAAAjMEAABBBAADAQAAAjMEAAJhBAADAQAAAlMEAAJhBAABIQQAAjMEAABBBAABIQQAAjMEAAJhBAADAQAAAjMEAAJhBAADAQAAAjMEAABBBAABIQQAAlMEAABBBAABIQQAAjMEAABBBAADAQAAAjMEAABBBAADAQAAAlMEAABBBAABIQQAAlMEAABBBAABIQQAAlMEAAJhBAABIQQAAjMEAAJhBAABIQQAAjMEAABBBAABIQQAAlMEAABBBAADAQAAAlMEAABBBAADAQAAAlMEAAJhBAABIQQAAlMEAAJhBAABIQQAAnMEAABhCAACMwQAAnMEAABhCAACMwQAAnMEAAMhBAABIQQAAnMEAAMhBAACMwQAAtMEAAKRBAACMwQAAnMEAAMhBAACMwQAAnMEAABhCAACMwQAAtMEAABhCAABIQQAAtMEAAKRBAACMwQAAtMEAAKRBAACMwQAAtMEAABhCAABIQQAAtMEAABhCAABIQQAAtMEAABhCAABIQQAAnMEAABhCAABIQQAAnMEAAMhBAABIQQAAtMEAAKRBAABIQQAAtMEAABhCAACMwQAAtMEAABhCAACMwQAAnMEAABhCAABIQQAAnMEAABhCAACwwAAAlMEAABDBAABAwQAAlMEAABDBAABAwQAAjMEAABDBAACwwAAAjMEAABDBAABAwQAAlMEAAJjBAABAwQAAjMEAAJjBAABAwQAAjMEAABDBAABAwQAAlMEAABDBAACwwAAAjMEAAJjBAACwwAAAjMEAABDBAABAwQAAjMEAABDBAABAwQAAjMEAAJjBAACwwAAAlMEAAJjBAACwwAAAjMEAAJjBAABAwQAAjMEAAJjBAABAwQAAlMEAAJjBAACwwAAAlMEAAJjBAACwwAAAlMEAABDBAACwwAAAjMEAABDBAACwwAAAjMEAAJjBAACwwAAAlMEAAJjBAABAwQAAlMEAAJjBAABAwQAAlMEAABDBAACwwAAAlMEAABDB/3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AIAAAP9//3//vwAA/3//f/+/AAD/f/9//78AAP9//3//v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+///////9/AID//////38AgP//////fwCA//////9/AID///9//3//v////3//f/+/////f/9//7////9//3//v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/78AAP9//3//vwAA/3//f/+/AAD/f/9//78AAP9//3//v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+/////f/9//7////9//3//v////3//f/+/////f/9//7//f/9//38AgP9//3//fwCA/3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AID/f/9//38AgP9//3//fwCAAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v///////fwCA//////9/AID//////38AgP//////fwCA////f/9//7////9//3//v////3//f/+/////f/9//7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/vw==")
+}]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wb82f"]
+resource_name = "prototype_blue"
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("8_kp07c")
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_4qjox"]
+_surfaces = [{
+"aabb": AABB(-11.5, -22.5, -42, 30, 3, 17.5),
+"attribute_data": PackedByteArray("/////zpyFz/CTcC9/////8YtkD/CTcC9/////8YtkD+z0vE8/////4sb0D6z0vE8/////2TC/D7CTcC9/////2TC/D6z0vE8/////9KRPb+z0vE8/////9KRPb/CTcC9/////4sb0D5kwvw+/////4sb0D7SkT2//////8YtkD/SkT2//////8YtkD9kwvw+/////4sb0L6z0vE8/////8YtkL+z0vE8/////8YtkL/CTcC9/////zpyF7/CTcC9/////8YtkD9kwvy+/////8YtkD/SkT0//////zpyFz/SkT0//////zpyFz9kwvy+"),
+"format": 34359742495,
+"index_count": 30,
+"index_data": PackedByteArray("AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMA"),
+"material": SubResource("StandardMaterial3D_wb82f"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 20,
+"vertex_data": PackedByteArray("AACUQQAAnMEAAOjBAACUQQAAnMEAACjCAACUQQAAtMEAACjCAACUQQAAtMEAAMTBAAA4wQAAnMEAACjCAAA4wQAAtMEAACjCAACUQQAAtMEAACjCAACUQQAAnMEAACjCAAA4wQAAtMEAAMTBAACUQQAAtMEAAMTBAACUQQAAtMEAACjCAAA4wQAAtMEAACjCAAA4wQAAtMEAAMTBAAA4wQAAtMEAACjCAAA4wQAAnMEAACjCAAA4wQAAnMEAAOjBAAA4wQAAnMEAACjCAACUQQAAnMEAACjCAACUQQAAnMEAAOjBAAA4wQAAnMEAAOjB////f/9//7////9//3//v////3//f/+/////f/9//7///////38AgP//////fwCA//////9/AID//////38AgP9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+/AAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/vw==")
+}]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ld588"]
+resource_name = "texture_07"
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("9_uqckn")
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_nvawy"]
+_surfaces = [{
+"aabb": AABB(-17.5, -23.5, -38, 36, 4, 76),
+"attribute_data": PackedByteArray("/////9KRPT9/sPa+/////9KRPT+0xYS+/////2TC/L60xYS+/////2TC/L5/sPa+/////3HC/L7jgXy//////3HC/L6ku5q//////8yRPT+ku5q//////8yRPT/jgXy//////2TC/D58tZA9/////3DC/L58tZA9/////3DC/L6z0vE8/////2TC/D6z0vE8/////woDAMB8tZA9/////woDAMCz0vE8/////8YtkD+z0vE8/////8YtkD98tZA9/////woDAMBkwvy+/////8YtkD9kwvy+/////8YtkD9wwvw+/////woDAMBwwvw+/////2TC/L58tZA9/////2TC/L6z0vE8/////3DC/D6z0vE8/////3DC/D58tZA9/////woDAEB8tZA9/////8YtkL98tZA9/////8YtkL+z0vE8/////woDAECz0vE8/////woDAMBwwvy+/////8YtkD9wwvy+/////8YtkD9kwvw+/////woDAMBkwvw+/////6wFfr98tZA9/////zHfo798tZA9/////zHfo7+z0vE8/////6wFfr+z0vE8/////82RPb98tZA9/////82RPb+z0vE8/////2TC/L6z0vE8/////2TC/L58tZA9/////6wFfr9kwvy+/////zHfo79kwvy+/////zHfo7/NkT2//////x35m7/NkT2//////x35mz+z0vE8/////zHfoz+z0vE8/////zHfoz98tZA9/////x35mz98tZA9/////82RPT98tZA9/////2TC/D58tZA9/////2TC/D6z0vE8/////82RPT+z0vE8/////x35m7/NkT0//////zHfo7/NkT0//////zHfo79kwvw+/////6wFfr9kwvw+/////48b0D5wwvw+/////48b0D7SkT0//////0GDsD7SkT0//////4+o8j1wwvw+/////3PC/L58tZA9/////9SRPb98tZA9/////9SRPb+z0vE8/////3PC/L6z0vE8/////4+o8j1wwvy+/////0GDsD7SkT2//////48b0D7SkT2//////48b0D5wwvy+/////z2DsD6z0vE8/////4sb0D6z0vE8/////4sb0D58tZA9/////z2DsD58tZA9/////3DC/D6z0vE8/////9ORPT+z0vE8/////9ORPT98tZA9/////3DC/D58tZA9/////4Go8r18tZA9/////4sb0L58tZA9/////4sb0L6z0vE8/////4Go8r2z0vE8"),
+"format": 34359742495,
+"index_count": 120,
+"index_data": PackedByteArray("AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcAGAAZABoAGAAaABsAHAAdAB4AHAAeAB8AIAAhACIAIAAiACMAJAAlACYAJAAmACcAKAApACoAKAAqACsALAAtAC4ALAAuAC8AMAAxADIAMAAyADMANAA1ADYANAA2ADcAOAA5ADoAOAA6ADsAPAA9AD4APAA+AD8AQABBAEIAQABCAEMARABFAEYARABGAEcASABJAEoASABKAEsATABNAE4ATABOAE8A"),
+"material": SubResource("StandardMaterial3D_ld588"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 80,
+"vertex_data": PackedByteArray("AACUQQAAnMEAAOjBAACUQQAAtMEAAMTBAAA4wQAAtMEAAMTBAAA4wQAAnMEAAOjBAABIQQAAtMEAAKRBAABIQQAAnMEAAMhBAACMwQAAnMEAAMhBAACMwQAAtMEAAKRBAAA4wQAAvMEAABjCAABIQQAAvMEAABjCAABIQQAAtMEAABjCAAA4wQAAtMEAABjCAABIQQAAvMEAABhCAABIQQAAtMEAABhCAABIQQAAtMEAABjCAABIQQAAvMEAABjCAAA4wQAAtMEAABhCAAA4wQAAtMEAABjCAABIQQAAtMEAABjCAABIQQAAtMEAABhCAAA4wQAAvMEAABhCAAA4wQAAtMEAABhCAABIQQAAtMEAABhCAABIQQAAvMEAABhCAAA4wQAAvMEAABhCAAA4wQAAvMEAABjCAAA4wQAAtMEAABjCAAA4wQAAtMEAABhCAABIQQAAvMEAABhCAABIQQAAvMEAABjCAAA4wQAAvMEAABjCAAA4wQAAvMEAABhCAAA4wQAAvMEAAFhBAAA4wQAAvMEAAKRBAAA4wQAAtMEAAKRBAAA4wQAAtMEAAFhBAACMwQAAvMEAAKRBAACMwQAAtMEAAKRBAAA4wQAAtMEAAKRBAAA4wQAAvMEAAKRBAAA4wQAAtMEAAFhBAAA4wQAAtMEAAKRBAACMwQAAtMEAAKRBAACMwQAAtMEAAJhBAACMwQAAtMEAAJhBAACMwQAAtMEAAKRBAACMwQAAvMEAAKRBAACMwQAAvMEAAJhBAACMwQAAvMEAAJhBAAA4wQAAvMEAAFhBAAA4wQAAtMEAAFhBAACMwQAAtMEAAJhBAACMwQAAvMEAAJhBAACMwQAAvMEAAKRBAAA4wQAAvMEAAKRBAAA4wQAAvMEAAFhBAABIQQAAtMEAAMTBAACUQQAAtMEAAMTBAACUQQAAtMEAALjBAABIQQAAtMEAAIzBAABIQQAAvMEAAMTBAACUQQAAvMEAAMTBAACUQQAAtMEAAMTBAABIQQAAtMEAAMTBAABIQQAAvMEAAIzBAACUQQAAvMEAALjBAACUQQAAvMEAAMTBAABIQQAAvMEAAMTBAACUQQAAtMEAALjBAACUQQAAtMEAAMTBAACUQQAAvMEAAMTBAACUQQAAvMEAALjBAABIQQAAtMEAAIzBAACUQQAAtMEAALjBAACUQQAAvMEAALjBAABIQQAAvMEAAIzBAABIQQAAvMEAAIzBAABIQQAAvMEAAMTBAABIQQAAtMEAAMTBAABIQQAAtMEAAIzB/3/MzF5DhrL/f8zMXkOGsv9/zMxeQ4ay/3/MzF5DhrIys///8hpQnjKz///yGlCeMrP///IaUJ4ys///8hpQnv//////fwCA//////9/AID//////38AgP//////fwCA////f/9//7////9//3//v////3//f/+/////f/9//7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9//3//fwCA/3//f/9/AID/f/9//38AgP9//3//fwCAAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v////3//f/+/////f/9//7////9//3//v////3//f/+//3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AID/f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/vwAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+/AADHwnBVyKgAAMfCcFXIqAAAx8JwVcioAADHwnBVyKj/fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9///8AAP+//3///wAA/7//f///AAD/v/9///8AAP+///////9/AID//////38AgP//////fwCA//////9/AID/fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v////3//f/+/////f/9//7////9//3//v////3//f/+/Nr3/f3BVyKg2vf9/cFXIqDa9/39wVcioNr3/f3BVyKgAAP9//3//vwAA/3//f/+/AAD/f/9//78AAP9//3//vw==")
+}]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ajjsg"]
+resource_name = "prototype_light"
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("10_03p2f")
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_smkl0"]
+_surfaces = [{
+"aabb": AABB(-17.5, -3, -42, 36, 0.5, 80),
+"attribute_data": PackedByteArray("/////+t3iT6xZ1m//////9fvMj6xZ1m//////9fvMj6xZ1u//////+t3iT6xZ1u//////6B0YD3sd4m+/////6B0YD3Y7zK+/////9jiF77Y7zK+/////9jid77sd4m+/////7t0YL2xZ1u//////9HiFz6xZ1u//////9HiFz6xZ1m//////7t0YL2xZ1m//////9jid77sd4k+/////9jiF77Y7zI+/////6B0YD3Y7zI+/////6B0YD3sd4k+/////9zvMr6xZ1u//////9zvMr6xZ1m//////+53ib6xZ1m//////+53ib6xZ1u//////6l0YD2xZ1u//////6l0YD2xZ1m//////9bid76xZ1m//////9bid76xZ1u//////+p3gT6xZ1m//////9XvIj6xZ1m//////9XvIj6xZ1u//////+p3gT6xZ1u//////1v8mL8UiJY+/////1v8mL8oEE0+/////7b4fb8oEE0+/////7b4Zb8UiJY+/////xFa/DuxZ1u//////9HiVz6xZ1u//////9HiVz6xZ1m//////xFa/DuxZ1m//////7b4Zb8UiJa+/////7b4fb8oEE2+/////1v8mL8oEE2+/////1v8mL8UiJa+/////9rvIr6xZ1u//////9rvIr6xZ1m//////+13gb6xZ1m//////+13gb6xZ1u//////5la/LuxZ1u//////5la/LuxZ1m//////2rxm76xZ1m//////2rxm76xZ1u/"),
+"format": 34359742495,
+"index_count": 72,
+"index_data": PackedByteArray("AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcAGAAZABoAGAAaABsAHAAdAB4AHAAeAB8AIAAhACIAIAAiACMAJAAlACYAJAAmACcAKAApACoAKAAqACsALAAtAC4ALAAuAC8A"),
+"material": SubResource("StandardMaterial3D_ajjsg"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 48,
+"vertex_data": PackedByteArray("AACUQQAAQMAAALjBAABIQQAAQMAAAOjBAABIQQAAIMAAAOjBAACUQQAAIMAAALjBAACUQQAAQMAAACjCAABIQQAAQMAAACjCAABIQQAAQMAAAOjBAACUQQAAQMAAALjBAABIQQAAIMAAACjCAABIQQAAIMAAAOjBAABIQQAAQMAAAOjBAABIQQAAQMAAACjCAACUQQAAIMAAALjBAABIQQAAIMAAAOjBAABIQQAAIMAAACjCAACUQQAAIMAAACjCAABIQQAAIMAAACjCAABIQQAAQMAAACjCAACUQQAAQMAAACjCAACUQQAAIMAAACjCAACUQQAAIMAAACjCAACUQQAAQMAAACjCAACUQQAAQMAAALjBAACUQQAAIMAAALjBAACMwQAAQMAAAJhBAAA4wQAAQMAAAMhBAAA4wQAAIMAAAMhBAACMwQAAIMAAAJhBAACMwQAAQMAAABhCAAA4wQAAQMAAABhCAAA4wQAAQMAAAMhBAACMwQAAQMAAAJhBAAA4wQAAIMAAABhCAAA4wQAAIMAAAMhBAAA4wQAAQMAAAMhBAAA4wQAAQMAAABhCAACMwQAAIMAAAJhBAAA4wQAAIMAAAMhBAAA4wQAAIMAAABhCAACMwQAAIMAAABhCAAA4wQAAIMAAABhCAAA4wQAAQMAAABhCAACMwQAAQMAAABhCAACMwQAAIMAAABhCAACMwQAAIMAAABhCAACMwQAAQMAAABhCAACMwQAAQMAAAJhBAACMwQAAIMAAAJhB/z//f6qqqar/P/9/qqqpqv8//3+qqqmq/z//f6qqqar/fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/vwAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7///////38AgP//////fwCA//////9/AID//////38AgP///3//f/+/////f/9//7////9//3//v////3//f/+/////v6qqqar///+/qqqpqv///7+qqqmq////v6qqqar/fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v////3//f/+/////f/9//7////9//3//v////3//f/+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f/9//38AgP9//3//fwCA/3//f/9/AID/f/9//38AgAAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+/")
+}]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_giywg"]
+resource_name = "texture_04"
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("11_08yw6")
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_taikg"]
+_surfaces = [{
+"aabb": AABB(-11.5, -22.5, -22.5, 24, 11, 40.5),
+"attribute_data": PackedByteArray("/////zjhEr8hKtM+/////2TC0z4hKtM+/////2TC0z46st0+/////zjhEr86st0+/////8O8Cj8hKtM+/////8O8Cj86st0+/////4ZKC706st0+/////4ZKC70hKtM+/////8O8M79wwvy+/////14tAb5wwvy+/////14tAb5kwvw+/////8O8M79kwvw+/////3HC0z4hKtM+/////3HC0z46st0+/////zLhEr86st0+/////zLhEr8hKtM+/////8O8M79kwvy+/////14tAb5kwvy+/////14tAb5wwvw+/////8O8M79wwvw+/////14tAb4hKtM+/////14tAb46st0+/////8O8M786st0+/////8O8M78hKtM+/////++FCT+92ta+/////zOQ1j98Rl+//////5300D98Rl+//////++FCT/WYuG+/////z+6pr6KmBM+/////z+6pr6tEP09/////yaoFr+tEP09/////yaoFr+KmBM+/////+2FCT8nKAI//////5z00D8nKAI//////5z00D+CdHs+/////+2FCT+CdHs+//////GFMr/WYuG+/////5505b98Rl+//////zQQ6798Rl+///////GFMr+92ta+/////zKQ1j+CdHu+/////zKQ1j8nKAK//////+2FCT8nKAK//////+2FCT+CdHu+/////05Q2z692ta+/////05Q2z7WYuG+/////4J0KT7WYuG+/////4J0KT692ta+/////3wIW798Rl+//////02Spz692ta+/////02Spz7WYuG+/////ySaRL98Rl+//////9NN1D692ta+/////9NN1D7WYuG+/////4tvGz7WYuG+/////4tvGz692ta+/////yqaGz+Lb20+/////0GS+b6Lb20+/////0GS+b7TTf0+/////yqaGz/TTf0+/////yuaGz98Rl+//////z+S+b7WYuG+/////z+S+b692ta+/////4MIMj98Rl+//////0GS+b7TTf2+/////0GS+b6Lb22+/////4IIMj+Lb22+/////4IIMj/TTf2+/////+kmE7+fzxw+/////8S3n76fzxw+/////8S3n75vXuU9/////+kmE79vXuU9"),
+"format": 34359742495,
+"index_count": 108,
+"index_data": PackedByteArray("AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcAGAAZABoAGAAaABsAHAAdAB4AHAAeAB8AIAAhACIAIAAiACMAJAAlACYAJAAmACcAKAApACoAKAAqACsALAAtAC4ALAAuAC8AMAAxADIAMAAyADMANAA1ADYANAA2ADcAOAA5ADoAOAA6ADsAPAA9AD4APAA+AD8AQABBAEIAQABCAEMARABFAEYARABGAEcA"),
+"material": SubResource("StandardMaterial3D_giywg"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 72,
+"vertex_data": PackedByteArray("AABIQQAAOMEAABjBAAA4wQAAOMEAABjBAAA4wQAAQMEAABjBAABIQQAAQMEAABjBAAA4wQAAOMEAAJBAAAA4wQAAQMEAAJBAAAA4wQAAQMEAABjBAAA4wQAAOMEAABjBAABIQQAAQMEAAJBAAABIQQAAQMEAABjBAAA4wQAAQMEAABjBAAA4wQAAQMEAAJBAAABIQQAAOMEAAJBAAABIQQAAQMEAAJBAAAA4wQAAQMEAAJBAAAA4wQAAOMEAAJBAAAA4wQAAOMEAAJBAAAA4wQAAOMEAABjBAABIQQAAOMEAABjBAABIQQAAOMEAAJBAAABIQQAAOMEAABjBAABIQQAAQMEAABjBAABIQQAAQMEAAJBAAABIQQAAOMEAAJBAAAAAQAAAOMEAABjBAAAAQAAAtMEAALTBAAAAQAAAtMEAALDBAAAAQAAAQMEAABjBAACAvwAAtMEAALTBAACAvwAAtMEAALDBAAAAQAAAtMEAALDBAAAAQAAAtMEAALTBAAAAQAAAQMEAABjBAAAAQAAAtMEAALDBAACAvwAAtMEAALDBAACAvwAAQMEAABjBAACAvwAAQMEAABjBAACAvwAAtMEAALDBAACAvwAAtMEAALTBAACAvwAAOMEAABjBAACAvwAAtMEAALTBAAAAQAAAtMEAALTBAAAAQAAAOMEAABjBAACAvwAAOMEAABjBAAAAQAAAOMEAABjBAAAAQAAAQMEAABjBAACAvwAAQMEAABjBAACAvwAAOMEAABjBAAAAQAAAtMEAAJBBAAAAQAAAOMEAAJBAAAAAQAAAQMEAAJBAAAAAQAAAtMEAAIhBAACAvwAAOMEAAJBAAACAvwAAQMEAAJBAAAAAQAAAQMEAAJBAAAAAQAAAOMEAAJBAAAAAQAAAtMEAAIhBAAAAQAAAQMEAAJBAAACAvwAAQMEAAJBAAACAvwAAtMEAAIhBAACAvwAAtMEAAIhBAACAvwAAQMEAAJBAAACAvwAAOMEAAJBAAACAvwAAtMEAAJBBAACAvwAAOMEAAJBAAAAAQAAAOMEAAJBAAAAAQAAAtMEAAJBBAACAvwAAtMEAAJBBAACAvwAAtMEAAJBBAAAAQAAAtMEAAJBBAAAAQAAAtMEAAIhBAACAvwAAtMEAAIhB//////9/AID//////38AgP//////fwCA//////9/AIAAAP9//3//vwAA/3//f/+/AAD/f/9//78AAP9//3//v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+//3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AID/f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9/bzp6IyOZ/39vOnojI5n/f286eiMjmf9/bzp6IyOZAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7+puv//xCP6mKm6///EI/qYqbr//8Qj+pipuv//xCP6mP9//3//fwCA/3//f/9/AID/f/9//38AgP9//3//fwCA////f/9//7////9//3//v////3//f/+/////f/9//7///////38AgP//////fwCA//////9/AID//////38AgG66AAC3TUGubroAALdNQa5uugAAt01Brm66AAC3TUGuAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7//f4fGXEzarv9/h8ZcTNqu/3+HxlxM2q7/f4fGXEzarv9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+/")
+}]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0d4jt"]
+resource_name = "texture_08"
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("12_1uukn")
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_cpgrl"]
+_surfaces = [{
+"aabb": AABB(-11.5, -26.5, -8.542969, 24, 14.5, 12.542969),
+"attribute_data": PackedByteArray("/////48sCr86st0+/////48sCr9Lx4M//////7b4Gb9Lx4M//////7b4Gb86st0+/////48sCr9kwvw+/////7b4Gb9kwvw+/////7b4Gb99+Z0+/////48sCr99+Z0+/////2TC/L46st0+/////335nb46st0+/////335nb5Lx4M//////2TC/L5Lx4M//////48sCj86st0+/////7b4GT86st0+/////7b4GT9Lx4M//////48sCj9Lx4M//////48sCr99+Z2+/////7b4Gb99+Z2+/////7b4Gb9kwvy+/////48sCr9kwvy+/////2TC/D46st0+/////2TC/D5Lx4M//////335nT5Lx4M//////335nT46st0+/////48sCr86st0+/////48sCr9Lx4M//////7b4Gb9Lx4M//////7b4Gb86st0+/////48sCr/sodI9/////7b4Gb/sodI9/////7b4Gb8botK9/////48sCr8botK9/////+yh0r06st0+/////xui0j06st0+/////xui0j1Lx4M//////+yh0r1Lx4M//////48sCj86st0+/////7b4GT86st0+/////7b4GT9Lx4M//////48sCj9Lx4M//////48sCr/sodK9/////48sCr8botI9/////7b4Gb8botI9/////7b4Gb/sodK9/////+yh0j06st0+/////+yh0j1Lx4M//////xui0r1Lx4M//////xui0r06st0+/////48sCr86st0+/////48sCr9Lx4M//////7b4Gb9Lx4M//////7b4Gb86st0+/////48sCr+I+Z2+/////7b4Gb+I+Z2+/////7b4Gb9wwvy+/////48sCr9wwvy+/////4j5nT46st0+/////3DC/D46st0+/////3DC/D5Lx4M//////4j5nT5Lx4M//////48sCj86st0+/////7b4GT86st0+/////7b4GT9Lx4M//////48sCj9Lx4M//////48sCr9wwvw+/////7b4Gb9wwvw+/////7b4Gb+I+Z0+/////48sCr+I+Z0+/////4j5nb46st0+/////4j5nb5Lx4M//////3DC/L5Lx4M//////3DC/L46st0+/////7PngL46st0+/////7PngL5Lx4M//////wGAoL5Lx4M//////wGAoL46st0+/////7PngL5kwvw+/////wGAoL5kwvw+/////wGAoL59+Z0+/////7PngL59+Z0+/////2TC/L46st0+/////335nb46st0+/////335nb5Lx4M//////2TC/L5Lx4M//////7PngD46st0+/////wGAoD46st0+/////wGAoD5Lx4M//////7PngD5Lx4M//////7PngL59+Z2+/////wGAoL59+Z2+/////wGAoL5kwvy+/////7PngL5kwvy+/////2TC/D46st0+/////2TC/D5Lx4M//////335nT5Lx4M//////335nT46st0+/////7PngL46st0+/////7PngL5Lx4M//////wGAoL5Lx4M//////wGAoL46st0+/////7PngL7sodI9/////wGAoL7sodI9/////wGAoL4botK9/////7PngL4botK9/////+yh0r06st0+/////xui0j06st0+/////xui0j1Lx4M//////+yh0r1Lx4M//////7PngD46st0+/////wGAoD46st0+/////wGAoD5Lx4M//////7PngD5Lx4M//////7PngL7sodK9/////7PngL4botI9/////wGAoL4botI9/////wGAoL7sodK9/////+yh0j06st0+/////+yh0j1Lx4M//////xui0r1Lx4M//////xui0r06st0+/////7PngL46st0+/////7PngL5Lx4M//////wGAoL5Lx4M//////wGAoL46st0+/////7PngL6I+Z2+/////wGAoL6I+Z2+/////wGAoL5wwvy+/////7PngL5wwvy+/////4j5nT46st0+/////3DC/D46st0+/////3DC/D5Lx4M//////4j5nT5Lx4M//////7PngD46st0+/////wGAoD46st0+/////wGAoD5Lx4M//////7PngD5Lx4M//////7PngL5wwvw+/////wGAoL5wwvw+/////wGAoL6I+Z0+/////7PngL6I+Z0+/////4j5nb46st0+/////4j5nb5Lx4M//////3DC/L5Lx4M//////3DC/L46st0+/////7OhgL61+Bk//////9qYq761+Bk//////9qYq76OLAo//////7OhgL6OLAo//////6rIDz7vyYm9/////+uzmjyP7jW+//////xXkT2pJdW9/////0rJvT6OLAo///////RV1T6OLAo///////RV1T61+Bk//////0rJvT61+Bk//////77IDz61+Bk//////77IDz6OLAo//////yRYkT2OLAo//////yRYkT21+Bk///////xXkT2pJdW9/////+uzmjyP7jW+/////6rIDz7vyYm9//////4AcD8AABg//////5hskj8AABg//////5hskj8AAAg///////4AcD8AAAg//////8haQ77+f0m//////53NgL4AgEm//////4UoUr3+FFe//////4UoUr3+FFe//////53NgL4AgEm//////8haQ77+f0m//////+BaQ74AAAg//////6nNgL4AAAg//////6nNgL4AABg//////+BaQ74AABg//////zIpBz8AAAg//////zIpBz8AABg//////0Uf5j4AABg//////0Uf5j4AAAg//////0GrED+OLAo//////7b0vT6OLAo//////7b0vT61+Bk//////0GrED+1+Bk//////9t0Pr61iza+/////xrfFzuydQO+/////2dWN73Hncm9/////2dWN72OLAo//////2dWN721+Bk//////xrfFzu1+Bk//////xvfFzuOLAo//////9qYqz6OLAo//////9qYqz61+Bk//////7OhgD61+Bk//////7OhgD6OLAo//////2dWN73Hncm9/////xvfFzuydQO+/////9t0Pr61iza+/////6HBI7+C6J29/////56zFb+D6J29/////5+6HL9uUSi+/////56zFb+1+Bk//////56zFb+OLAo//////6HBI7+OLAo//////6HBI7+1+Bk///////RV1b61+Bk///////RV1b6OLAo//////0rJvb6OLAo//////0rJvb61+Bk//////5+6HL9WUSi+/////56zFb9T6J29/////6HBI79S6J29/////zLWFj+1+Bk//////90PCz+1+Bk//////90PCz+OLAo//////zLWFj+OLAo//////0T2Br+1+Bk//////0T2Br+OLAo//////6cB5L6OLAo//////6cB5L61+Bk//////0ZJV76VKHW//////1DBsr6mUWK//////2RPhr6mUWK//////3RPhr61+Bk//////3RPhr6OLAo//////2DBsr6OLAo//////2DBsr61+Bk//////90PC7+1+Bk//////zLWFr+1+Bk//////zLWFr+OLAo//////90PC7+OLAo//////4ZPhr6mUWK//////3LBsr6mUWK//////4pJV76VKHW//////8oIpj2OLAo//////zhckDyOLAo//////zhckDy1+Bk//////8oIpj21+Bk//////27HLT+t52c9/////3mOFz/34hC9/////9njJD/zixw9//////HcaT6OLAo///////HcaT61+Bk//////yJ7jD61+Bk//////yJ7jD6OLAo//////9njJD/zixw9/////3mOFz/34hC9/////27HLT+t52c9/////3THLT+OLAo//////3THLT+1+Bk//////9/jJD+1+Bk//////9/jJD+OLAo//////0ef0T4AAAg//////0ef0T4AABg//////2bS+T4AABg//////2bS+T4AAAg//////1WbQL4AAAg//////+RaAr4AAAg//////+RaAr4AABg//////1WbQL4AABg//////z2bQL4EAJi9/////8xaAr7s/5e9/////7BdRzz5UwK+/////7FdRzz5UwK+/////8xaAr7s/5e9/////z2bQL4EAJi9/////5hskj8AABg///////4AcD8AABg///////4AcD8AAAg//////5hskj8AAAg///////BCNr6OLAo///////BCNr61+Bk//////0WDvr61+Bk//////0WDvr6OLAo//////9+ABD8Lhm0//////5GXqD6KwGA//////8Oe3T7YoXI//////8oIpr2OLAo//////8oIpr21+Bk//////zhckLy1+Bk//////zhckLyOLAo//////9+ABD+OLAo//////9+ABD+1+Bk//////8Oe3T61+Bk//////8Oe3T6OLAo//////8Oe3T7YoXI//////5KXqD6KwGA//////9+ABD8Lhm0//////zmP9b21+Bk//////6v/Mr61+Bk//////6v/Mr6OLAo//////zmP9b2OLAo//////35/BD+OLAo//////1Jy8T6OLAo//////1Jy8T61+Bk//////35/BD+1+Bk//////yJ7jL61+Bk///////Hcab61+Bk///////Hcab6OLAo//////yJ7jL6OLAo//////zmP9b0Av7Y+/////6v/Mr4Av7Y+/////6PjFr5pEIo+/////6PjFr51EIo+/////6v/Mr4Mv7Y+/////zmP9b0Mv7Y+/////7jEz76OLAo//////5qv+b6OLAo//////5qv+b61+Bk//////7jEz761+Bk//////21azr21+Bk//////w4RQL61+Bk//////w4RQL6OLAo//////21azr2OLAo//////x1azr0sSSY//////+YQQL4sSSY//////zNeR70+chM//////1Jy8b6OLAo//////35/BL+OLAo//////35/BL+1+Bk//////1Jy8b61+Bk//////0RfR70+chM//////yoRQL4sSSY//////6Vazr0sSSY//////7+hjr61+Bk//////7+hjr6OLAo//////+eYub6OLAo//////+eYub61+Bk//////5mmKr06d5S+/////wyRoz3c5De+/////6S9Kjy5kl2+/////yO/Kjy1+Bk//////yS/KjyOLAo//////zyRoz2OLAo//////zyRoz21+Bk//////1RJ9z61+Bk///////9qBz+1+Bk///////9qBz+OLAo//////1RJ9z6OLAo//////6O9Kjy5kl2+/////wyRoz3c5De+/////5qmKr06d5S+/////0ef0T4AAAg//////0ef0T4AABg//////2bS+T4AABg//////2bS+T4AAAg//////6lNoL4AAAg//////3Atgb4AAAg//////3Atgb4AABg//////6lNoL4AABg//////6FNoL4BAFO//////2gtgb7+/1K//////1MU573/lGC//////1MU573/lGC//////2gtgb7+/1K//////6FNoL4BAFO//////5hskj8AABg///////4AcD8AABg///////4AcD8AAAg//////5hskj8AAAg//////8p0xj6OLAo//////0zrFD+OLAo//////0zrFD+1+Bk//////8p0xj61+Bk//////2FB772S4kw//////4Q6nL4SHUA//////8bVJ75GjFQ//////7+hjj61+Bk//////+eYuT61+Bk//////+eYuT6OLAo//////7+hjj6OLAo//////2FB772OLAo//////2FB7721+Bk//////8bVJ761+Bk//////8bVJ76OLAo//////8bVJ75GjFQ//////4Q6nL4SHUA//////2FB772S4kw//////6ZzIL+1+Bk//////6qBLr+1+Bk//////6qBLr+OLAo//////6ZzIL+OLAo//////zQWJT+1+Bk//////zQWJT+OLAo//////99PGT+OLAo//////99PGT+1+Bk//////1RJ9761+Bk//////1RJ976OLAo///////9qB7+OLAo///////9qB7+1+Bk//////6ZzIL9g9Bm+/////6qBLr9g9Bm+/////6h6J7+NUXO+/////6h6J791UXO+/////6qBLr9I9Bm+/////6ZzIL9I9Bm+/////6eBz76OLAo//////4ps+b6OLAo//////4ps+b61+Bk//////6eBz761+Bk//////4HPtb61+Bk//////21B4r61+Bk//////21B4r6OLAo//////4HPtb6OLAo//////3PPtb6xEXy//////19B4r6xEXy//////7Ikm75QdIe//////99PGb+OLAo//////zQWJb+OLAo//////zQWJb+1+Bk//////99PGb+1+Bk//////9Ikm75QdIe//////39B4r6xEXy//////5PPtb6xEXy//////4MuOD2OLAo///////0I3j2OLAo///////0I3j21+Bk//////4MuOD21+Bk//////4MOJz+ujp09/////3hHPT8A+iw+/////+NjND8SIxo+/////+ljND+1+Bk//////35HPT+1+Bk//////35HPT+OLAo//////+ljND+OLAo//////+NjND8SIxo+/////3hHPT8A+iw+/////4MOJz+ujp09/////7u57T2OLAo//////zL2JT6OLAo//////zL2JT61+Bk//////7u57T21+Bk///////4AcD8AAAg///////4AcD8AABg//////5hskj8AABg//////5hskj8AAAg//////6C1hr3e/xe9/////0GbAb4OABi9/////6/rlj30p7i9/////6/rlj30p7i9/////0GbAb4OABi9/////6C1hr3f/xe9/////02bAb4AAAg//////02bAb4AABg//////7i1hr0AABg//////7i1hr0AAAg//////zIpBz8AABg//////0Uf5j4AABg//////0Uf5j4AAAg//////zIpBz8AAAg//////xxDR76OLAo//////1oDx76OLAo//////1oDx761+Bk//////xxDR761+Bk//////6iX5T6NAHM//////+oAIz8Oxn8//////21PDT/tcII//////21PDT+OLAo//////21PDT+1+Bk//////+oAIz+1+Bk//////+oAIz+OLAo//////4MuOL2OLAo//////4MuOL21+Bk///////0I3r21+Bk///////0I3r2OLAo//////21PDT/tcII//////+oAIz8Oxn8//////6iX5T6NAHM//////4//B74VP9w+/////wGPn70VP9w+/////w7H171/kK8+/////4//B761+Bk//////wGPn721+Bk//////wGPn72OLAo//////4//B76OLAo//////zL2Jb61+Bk//////zL2Jb6OLAo//////7u57b2OLAo//////7u57b21+Bk//////w7H172HkK8+/////wGPn70dP9w+/////4//B74dP9w+/////03y1D61+Bk//////03y1D6OLAo///////d+7D6OLAo///////d+7D61+Bk//////80XB7+1+Bk//////80XB7+OLAo//////7dE5L6OLAo//////7dE5L61+Bk//////wSiND12m6W+/////7Ehwr0x23++/////wvQArwx23++/////0zSAry1+Bk//////0vSAryOLAo///////khwr2OLAo///////khwr21+Bk//////03y1L61+Bk///////d+7L61+Bk///////d+7L6OLAo//////03y1L6OLAo//////wzUArwx23++/////zEiwr0x23++/////wShND12m6W+/////8oIpj2y55A+/////zhckDyy55A+/////zhckDwAgLA+/////8oIpj0AgLA+/////27HLT+r52c9/////3mOFz/54hC9/////9njJD/xixw9//////HcaT6y55A+//////HcaT4AgLA+/////yN7jD4AgLA+/////yN7jD6y55A+/////9njJD/wixw9/////3mOFz/64hC9/////27HLT+q52c9/////3THLT+y55A+/////3THLT8AgLA+/////9/jJD8AgLA+/////9/jJD+y55A+/////0ef0T4AAJA+/////0ef0T4MALA+/////2XS+T4MALA+/////2XS+T4AAJA+/////1WbQL4AAJA+/////+RaAr4AAJA+/////+RaAr4MALA+/////1WbQL4MALA+/////z2bQL4FAJi9/////8xaAr7t/5e9/////7ldRzz5UwK+/////7pdRzz5UwK+/////8xaAr7t/5e9/////z2bQL4FAJi9/////5dskj8MALA+//////4AcD8MALA+//////4AcD8AAJA+/////5dskj8AAJA+//////BCNr6y55A+//////BCNr4AgLA+/////0WDvr4AgLA+/////0WDvr6y55A+/////9+ABD8Lhm0//////5KXqD6KwGA//////8Oe3T7YoXI//////8oIpr2y55A+/////8oIpr0AgLA+/////zhckLwAgLA+/////zhckLyy55A+/////+CABD+y55A+/////+CABD8AgLA+/////8We3T4AgLA+/////8We3T6y55A+/////8Oe3T7YoXI//////5KXqD6KwGA//////9+ABD8Lhm0//////0CP9b0AgLA+/////6//Mr4AgLA+/////6//Mr6y55A+/////0CP9b2y55A+/////35/BD8AgLA+/////35/BD+y55A+/////1Jy8T6y55A+/////1Jy8T4AgLA+//////Hcab4AgLA+//////Hcab6y55A+/////yN7jL6y55A+/////yN7jL4AgLA+/////0CP9b3/vrY+/////6//Mr4Av7Y+/////6fjFr5pEIo+/////6fjFr51EIo+/////6//Mr4Mv7Y+/////0CP9b0Lv7Y+/////7jEz76y55A+/////5qv+b6y55A+/////5qv+b4AgLA+/////7jEz74AgLA+/////2xazr0AgLA+/////w4RQL4AgLA+/////w4RQL6y55A+/////2xazr2y55A+/////xxazr0qSSY//////+YQQL4qSSY//////zFeR707chM//////1Jy8b6y55A+/////35/BL+y55A+/////35/BL8AgLA+/////1Jy8b4AgLA+/////zFfR707chM//////yYRQL4qSSY//////5xazr0qSSY//////7OhgL4AgLA+/////9qYq74AgLA+/////9qYq76y55A+/////7OhgL6y55A+/////6rIDz7wyYm9/////+2zmjyP7jW+//////1XkT2qJdW9/////0nJvT6y55A+//////NV1T6y55A+//////NV1T4AgLA+/////0nJvT4AgLA+/////8LIDz4AgLA+/////8LIDz6y55A+/////y1YkT2y55A+/////yxYkT0AgLA+//////xXkT2qJdW9/////+2zmjyP7jW+/////6rIDz7wyYm9//////4AcD8AAJA+//////4AcD8MALA+/////5dskj8MALA+/////5dskj8AAJA+/////8haQ77+f0m//////5zNgL4BgEm//////4MoUr3+FFe//////4IoUr3+FFe//////5zNgL4BgEm//////8haQ77+f0m//////9xaQ74AAJA+/////6bNgL4AAJA+/////6bNgL4MALA+/////9xaQ74MALA+/////zIpBz8AAJA+/////zIpBz8MALA+/////0Uf5j4MALA+/////0Uf5j4AAJA+/////7b0vT6y55A+/////7b0vT4AgLA+/////0GrED8AgLA+/////0GrED+y55A+/////9t0Pr61iza+/////yPfFzuzdQO+/////2ZWN73Incm9/////2ZWN72y55A+/////2ZWN70AgLA+/////yPfFzsAgLA+/////yXfFzuy55A+/////9qYqz6y55A+/////9qYqz4AgLA+/////7OhgD4AgLA+/////7OhgD6y55A+/////2ZWN73Incm9/////yXfFzuzdQO+/////9t0Pr61iza+/////6HBI7+D6J29/////52zFb+E6J29/////5+6HL9vUSi+/////52zFb8AgLA+/////52zFb+y55A+/////6HBI7+y55A+/////6HBI78AgLA+//////NV1b4AgLA+//////NV1b6y55A+/////0nJvb6y55A+/////0nJvb4AgLA+/////5+6HL9XUSi+/////52zFb9U6J29/////6HBI79T6J29/////zLWFj8AgLA+/////90PCz8AgLA+/////90PCz+y55A+/////zLWFj+y55A+/////0T2Br8AgLA+/////0T2Br+y55A+/////6YB5L6y55A+/////6YB5L4AgLA+/////0VJV76VKHW//////0/Bsr6mUWK//////2NPhr6mUWK//////3RPhr4AgLA+/////3NPhr6y55A+/////1/Bsr6y55A+/////1/Bsr4AgLA+/////90PC78AgLA+/////zLWFr8AgLA+/////zLWFr+y55A+/////90PC7+y55A+/////4RPhr6mUWK//////2/Bsr6mUWK//////4VJV76VKHW//////4suOD2y55A+/////wEJ3j2y55A+/////wEJ3j0AgLA+/////4suOD0AgLA+/////4MOBz9djp09/////3hHHT/Y+Sw+/////+NjFD/pIho+/////+ljFD8AgLA+/////35HHT8AgLA+/////35HHT+y55A+/////+ljFD+y55A+/////+NjFD/pIho+/////3hHHT/Y+Sw+/////4MOBz9djp09/////7u57T2y55A+/////zL2JT6y55A+/////zL2JT4AgLA+/////7u57T0AgLA+//////4AcD8MALA+/////5dskj8MALA+/////5dskj8AAJA+//////4AcD8AAJA+/////89aQ76//xe9/////6DNgL7v/xe9/////6AoUr3lp7i9/////6AoUr3lp7i9/////6DNgL7v/xe9/////89aQ76//xe9/////6bNgL4AAJA+/////6bNgL4MALA+/////9taQ74MALA+/////9taQ74AAJA+/////zIpBz8AAJA+/////zIpBz8MALA+/////0Uf5j4MALA+/////0Uf5j4AAJA+/////zeGjr2y55A+/////1oDh76y55A+/////1oDh74AgLA+/////zeGjr0AgLA+/////6iXpT6NAHM//////+oAAz8Oxn8//////9qe2j7tcII//////9ue2j6y55A+/////9ue2j4AgLA+/////+oAAz8AgLA+/////+oAAz+y55A+/////4suOL2y55A+/////4suOL0AgLA+/////wEJ3r0AgLA+/////wEJ3r2y55A+/////9qe2j7tcII//////+oAAz8Oxn8//////6iXpT6NAHM//////8f/g74RP9w+/////4DHT74RP9w+/////4fja756kK8+/////8f/g74AgLA+/////4DHT74AgLA+/////4DHT76y55A+/////8f/g76y55A+/////zL2Jb4AgLA+/////zL2Jb6y55A+/////7u57b2y55A+/////7u57b0AgLA+/////4fja76GkK8+/////4DHT74dP9w+/////8f/g74dP9w+/////0/y1D4AgLA+/////0/y1D6y55A+//////l+7D6y55A+//////l+7D4AgLA+/////80XB78AgLA+/////80XB7+y55A+/////7dE5L6y55A+/////7dE5L4AgLA+/////wWvpb1ym6W+/////9wQYb4p23++/////wQtCL4q23++/////yQtCL4AgLA+/////yQtCL6y55A+//////wQYb6y55A+//////wQYb4AgLA+/////0/y1L4AgLA+//////l+7L4AgLA+//////l+7L6y55A+/////0/y1L6y55A+/////0QtCL4q23++/////xwRYb4p23++/////4Wvpb1ym6W+/////7+hjr4AgLA+/////7+hjr6y55A+/////+eYub6y55A+/////+eYub4AgLA+/////5imKr04d5S+/////w2Roz3Z5De+/////6i9Kjy2kl2+/////6e+KjwAgLA+/////6i+Kjyy55A+/////y2Roz2y55A+/////yyRoz0AgLA+/////1RJ9z4AgLA+//////9qBz8AgLA+//////9qBz+y55A+/////1RJ9z6y55A+/////6e9Kjy2kl2+/////wyRoz3Z5De+/////5mmKr04d5S+/////0ef0T4AAJA+/////0ef0T4MALA+/////2bS+T4MALA+/////2bS+T4AAJA+/////3Atgb4AAJA+/////3Atgb4MALA+/////6lNoL4MALA+/////6lNoL4AAJA+/////6FNoL4BAFO//////2gtgb7+/1K//////1IU573/lGC//////1IU573/lGC//////2gtgb7+/1K//////6FNoL4BAFO//////5dskj8AAJA+/////5dskj8MALA+//////4AcD8MALA+//////4AcD8AAJA+/////8p0xj6y55A+/////0zrFD+y55A+/////0zrFD8AgLA+/////8p0xj4AgLA+/////2BB772S4kw//////4Q6nL4SHUA//////8bVJ75GjFQ//////7+hjj4AgLA+/////+eYuT4AgLA+/////+eYuT6y55A+/////7+hjj6y55A+/////2BB772y55A+/////2BB770AgLA+/////8bVJ74AgLA+/////8bVJ76y55A+/////8bVJ75GjFQ//////4Q6nL4SHUA//////2BB772S4kw//////6ZzIL8AgLA+/////6qBLr8AgLA+/////6qBLr+y55A+/////6ZzIL+y55A+/////zUWJT8AgLA+/////zUWJT+y55A+/////99PGT+y55A+/////99PGT8AgLA+/////1RJ974AgLA+/////1RJ976y55A+//////9qB7+y55A+//////9qB78AgLA+/////6ZzIL9h9Bm+/////6qBLr9g9Bm+/////6h6J7+NUXO+/////6h6J791UXO+/////6qBLr9I9Bm+/////6ZzIL9J9Bm+/////6eBz76y55A+/////4ls+b6y55A+/////4ls+b4AgLA+/////6eBz74AgLA+/////4DPtb4AgLA+/////2xB4r4AgLA+/////2xB4r6y55A+/////4DPtb6y55A+/////3LPtb6xEXy//////15B4r6xEXy//////7Ikm75QdIe//////99PGb+y55A+/////zUWJb+y55A+/////zUWJb8AgLA+/////99PGb8AgLA+/////9Ikm75QdIe//////35B4r6xEXy//////5LPtb6xEXy/"),
+"format": 34359742495,
+"index_count": 1176,
+"index_data": PackedByteArray("AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcAGAAZABoAGAAaABsAHAAdAB4AHAAeAB8AIAAhACIAIAAiACMAJAAlACYAJAAmACcAKAApACoAKAAqACsALAAtAC4ALAAuAC8AMAAxADIAMAAyADMANAA1ADYANAA2ADcAOAA5ADoAOAA6ADsAPAA9AD4APAA+AD8AQABBAEIAQABCAEMARABFAEYARABGAEcASABJAEoASABKAEsATABNAE4ATABOAE8AUABRAFIAUABSAFMAVABVAFYAVABWAFcAWABZAFoAWABaAFsAXABdAF4AXABeAF8AYABhAGIAYABiAGMAZABlAGYAZABmAGcAaABpAGoAaABqAGsAbABtAG4AbABuAG8AcABxAHIAcAByAHMAdAB1AHYAdAB2AHcAeAB5AHoAeAB6AHsAfAB9AH4AfAB+AH8AgACBAIIAgACCAIMAhACFAIYAhACGAIcAiACJAIoAiACKAIsAjACNAI4AjACOAI8AkACRAJIAkACSAJMAlACVAJYAlwCYAJkAlwCZAJoAmwCcAJ0AmwCdAJ4AnwCgAKEAogCjAKQAogCkAKUApgCnAKgAqQCqAKsArACtAK4ArACuAK8AsACxALIAsACyALMAtAC1ALYAtAC2ALcAuAC5ALoAuwC8AL0AuwC9AL4AvwDAAMEAvwDBAMIAwwDEAMUAxgDHAMgAyQDKAMsAyQDLAMwAzQDOAM8AzQDPANAA0QDSANMA1ADVANYA1ADWANcA2ADZANoA2ADaANsA3ADdAN4A3wDgAOEA3wDhAOIA4wDkAOUA4wDlAOYA5wDoAOkA6gDrAOwA6gDsAO0A7gDvAPAA8QDyAPMA8QDzAPQA9QD2APcA+AD5APoA+AD6APsA/AD9AP4A/AD+AP8AAAEBAQIBAAECAQMBBAEFAQYBBwEIAQkBCgELAQwBCgEMAQ0BDgEPARABDgEQAREBEgETARQBFQEWARcBFQEXARgBGQEaARsBGQEbARwBHQEeAR8BIAEhASIBIAEiASMBJAElASYBJAEmAScBKAEpASoBKAEqASsBLAEtAS4BLwEwATEBMgEzATQBMgE0ATUBNgE3ATgBNgE4ATkBOgE7ATwBPQE+AT8BPQE/AUABQQFCAUMBRAFFAUYBRAFGAUcBSAFJAUoBSwFMAU0BSwFNAU4BTwFQAVEBTwFRAVIBUwFUAVUBVgFXAVgBVgFYAVkBWgFbAVwBWgFcAV0BXgFfAWABYQFiAWMBZAFlAWYBZAFmAWcBaAFpAWoBaAFqAWsBbAFtAW4BbwFwAXEBbwFxAXIBcwF0AXUBcwF1AXYBdwF4AXkBegF7AXwBegF8AX0BfgF/AYABfgGAAYEBggGDAYQBggGEAYUBhgGHAYgBiQGKAYsBjAGNAY4BjAGOAY8BkAGRAZIBkAGSAZMBlAGVAZYBlwGYAZkBlwGZAZoBmwGcAZ0BngGfAaABngGgAaEBogGjAaQBpQGmAacBpQGnAagBqQGqAasBrAGtAa4BrAGuAa8BsAGxAbIBsAGyAbMBtAG1AbYBtwG4AbkBugG7AbwBugG8Ab0BvgG/AcABvgHAAcEBwgHDAcQBwgHEAcUBxgHHAcgByQHKAcsByQHLAcwBzQHOAc8BzQHPAdAB0QHSAdMB1AHVAdYB1wHYAdkB1wHZAdoB2wHcAd0B2wHdAd4B3wHgAeEB4gHjAeQB4gHkAeUB5gHnAegB5gHoAekB6gHrAewB7QHuAe8B7QHvAfAB8QHyAfMB8QHzAfQB9QH2AfcB+AH5AfoB+AH6AfsB/AH9Af4B/wEAAgEC/wEBAgICAwIEAgUCBgIHAggCBgIIAgkCCgILAgwCCgIMAg0CDgIPAhACDgIQAhECEgITAhQCFQIWAhcCGAIZAhoCGAIaAhsCHAIdAh4CHAIeAh8CIAIhAiICIwIkAiUCIwIlAiYCJwIoAikCJwIpAioCKwIsAi0CLgIvAjACLgIwAjECMgIzAjQCMgI0AjUCNgI3AjgCNgI4AjkCOgI7AjwCPQI+Aj8CQAJBAkICQAJCAkMCRAJFAkYCRAJGAkcCSAJJAkoCSwJMAk0CSwJNAk4CTwJQAlECUgJTAlQCUgJUAlUCVgJXAlgCWQJaAlsCWQJbAlwCXQJeAl8CXQJfAmACYQJiAmMCZAJlAmYCZAJmAmcCaAJpAmoCawJsAm0CbgJvAnACbgJwAnECcgJzAnQCcgJ0AnUCdgJ3AngCdgJ4AnkCegJ7AnwCfQJ+An8CfQJ/AoACgQKCAoMCgQKDAoQChQKGAocCiAKJAooCiwKMAo0CiwKNAo4CjwKQApECjwKRApICkwKUApUClgKXApgClgKYApkCmgKbApwCmgKcAp0CngKfAqACoQKiAqMCoQKjAqQCpQKmAqcCpQKnAqgCqQKqAqsCrAKtAq4CrAKuAq8CsAKxArICswK0ArUCswK1ArYCtwK4ArkCugK7ArwCugK8Ar0CvgK/AsACvgLAAsECwgLDAsQCxQLGAscCyALJAsoCyALKAssCzALNAs4CzALOAs8C0ALRAtIC0ALSAtMC1ALVAtYC1wLYAtkC1wLZAtoC2wLcAt0C2wLdAt4C3wLgAuEC4gLjAuQC5QLmAucC5QLnAugC6QLqAusC6QLrAuwC7QLuAu8C8ALxAvIC8ALyAvMC9AL1AvYC9AL2AvcC+AL5AvoC+wL8Av0C+wL9Av4C/wIAAwED/wIBAwIDAwMEAwUDBgMHAwgDBgMIAwkDCgMLAwwDDQMOAw8DDQMPAxADEQMSAxMDEQMTAxQDFQMWAxcDGAMZAxoDGAMaAxsDHAMdAx4DHAMeAx8DIAMhAyIDIwMkAyUDJgMnAygDJgMoAykDKgMrAywDKgMsAy0DLgMvAzADMQMyAzMDMQMzAzQDNQM2AzcDNQM3AzgDOQM6AzsDPAM9Az4DPAM+Az8DQANBA0IDQANCA0MDRANFA0YDRANGA0cDSANJA0oDSwNMA00DTgNPA1ADTgNQA1EDUgNTA1QDUgNUA1UDVgNXA1gDWQNaA1sDWQNbA1wDXQNeA18D"),
+"material": SubResource("StandardMaterial3D_0d4jt"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 864,
+"vertex_data": PackedByteArray("AADgwAAAQMEAACBAAADgwAAA1MEAACBAAADgwAAA1MEAAIBAAADgwAAAQMEAAIBAAAA4wQAA1MEAACBAAAA4wQAA1MEAAIBAAADgwAAA1MEAAIBAAADgwAAA1MEAACBAAAA4wQAAQMEAAIBAAADgwAAAQMEAAIBAAADgwAAA1MEAAIBAAAA4wQAA1MEAAIBAAAA4wQAAQMEAACBAAAA4wQAAQMEAAIBAAAA4wQAA1MEAAIBAAAA4wQAA1MEAACBAAADgwAAAQMEAACBAAADgwAAAQMEAAIBAAAA4wQAAQMEAAIBAAAA4wQAAQMEAACBAAAA4wQAAQMEAACBAAAA4wQAA1MEAACBAAADgwAAA1MEAACBAAADgwAAAQMEAACBAAABAQAAAQMEAACBAAABAQAAA1MEAACBAAABAQAAA1MEAAIBAAABAQAAAQMEAAIBAAAAAwAAA1MEAACBAAAAAwAAA1MEAAIBAAABAQAAA1MEAAIBAAABAQAAA1MEAACBAAAAAwAAAQMEAAIBAAABAQAAAQMEAAIBAAABAQAAA1MEAAIBAAAAAwAAA1MEAAIBAAAAAwAAAQMEAACBAAAAAwAAAQMEAAIBAAAAAwAAA1MEAAIBAAAAAwAAA1MEAACBAAAAAwAAAQMEAACBAAABAQAAAQMEAACBAAABAQAAAQMEAAIBAAAAAwAAAQMEAAIBAAAAAwAAAQMEAACBAAAAAwAAA1MEAACBAAABAQAAA1MEAACBAAABAQAAAQMEAACBAAABIQQAAQMEAACBAAABIQQAA1MEAACBAAABIQQAA1MEAAIBAAABIQQAAQMEAAIBAAAAAQQAA1MEAACBAAAAAQQAA1MEAAIBAAABIQQAA1MEAAIBAAABIQQAA1MEAACBAAAAAQQAAQMEAAIBAAABIQQAAQMEAAIBAAABIQQAA1MEAAIBAAAAAQQAA1MEAAIBAAAAAQQAAQMEAACBAAAAAQQAAQMEAAIBAAAAAQQAA1MEAAIBAAAAAQQAA1MEAACBAAABIQQAAQMEAACBAAABIQQAAQMEAAIBAAAAAQQAAQMEAAIBAAAAAQQAAQMEAACBAAAAAQQAAQMEAACBAAAAAQQAA1MEAACBAAABIQQAA1MEAACBAAABIQQAAQMEAACBAAADgwAAAQMEAAAjBAADgwAAA1MEAAAjBAADgwAAA1MEAAODAAADgwAAAQMEAAODAAAA4wQAA1MEAAAjBAAA4wQAA1MEAAODAAADgwAAA1MEAAODAAADgwAAA1MEAAAjBAAA4wQAAQMEAAODAAADgwAAAQMEAAODAAADgwAAA1MEAAODAAAA4wQAA1MEAAODAAAA4wQAAQMEAAAjBAAA4wQAAQMEAAODAAAA4wQAA1MEAAODAAAA4wQAA1MEAAAjBAADgwAAAQMEAAAjBAADgwAAAQMEAAODAAAA4wQAAQMEAAODAAAA4wQAAQMEAAAjBAAA4wQAAQMEAAAjBAAA4wQAA1MEAAAjBAADgwAAA1MEAAAjBAADgwAAAQMEAAAjBAABAQAAAQMEAAAjBAABAQAAA1MEAAAjBAABAQAAA1MEAAODAAABAQAAAQMEAAODAAAAAwAAA1MEAAAjBAAAAwAAA1MEAAODAAABAQAAA1MEAAODAAABAQAAA1MEAAAjBAAAAwAAAQMEAAODAAABAQAAAQMEAAODAAABAQAAA1MEAAODAAAAAwAAA1MEAAODAAAAAwAAAQMEAAAjBAAAAwAAAQMEAAODAAAAAwAAA1MEAAODAAAAAwAAA1MEAAAjBAAAAwAAAQMEAAAjBAABAQAAAQMEAAAjBAABAQAAAQMEAAODAAAAAwAAAQMEAAODAAAAAwAAAQMEAAAjBAAAAwAAA1MEAAAjBAABAQAAA1MEAAAjBAABAQAAAQMEAAAjBAABIQQAAQMEAAAjBAABIQQAA1MEAAAjBAABIQQAA1MEAAODAAABIQQAAQMEAAODAAAAAQQAA1MEAAAjBAAAAQQAA1MEAAODAAABIQQAA1MEAAODAAABIQQAA1MEAAAjBAAAAQQAAQMEAAODAAABIQQAAQMEAAODAAABIQQAA1MEAAODAAAAAQQAA1MEAAODAAAAAQQAAQMEAAAjBAAAAQQAAQMEAAODAAAAAQQAA1MEAAODAAAAAQQAA1MEAAAjBAABIQQAAQMEAAAjBAABIQQAAQMEAAODAAAAAQQAAQMEAAODAAAAAQQAAQMEAAAjBAAAAQQAAQMEAAAjBAAAAQQAA1MEAAAjBAABIQQAA1MEAAAjBAABIQQAAQMEAAAjBAACgwAAASMEAAIBAAADgwAAAQMEAAIBAAADgwAAAQMEAACBAAACgwAAASMEAACBAAACgwAAASMEAACBAAADgwAAAQMEAACBAAADAwAAASMEAACBAAADAwAAASMEAACBAAADgwAAAQMEAACBAAADgwAAAQMEAAIBAAADAwAAASMEAAIBAAACgwAAASMEAAIBAAACgwAAASMEAACBAAADAwAAASMEAACBAAADAwAAASMEAAIBAAADAwAAASMEAAIBAAADgwAAAQMEAAIBAAACgwAAASMEAAIBAg7LiwADAQcHsBHRAg7LiwNlJbMHsBHRAg7LiwNlJbMHZyRJAg7LiwADAQcHZyRJA0Z7cwIAiYMHsBHRAg7LiwNlJbMHsBHRAg7LiwADAQcHsBHRAg7LiwADAQcHZyRJAg7LiwNlJbMHZyRJA0Z7cwIAiYMHZyRJA0Z7cwIAiYMHZyRJAg7LiwNlJbMHZyRJAg7LiwNlJbMHsBHRA0Z7cwIAiYMHsBHRA0Z7cwIAiYMHZyRJA0Z7cwIAiYMHsBHRAg7LiwADAQcHsBHRAg7LiwADAQcHZyRJAAADgwAAAQMEAACBAAACQwAAAQMEAACBAAACQwAAAQMEAAIBAAADgwAAAQMEAAIBAAADgwAAAQMEAAIBAAACQwAAAQMEAAIBAAACgwAAASMEAAIBAAACgwAAASMEAACBAAACgwAAASMEAAIBAAACQwAAAQMEAAIBAAACQwAAAQMEAACBAAADgwAAAQMEAACBAAADgwAAAQMEAAIBAAACgwAAASMEAAIBAAACgwAAASMEAACBAAACgwAAASMEAACBAAACQwAAAQMEAACBAAADgwAAAQMEAACBAAADQwAAAUMEAACBAAADAwAAASMEAACBAAADgwAAAQMEAACBAAADAwAAASMEAAIBAAADAwAAASMEAACBAAADQwAAAUMEAACBAAADQwAAAUMEAAIBAAADgwAAAQMEAAIBAAADgwAAAQMEAACBAAADAwAAASMEAACBAAADAwAAASMEAAIBAAADgwAAAQMEAAIBAAADAwAAASMEAAIBAAADQwAAAUMEAAIBAAADgwAAAQMEAAIBAAADQwAAAUMEAAIBAAADQwAAAUMEAACBAAADgwAAAQMEAACBAAADgwAAAYMEAAIBAAADgwAAAYMEAACBAAADgwAAAQMEAACBAAADgwAAAQMEAAIBAAADgwAAAQMEAACBAAADgwAAAYMEAACBAAADQwAAAUMEAACBAAADQwAAAUMEAAIBAAADQwAAAUMEAACBAAADgwAAAYMEAACBAAADgwAAAYMEAAIBAAADQwAAAUMEAAIBAAADgwAAAQMEAAIBAAADgwAAAQMEAACBAAADQwAAAUMEAACBAAADQwAAAUMEAAIBAAADgwAAAYMEAAIBAAADgwAAAQMEAAIBAAABgwAAASMEAACBAAAAAwAAAQMEAACBAAAAAwAAAQMEAAIBAAABgwAAASMEAAIBAAABgwAAASMEAAIBAAAAAwAAAQMEAAIBAAABAwAAASMEAAIBAAABAwAAASMEAACBAAABAwAAASMEAAIBAAAAAwAAAQMEAAIBAAAAAwAAAQMEAACBAAABAwAAASMEAACBAAAAAwAAAQMEAACBAAABgwAAASMEAACBAAABgwAAASMEAACBAAABgwAAASMEAAIBAAABAwAAASMEAAIBAAABAwAAASMEAACBATzblvwDAQcHZyRJATzblvwDAQcHsBHRAFYX9v4AiYMHsBHRAFYX9v4AiYMHZyRJATzblv9lJbMHZyRJAFYX9v4AiYMHZyRJAFYX9v4AiYMHsBHRATzblv9lJbMHsBHRATzblv9lJbMHsBHRAFYX9v4AiYMHsBHRATzblvwDAQcHsBHRATzblvwDAQcHZyRJAFYX9v4AiYMHZyRJATzblv9lJbMHZyRJATzblv9lJbMHsBHRATzblvwDAQcHsBHRATzblvwDAQcHZyRJATzblv9lJbMHZyRJAAAAAwAAAQMEAACBAAAAAwAAAQMEAAIBAAACQwAAAQMEAAIBAAACQwAAAQMEAACBAAACQwAAAQMEAAIBAAAAAwAAAQMEAAIBAAABgwAAASMEAAIBAAABgwAAASMEAACBAAABgwAAASMEAAIBAAAAAwAAAQMEAAIBAAAAAwAAAQMEAACBAAACQwAAAQMEAACBAAACQwAAAQMEAAIBAAABgwAAASMEAAIBAAABgwAAASMEAACBAAABgwAAASMEAACBAAAAAwAAAQMEAACBAAACQwAAAQMEAACBAAABAwAAASMEAAIBAAAAgwAAAUMEAAIBAAAAgwAAAUMEAACBAAABAwAAASMEAACBAAAAAwAAAQMEAACBAAAAgwAAAUMEAACBAAAAgwAAAUMEAAIBAAAAAwAAAQMEAAIBAAAAAwAAAQMEAAIBAAABAwAAASMEAAIBAAABAwAAASMEAACBAAAAAwAAAQMEAACBAAABAwAAASMEAACBAAAAgwAAAUMEAACBAAAAAwAAAQMEAACBAAAAAwAAAQMEAAIBAAAAgwAAAUMEAAIBAAABAwAAASMEAAIBAAAAAwAAAQMEAACBAAAAAwAAAYMEAACBAAAAAwAAAYMEAAIBAAAAAwAAAQMEAAIBAAAAgwAAAUMEAAIBAAAAAwAAAYMEAAIBAAAAAwAAAYMEAACBAAAAgwAAAUMEAACBAAAAgwAAAUMEAACBAAAAAwAAAYMEAACBAAAAAwAAAQMEAACBAAAAgwAAAUMEAACBAAAAAwAAAQMEAACBAAAAAwAAAQMEAAIBAAAAgwAAAUMEAAIBAAAAAwAAAQMEAAIBAAAAAwAAAYMEAAIBAAAAgwAAAUMEAAIBAAADAQAAASMEAAIBAAADAQAAASMEAACBAAAAAQQAAQMEAACBAAAAAQQAAQMEAAIBAAAAAQQAAQMEAACBAAADAQAAASMEAACBAAADgQAAASMEAACBAAADgQAAASMEAAIBAAADgQAAASMEAACBAAADAQAAASMEAACBAAADAQAAASMEAAIBAAADgQAAASMEAAIBAAAAAQQAAQMEAAIBAAAAAQQAAQMEAACBAAADgQAAASMEAACBAAADgQAAASMEAAIBAAADAQAAASMEAAIBAAAAAQQAAQMEAAIBAOFkBQQDAQcHZyRJAOFkBQQDAQcHsBHRAv578QIAiYMHsBHRAv578QIAiYMHZyRJAOFkBQdlJbMHZyRJAv578QIAiYMHZyRJAv578QIAiYMHsBHRAOFkBQdlJbMHsBHRAOFkBQdlJbMHsBHRAv578QIAiYMHsBHRAOFkBQQDAQcHsBHRAOFkBQQDAQcHZyRJAv578QIAiYMHZyRJAOFkBQdlJbMHZyRJAOFkBQdlJbMHsBHRAOFkBQQDAQcHsBHRAOFkBQQDAQcHZyRJAOFkBQdlJbMHZyRJAAACwQAAAQMEAACBAAAAAQQAAQMEAACBAAAAAQQAAQMEAAIBAAACwQAAAQMEAAIBAAACwQAAAQMEAAIBAAAAAQQAAQMEAAIBAAADAQAAASMEAAIBAAADAQAAASMEAAIBAAAAAQQAAQMEAAIBAAAAAQQAAQMEAACBAAADAQAAASMEAACBAAACwQAAAQMEAACBAAACwQAAAQMEAAIBAAADAQAAASMEAAIBAAADAQAAASMEAACBAAADAQAAASMEAACBAAAAAQQAAQMEAACBAAACwQAAAQMEAACBAAADgQAAASMEAAIBAAADwQAAAUMEAAIBAAADwQAAAUMEAACBAAADgQAAASMEAACBAAAAAQQAAQMEAAIBAAAAAQQAAQMEAACBAAADwQAAAUMEAACBAAADwQAAAUMEAAIBAAADgQAAASMEAAIBAAADgQAAASMEAACBAAAAAQQAAQMEAACBAAAAAQQAAQMEAAIBAAADgQAAASMEAACBAAADwQAAAUMEAACBAAAAAQQAAQMEAACBAAAAAQQAAQMEAAIBAAADwQAAAUMEAAIBAAADgQAAASMEAAIBAAAAAQQAAQMEAACBAAAAAQQAAYMEAACBAAAAAQQAAYMEAAIBAAAAAQQAAQMEAAIBAAADwQAAAUMEAAIBAAAAAQQAAYMEAAIBAAAAAQQAAYMEAACBAAADwQAAAUMEAACBAAADwQAAAUMEAACBAAAAAQQAAYMEAACBAAAAAQQAAQMEAACBAAADwQAAAUMEAACBAAAAAQQAAQMEAACBAAAAAQQAAQMEAAIBAAADwQAAAUMEAAIBAAAAAQQAAQMEAAIBAAAAAQQAAYMEAAIBAAADwQAAAUMEAAIBAAABAQAAAQMEAACBAAACQQAAASMEAACBAAACQQAAASMEAAIBAAABAQAAAQMEAAIBAAABAQAAAQMEAAIBAAACQQAAASMEAAIBAAACAQAAASMEAAIBAAACAQAAASMEAAIBAAACQQAAASMEAAIBAAACQQAAASMEAACBAAACAQAAASMEAACBAAACAQAAASMEAACBAAACQQAAASMEAACBAAABAQAAAQMEAACBAAACAQAAASMEAACBAAABAQAAAQMEAACBAAABAQAAAQMEAAIBAAACAQAAASMEAAIBABJsyQADAQcHZyRJABJsyQADAQcHsBHRABJsyQNlJbMHsBHRABJsyQNlJbMHZyRJAZsI+QIAiYMHsBHRABJsyQNlJbMHsBHRABJsyQADAQcHsBHRABJsyQADAQcHZyRJABJsyQNlJbMHZyRJAZsI+QIAiYMHZyRJABJsyQNlJbMHZyRJABJsyQNlJbMHsBHRAZsI+QIAiYMHsBHRAZsI+QIAiYMHZyRJAZsI+QIAiYMHsBHRABJsyQADAQcHsBHRABJsyQADAQcHZyRJAZsI+QIAiYMHZyRJAAABAQAAAQMEAACBAAACwQAAAQMEAACBAAACwQAAAQMEAAIBAAABAQAAAQMEAAIBAAABAQAAAQMEAAIBAAACwQAAAQMEAAIBAAACQQAAASMEAAIBAAACQQAAASMEAACBAAACQQAAASMEAAIBAAACwQAAAQMEAAIBAAACwQAAAQMEAACBAAABAQAAAQMEAACBAAABAQAAAQMEAAIBAAACQQAAASMEAAIBAAACQQAAASMEAACBAAACQQAAASMEAACBAAACwQAAAQMEAACBAAABAQAAAQMEAACBAAABgQAAAUMEAACBAAACAQAAASMEAACBAAABAQAAAQMEAACBAAABgQAAAUMEAAIBAAACAQAAASMEAAIBAAACAQAAASMEAACBAAABgQAAAUMEAACBAAABAQAAAQMEAAIBAAABAQAAAQMEAACBAAACAQAAASMEAACBAAACAQAAASMEAAIBAAABAQAAAQMEAAIBAAACAQAAASMEAAIBAAABgQAAAUMEAAIBAAABgQAAAUMEAAIBAAABgQAAAUMEAACBAAABAQAAAQMEAACBAAABAQAAAQMEAAIBAAABAQAAAYMEAAIBAAABAQAAAYMEAACBAAABAQAAAQMEAACBAAABAQAAAQMEAAIBAAABAQAAAQMEAACBAAABAQAAAYMEAACBAAABgQAAAUMEAACBAAABgQAAAUMEAAIBAAABgQAAAUMEAACBAAABAQAAAYMEAACBAAABAQAAAYMEAAIBAAABgQAAAUMEAAIBAAABAQAAAQMEAAIBAAABAQAAAQMEAACBAAABgQAAAUMEAACBAAABgQAAAUMEAAIBAAABAQAAAYMEAAIBAAABAQAAAQMEAAIBAAABgwAAASMEAAAjBAAAAwAAAQMEAAAjBAAAAwAAAQMEAAODAAABgwAAASMEAAODAAABgwAAASMEAAODAAAAAwAAAQMEAAODAAABAwAAASMEAAODAAABAwAAASMEAAAjBAABAwAAASMEAAODAAAAAwAAAQMEAAODAAAAAwAAAQMEAAAjBAABAwAAASMEAAAjBAAAAwAAAQMEAAAjBAABgwAAASMEAAAjBAABgwAAASMEAAAjBAABgwAAASMEAAODAAABAwAAASMEAAODAAABAwAAASMEAAAjBTzblvwDAQcEAsAjBTzblvwDAQcFkwuDAFYX9v4AiYMFkwuDAFYX9v4AiYMEAsAjBTzblv9lJbMEAsAjBFYX9v4AiYMEAsAjBFYX9v4AiYMFkwuDATzblv9lJbMFkwuDATzblv9lJbMFkwuDAFYX9v4AiYMFkwuDATzblvwDAQcFkwuDATzblvwDAQcEAsAjBFYX9v4AiYMEAsAjBTzblv9lJbMEAsAjBTzblv9lJbMFkwuDATzblvwDAQcFkwuDATzblvwDAQcEAsAjBTzblv9lJbMEAsAjBAAAAwAAAQMEAAAjBAAAAwAAAQMEAAODAAACQwAAAQMEAAODAAACQwAAAQMEAAAjBAACQwAAAQMEAAODAAAAAwAAAQMEAAODAAABgwAAASMEAAODAAABgwAAASMEAAAjBAABgwAAASMEAAODAAAAAwAAAQMEAAODAAAAAwAAAQMEAAAjBAACQwAAAQMEAAAjBAACQwAAAQMEAAODAAABgwAAASMEAAODAAABgwAAASMEAAAjBAABgwAAASMEAAAjBAAAAwAAAQMEAAAjBAACQwAAAQMEAAAjBAABAwAAASMEAAODAAAAgwAAAUMEAAODAAAAgwAAAUMEAAAjBAABAwAAASMEAAAjBAAAAwAAAQMEAAODAAAAAwAAAQMEAAAjBAAAgwAAAUMEAAAjBAAAgwAAAUMEAAODAAABAwAAASMEAAODAAABAwAAASMEAAAjBAAAAwAAAQMEAAAjBAAAAwAAAQMEAAODAAABAwAAASMEAAAjBAAAgwAAAUMEAAAjBAAAAwAAAQMEAAAjBAAAAwAAAQMEAAODAAAAgwAAAUMEAAODAAABAwAAASMEAAODAAAAAwAAAQMEAAAjBAAAAwAAAYMEAAAjBAAAAwAAAYMEAAODAAAAAwAAAQMEAAODAAAAgwAAAUMEAAODAAAAAwAAAYMEAAODAAAAAwAAAYMEAAAjBAAAgwAAAUMEAAAjBAAAgwAAAUMEAAAjBAAAAwAAAYMEAAAjBAAAAwAAAQMEAAAjBAAAgwAAAUMEAAAjBAAAAwAAAQMEAAAjBAAAAwAAAQMEAAODAAAAgwAAAUMEAAODAAAAAwAAAQMEAAODAAAAAwAAAYMEAAODAAAAgwAAAUMEAAODAAACgwAAASMEAAODAAADgwAAAQMEAAODAAADgwAAAQMEAAAjBAACgwAAASMEAAAjBAACgwAAASMEAAAjBAADgwAAAQMEAAAjBAADAwAAASMEAAAjBAADAwAAASMEAAAjBAADgwAAAQMEAAAjBAADgwAAAQMEAAODAAADAwAAASMEAAODAAACgwAAASMEAAODAAACgwAAASMEAAAjBAADAwAAASMEAAAjBAADAwAAASMEAAODAAADAwAAASMEAAODAAADgwAAAQMEAAODAAACgwAAASMEAAODAg7LiwADAQcEAsAjBg7LiwADAQcFkwuDAg7LiwNlJbMFkwuDAg7LiwNlJbMEAsAjB0Z7cwIAiYMFkwuDAg7LiwNlJbMFkwuDAg7LiwADAQcFkwuDAg7LiwADAQcEAsAjBg7LiwNlJbMEAsAjB0Z7cwIAiYMEAsAjB0Z7cwIAiYMEAsAjBg7LiwNlJbMEAsAjBg7LiwNlJbMFkwuDA0Z7cwIAiYMFkwuDA0Z7cwIAiYMEAsAjB0Z7cwIAiYMFkwuDAg7LiwADAQcFkwuDAg7LiwADAQcEAsAjBAACQwAAAQMEAAAjBAACQwAAAQMEAAODAAADgwAAAQMEAAODAAADgwAAAQMEAAAjBAADgwAAAQMEAAODAAACQwAAAQMEAAODAAACgwAAASMEAAODAAACgwAAASMEAAAjBAACgwAAASMEAAODAAACQwAAAQMEAAODAAACQwAAAQMEAAAjBAADgwAAAQMEAAAjBAADgwAAAQMEAAODAAACgwAAASMEAAODAAACgwAAASMEAAAjBAACgwAAASMEAAAjBAACQwAAAQMEAAAjBAADgwAAAQMEAAAjBAADQwAAAUMEAAAjBAADAwAAASMEAAAjBAADgwAAAQMEAAAjBAADAwAAASMEAAODAAADAwAAASMEAAAjBAADQwAAAUMEAAAjBAADQwAAAUMEAAODAAADgwAAAQMEAAODAAADgwAAAQMEAAAjBAADAwAAASMEAAAjBAADAwAAASMEAAODAAADgwAAAQMEAAODAAADAwAAASMEAAODAAADQwAAAUMEAAODAAADgwAAAQMEAAODAAADQwAAAUMEAAODAAADQwAAAUMEAAAjBAADgwAAAQMEAAAjBAADgwAAAYMEAAODAAADgwAAAYMEAAAjBAADgwAAAQMEAAAjBAADgwAAAQMEAAODAAADgwAAAQMEAAAjBAADgwAAAYMEAAAjBAADQwAAAUMEAAAjBAADQwAAAUMEAAODAAADQwAAAUMEAAAjBAADgwAAAYMEAAAjBAADgwAAAYMEAAODAAADQwAAAUMEAAODAAADgwAAAQMEAAODAAADgwAAAQMEAAAjBAADQwAAAUMEAAAjBAADQwAAAUMEAAODAAADgwAAAYMEAAODAAADgwAAAQMEAAODAAABAQAAAQMEAAAjBAACQQAAASMEAAAjBAACQQAAASMEAAODAAABAQAAAQMEAAODAAABAQAAAQMEAAODAAACQQAAASMEAAODAAACAQAAASMEAAODAAACAQAAASMEAAODAAACQQAAASMEAAODAAACQQAAASMEAAAjBAACAQAAASMEAAAjBAACAQAAASMEAAAjBAACQQAAASMEAAAjBAABAQAAAQMEAAAjBAACAQAAASMEAAAjBAABAQAAAQMEAAAjBAABAQAAAQMEAAODAAACAQAAASMEAAODABJsyQADAQcFkwuDABJsyQNlJbMFkwuDABJsyQNlJbMEAsAjBBJsyQADAQcEAsAjBZsI+QIAiYMFkwuDABJsyQNlJbMFkwuDABJsyQADAQcFkwuDABJsyQADAQcEAsAjBBJsyQNlJbMEAsAjBZsI+QIAiYMEAsAjBBJsyQNlJbMEAsAjBBJsyQNlJbMFkwuDAZsI+QIAiYMFkwuDAZsI+QIAiYMEAsAjBZsI+QIAiYMEAsAjBZsI+QIAiYMFkwuDABJsyQADAQcFkwuDABJsyQADAQcEAsAjBAABAQAAAQMEAAAjBAACwQAAAQMEAAAjBAACwQAAAQMEAAODAAABAQAAAQMEAAODAAABAQAAAQMEAAODAAACwQAAAQMEAAODAAACQQAAASMEAAODAAACQQAAASMEAAAjBAACQQAAASMEAAODAAACwQAAAQMEAAODAAACwQAAAQMEAAAjBAABAQAAAQMEAAAjBAABAQAAAQMEAAODAAACQQAAASMEAAODAAACQQAAASMEAAAjBAACQQAAASMEAAAjBAACwQAAAQMEAAAjBAABAQAAAQMEAAAjBAABgQAAAUMEAAAjBAACAQAAASMEAAAjBAABAQAAAQMEAAAjBAABgQAAAUMEAAODAAACAQAAASMEAAODAAACAQAAASMEAAAjBAABgQAAAUMEAAAjBAABAQAAAQMEAAODAAABAQAAAQMEAAAjBAACAQAAASMEAAAjBAACAQAAASMEAAODAAABAQAAAQMEAAODAAACAQAAASMEAAODAAABgQAAAUMEAAODAAABgQAAAUMEAAODAAABgQAAAUMEAAAjBAABAQAAAQMEAAAjBAABAQAAAQMEAAODAAABAQAAAYMEAAODAAABAQAAAYMEAAAjBAABAQAAAQMEAAAjBAABAQAAAQMEAAODAAABAQAAAQMEAAAjBAABAQAAAYMEAAAjBAABgQAAAUMEAAAjBAABgQAAAUMEAAODAAABgQAAAUMEAAAjBAABAQAAAYMEAAAjBAABAQAAAYMEAAODAAABgQAAAUMEAAODAAABAQAAAQMEAAODAAABAQAAAQMEAAAjBAABgQAAAUMEAAAjBAABgQAAAUMEAAODAAABAQAAAYMEAAODAAABAQAAAQMEAAODAAADAQAAASMEAAODAAADAQAAASMEAAAjBAAAAQQAAQMEAAAjBAAAAQQAAQMEAAODAAAAAQQAAQMEAAAjBAADAQAAASMEAAAjBAADgQAAASMEAAAjBAADgQAAASMEAAODAAADgQAAASMEAAAjBAADAQAAASMEAAAjBAADAQAAASMEAAODAAADgQAAASMEAAODAAAAAQQAAQMEAAODAAAAAQQAAQMEAAAjBAADgQAAASMEAAAjBAADgQAAASMEAAODAAADAQAAASMEAAODAAAAAQQAAQMEAAODAOFkBQQDAQcEAsAjBOFkBQQDAQcFkwuDAv578QIAiYMFkwuDAv578QIAiYMEAsAjBv578QIAiYMEAsAjBv578QIAiYMFkwuDAOFkBQdlJbMFkwuDAOFkBQdlJbMEAsAjBOFkBQdlJbMFkwuDAv578QIAiYMFkwuDAOFkBQQDAQcFkwuDAOFkBQQDAQcEAsAjBv578QIAiYMEAsAjBOFkBQdlJbMEAsAjBOFkBQdlJbMEAsAjBOFkBQdlJbMFkwuDAOFkBQQDAQcFkwuDAOFkBQQDAQcEAsAjBAACwQAAAQMEAAAjBAAAAQQAAQMEAAAjBAAAAQQAAQMEAAODAAACwQAAAQMEAAODAAACwQAAAQMEAAODAAAAAQQAAQMEAAODAAADAQAAASMEAAODAAADAQAAASMEAAODAAAAAQQAAQMEAAODAAAAAQQAAQMEAAAjBAADAQAAASMEAAAjBAACwQAAAQMEAAAjBAACwQAAAQMEAAODAAADAQAAASMEAAODAAADAQAAASMEAAAjBAADAQAAASMEAAAjBAAAAQQAAQMEAAAjBAACwQAAAQMEAAAjBAADgQAAASMEAAODAAADwQAAAUMEAAODAAADwQAAAUMEAAAjBAADgQAAASMEAAAjBAAAAQQAAQMEAAODAAAAAQQAAQMEAAAjBAADwQAAAUMEAAAjBAADwQAAAUMEAAODAAADgQAAASMEAAODAAADgQAAASMEAAAjBAAAAQQAAQMEAAAjBAAAAQQAAQMEAAODAAADgQAAASMEAAAjBAADwQAAAUMEAAAjBAAAAQQAAQMEAAAjBAAAAQQAAQMEAAODAAADwQAAAUMEAAODAAADgQAAASMEAAODAAAAAQQAAQMEAAAjBAAAAQQAAYMEAAAjBAAAAQQAAYMEAAODAAAAAQQAAQMEAAODAAADwQAAAUMEAAODAAAAAQQAAYMEAAODAAAAAQQAAYMEAAAjBAADwQAAAUMEAAAjBAADwQAAAUMEAAAjBAAAAQQAAYMEAAAjBAAAAQQAAQMEAAAjBAADwQAAAUMEAAAjBAAAAQQAAQMEAAAjBAAAAQQAAQMEAAODAAADwQAAAUMEAAODAAAAAQQAAQMEAAODAAAAAQQAAYMEAAODAAADwQAAAUMEAAODA////f/9//7////9//3//v////3//f/+/////f/9//7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9//3//fwCA/3//f/9/AID/f/9//38AgP9//3//fwCAAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v///////fwCA//////9/AID//////38AgP//////fwCA////f/9//7////9//3//v////3//f/+/////f/9//7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9//3//fwCA/3//f/9/AID/f/9//38AgP9//3//fwCAAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v///////fwCA//////9/AID//////38AgP//////fwCA////f/9//7////9//3//v////3//f/+/////f/9//7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9//3//fwCA/3//f/9/AID/f/9//38AgP9//3//fwCAAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v///////fwCA//////9/AID//////38AgP//////fwCA////f/9//7////9//3//v////3//f/+/////f/9//7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9//3//fwCA/3//f/9/AID/f/9//38AgP9//3//fwCAAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v///////fwCA//////9/AID//////38AgP//////fwCA////f/9//7////9//3//v////3//f/+/////f/9//7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9//3//fwCA/3//f/9/AID/f/9//38AgP9//3//fwCAAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v///////fwCA//////9/AID//////38AgP//////fwCA////f/9//7////9//3//v////3//f/+/////f/9//7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9//3//fwCA/3//f/9/AID/f/9//38AgP9//3//fwCAAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7//f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v///////fwCA//////9/AID//////38AgP//////fwCAmZll5nkeL8yZmWXmeR4vzJmZZeZ5Hi/MmZll5nkeL8z//////38AgP//////fwCA//////9/AIBUVaoq2zZI0lRVqirbNkjSVFWqKts2SNJUVaoq2zZI0v9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+//3//f/9/AID/f/9//38AgP9//3//fwCAAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7//f/9//38AgP9//3//fwCA/3//f/9/AID//////38AgP//////fwCA//////9/AIBl5mVm53nOs2XmZWbnec6zZeZlZud5zrNl5mVm53nOs1z0oovYfsPFXPSii9h+w8Vc9KKL2H7DxVz0oovYfsPF/3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f/9//38AgP9//3//fwCA/3//f/9/AID/v/8/VFWpqv+//z9UVamq/7//P1RVqar/v/8/VFWpqmZmmRl5Hi/MZmaZGXkeL8xmZpkZeR4vzGZmmRl5Hi/M//////9/AID//////38AgP//////fwCA//////9/AID//////38AgP//////fwCA/7//P1RVqar/v/8/VFWpqv+//z9UVamq/7//P1RVqaqqqlTV2zZI0qqqVNXbNkjSqqpU1ds2SNKqqlTV2zZI0v9//3//fwCA/3//f/9/AID/f/9//38AgKoqVFW2bUjSqipUVbZtSNKqKlRVtm1I0qoqVFW2bUjSAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7///////38AgP//////fwCA//////9/AIBU1VRVtm22rVTVVFW2bbatVNVUVbZttq1U1VRVtm22rVTVqqq2bUjSVNWqqrZtSNJU1aqqtm1I0lTVqqq2bUjS/3//f/9/AID/f/9//38AgP9//3//fwCA/1//32InOrH/X//fYic6sf9f/99iJzqx/1//32InOrH/f/9//38AgP9//3//fwCA/3//f/9/AICqqqoq2za2raqqqirbNratqqqqKts2tq2qqqoq2za2rf//////fwCA//////9/AID//////38AgP9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+/oguii9h+O7qiC6KL2H47uqILoovYfju6oguii9h+O7qZGWVm53kvzJkZZWbneS/MmRllZud5L8yZGWVm53kvzP9//3//fwCA/3//f/9/AID/f/9//38AgP//////fwCA//////9/AID//////38AgP///3//f/+/////f/9//7////9//3//v////3//f/+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f/9//38AgP9//3//fwCA/3//f/9/AID/n/8fYic6sf+f/x9iJzqx/5//H2InOrH/n/8fYic6sVRVqirbNkjSVFWqKts2SNJUVaoq2zZI0lRVqirbNkjS//////9/AID//////38AgP//////fwCA/z//P1RVVNX/P/8/VFVU1f8//z9UVVTV/z//P1RVVNVU1VRVtm22rVTVVFW2bbatVNVUVbZttq1U1VRVtm22rVRVVNXbNratVFVU1ds2tq1UVVTV2za2rVRVVNXbNrat//////9/AID//////38AgP//////fwCA/3//f/9/AID/f/9//38AgP9//3//fwCA////f/9//7////9//3//v////3//f/+/////f/9//7+qKlRVtm1I0qoqVFW2bUjSqipUVbZtSNKqKlRVtm1I0v//////fwCA//////9/AID//////38AgKoqqqq2bbatqiqqqrZttq2qKqqqtm22raoqqqq2bbat/3//f/9/AID/f/9//38AgP9//3//fwCAZmZl5nkezrNmZmXmeR7Os2ZmZeZ5Hs6zZmZl5nkezrP//////38AgP//////fwCA//////9/AID/fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v6qqqirbNratqqqqKts2tq2qqqoq2za2raqqqirbNrat/3//f/9/AID/f/9//38AgP9//3//fwCAoguii9h+O7qiC6KL2H47uqILoovYfju6oguii9h+O7qZGWVm53kvzJkZZWbneS/MmRllZud5L8yZGWVm53kvzP9//3//fwCA/3//f/9/AID/f/9//38AgP//////fwCA//////9/AID//////38AgP///3//f/+/////f/9//7////9//3//v////3//f/+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f/9//38AgP9//3//fwCA/3//f/9/AICZmZkZeR7Os5mZmRl5Hs6zmZmZGXkezrOZmZkZeR7Os/8//z9UVVTV/z//P1RVVNX/P/8/VFVU1f8//z9UVVTV//////9/AID//////38AgP//////fwCA/z//P1RVVNX/P/8/VFVU1f8//z9UVVTV/z//P1RVVNVU1VRVtm22rVTVVFW2bbatVNVUVbZttq1U1VRVtm22rVRVVNXbNratVFVU1ds2tq1UVVTV2za2rVRVVNXbNrat//////9/AID//////38AgP//////fwCA/3//f/9/AID/f/9//38AgP9//3//fwCA////f/9//7////9//3//v////3//f/+/////f/9//7+qKlRVtm1I0qoqVFW2bUjSqipUVbZtSNKqKlRVtm1I0v//////fwCA//////9/AID//////38AgKoqqqq2bbatqiqqqrZttq2qKqqqtm22raoqqqq2bbat/3//f/9/AID/f/9//38AgP9//3//fwCA/5//32InxM7/n//fYifEzv+f/99iJ8TO/5//32InxM7/f/9//38AgP9//3//fwCA/3//f/9/AID/fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v///////fwCA//////9/AID//////38AgFRVqirbNkjSVFWqKts2SNJUVaoq2zZI0lRVqirbNkjSAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7//f/9//38AgP9//3//fwCA/3//f/9/AID//////38AgP//////fwCA//////9/AIBl5mVm53nOs2XmZWbnec6zZeZlZud5zrNl5mVm53nOs1z0oovYfsPFXPSii9h+w8Vc9KKL2H7DxVz0oovYfsPF/3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f/9//38AgP9//3//fwCA/3//f/9/AICqqqoq2za2raqqqirbNratqqqqKts2tq2qqqoq2za2rf9f/x9iJ8TO/1//H2InxM7/X/8fYifEzv9f/x9iJ8TO//////9/AID//////38AgP//////fwCA//////9/AID//////38AgP//////fwCA/7//P1RVqar/v/8/VFWpqv+//z9UVamq/7//P1RVqaqqqlTV2zZI0qqqVNXbNkjSqqpU1ds2SNKqqlTV2zZI0v9//3//fwCA/3//f/9/AID/f/9//38AgKoqVFW2bUjSqipUVbZtSNKqKlRVtm1I0qoqVFW2bUjSAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7///////38AgP//////fwCA//////9/AIBU1VRVtm22rVTVVFW2bbatVNVUVbZttq1U1VRVtm22rVTVqqq2bUjSVNWqqrZtSNJU1aqqtm1I0lTVqqq2bUjS/3//f/9/AID/f/9//38AgP9//3//fwCA/1//32InOrH/X//fYic6sf9f/99iJzqx/1//32InOrH/f/9//38AgP9//3//fwCA/3//f/9/AICqqqoq2za2raqqqirbNratqqqqKts2tq2qqqoq2za2rf//////fwCA//////9/AID//////38AgP9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+/oguii9h+O7qiC6KL2H47uqILoovYfju6oguii9h+O7qZGWVm53kvzJkZZWbneS/MmRllZud5L8yZGWVm53kvzP9//3//fwCA/3//f/9/AID/f/9//38AgP//////fwCA//////9/AID//////38AgP///3//f/+/////f/9//7////9//3//v////3//f/+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f/9//38AgP9//3//fwCA/3//f/9/AID/n/8fYic6sf+f/x9iJzqx/5//H2InOrH/n/8fYic6sVRVqirbNkjSVFWqKts2SNJUVaoq2zZI0lRVqirbNkjS//////9/AID//////38AgP//////fwCA/z//P1RVVNX/P/8/VFVU1f8//z9UVVTV/z//P1RVVNVU1VRVtm22rVTVVFW2bbatVNVUVbZttq1U1VRVtm22rVRVVNXbNratVFVU1ds2tq1UVVTV2za2rVRVVNXbNrat//////9/AID//////38AgP//////fwCA/3//f/9/AID/f/9//38AgP9//3//fwCA////f/9//7////9//3//v////3//f/+/////f/9//7+qKlRVtm1I0qoqVFW2bUjSqipUVbZtSNKqKlRVtm1I0v//////fwCA//////9/AID//////38AgKoqqqq2bbatqiqqqrZttq2qKqqqtm22raoqqqq2bbat/3//f/9/AID/f/9//38AgP9//3//fwCAmZll5nkeL8yZmWXmeR4vzJmZZeZ5Hi/MmZll5nkeL8z//////38AgP//////fwCA//////9/AIBUVaoq2zZI0lRVqirbNkjSVFWqKts2SNJUVaoq2zZI0v9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+//3//f/9/AID/f/9//38AgP9//3//fwCAAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7//f/9//38AgP9//3//fwCA/3//f/9/AID//////38AgP//////fwCA//////9/AIBl5mVm53nOs2XmZWbnec6zZeZlZud5zrNl5mVm53nOs1z0oovYfsPFXPSii9h+w8Vc9KKL2H7DxVz0oovYfsPF/3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f/9//38AgP9//3//fwCA/3//f/9/AID/v/8/VFWpqv+//z9UVamq/7//P1RVqar/v/8/VFWpqmZmmRl5Hi/MZmaZGXkeL8xmZpkZeR4vzGZmmRl5Hi/M//////9/AID//////38AgP//////fwCA//////9/AID//////38AgP//////fwCA/7//P1RVqar/v/8/VFWpqv+//z9UVamq/7//P1RVqaqqqlTV2zZI0qqqVNXbNkjSqqpU1ds2SNKqqlTV2zZI0v9//3//fwCA/3//f/9/AID/f/9//38AgKoqVFW2bUjSqipUVbZtSNKqKlRVtm1I0qoqVFW2bUjSAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7///////38AgP//////fwCA//////9/AIBU1VRVtm22rVTVVFW2bbatVNVUVbZttq1U1VRVtm22rVTVqqq2bUjSVNWqqrZtSNJU1aqqtm1I0lTVqqq2bUjS/3//f/9/AID/f/9//38AgP9//3//fwCA/5//32InxM7/n//fYifEzv+f/99iJ8TO/5//32InxM7/f/9//38AgP9//3//fwCA/3//f/9/AID/fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v///////fwCA//////9/AID//////38AgFRVqirbNkjSVFWqKts2SNJUVaoq2zZI0lRVqirbNkjSAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7//f/9//38AgP9//3//fwCA/3//f/9/AID//////38AgP//////fwCA//////9/AIBl5mVm53nOs2XmZWbnec6zZeZlZud5zrNl5mVm53nOs1z0oovYfsPFXPSii9h+w8Vc9KKL2H7DxVz0oovYfsPF/3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f/9//38AgP9//3//fwCA/3//f/9/AICqqqoq2za2raqqqirbNratqqqqKts2tq2qqqoq2za2rf9f/x9iJ8TO/1//H2InxM7/X/8fYifEzv9f/x9iJ8TO//////9/AID//////38AgP//////fwCA//////9/AID//////38AgP//////fwCA/7//P1RVqar/v/8/VFWpqv+//z9UVamq/7//P1RVqaqqqlTV2zZI0qqqVNXbNkjSqqpU1ds2SNKqqlTV2zZI0v9//3//fwCA/3//f/9/AID/f/9//38AgKoqVFW2bUjSqipUVbZtSNKqKlRVtm1I0qoqVFW2bUjSAAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//7///////38AgP//////fwCA//////9/AIBU1VRVtm22rVTVVFW2bbatVNVUVbZttq1U1VRVtm22rVTVqqq2bUjSVNWqqrZtSNJU1aqqtm1I0lTVqqq2bUjS/3//f/9/AID/f/9//38AgP9//3//fwCAZmZl5nkezrNmZmXmeR7Os2ZmZeZ5Hs6zZmZl5nkezrP//////38AgP//////fwCA//////9/AID/fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v6qqqirbNratqqqqKts2tq2qqqoq2za2raqqqirbNrat/3//f/9/AID/f/9//38AgP9//3//fwCAoguii9h+O7qiC6KL2H47uqILoovYfju6oguii9h+O7qZGWVm53kvzJkZZWbneS/MmRllZud5L8yZGWVm53kvzP9//3//fwCA/3//f/9/AID/f/9//38AgP//////fwCA//////9/AID//////38AgP///3//f/+/////f/9//7////9//3//v////3//f/+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f/9//38AgP9//3//fwCA/3//f/9/AICZmZkZeR7Os5mZmRl5Hs6zmZmZGXkezrOZmZkZeR7Os/8//z9UVVTV/z//P1RVVNX/P/8/VFVU1f8//z9UVVTV//////9/AID//////38AgP//////fwCA/z//P1RVVNX/P/8/VFVU1f8//z9UVVTV/z//P1RVVNVU1VRVtm22rVTVVFW2bbatVNVUVbZttq1U1VRVtm22rVRVVNXbNratVFVU1ds2tq1UVVTV2za2rVRVVNXbNrat//////9/AID//////38AgP//////fwCA/3//f/9/AID/f/9//38AgP9//3//fwCA////f/9//7////9//3//v////3//f/+/////f/9//7+qKlRVtm1I0qoqVFW2bUjSqipUVbZtSNKqKlRVtm1I0v//////fwCA//////9/AID//////38AgKoqqqq2bbatqiqqqrZttq2qKqqqtm22raoqqqq2bbat/3//f/9/AID/f/9//38AgP9//3//fwCA")
+}]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_aa01a"]
+resource_name = "mat_glass"
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("13_tqlag")
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_22pkr"]
+_surfaces = [{
+"aabb": AABB(-13, -23.5, -37, 27, 18, 70),
+"attribute_data": PackedByteArray("/////6jFxD+kI78//////6jFxD/SkQ9A/////6jF3D/SkQ9A/////6jF3D+kI78//////6jFxD8AAABA/////6jF3D8AAABA/////6jF3D8AAIC9/////6jFxD8AAIC9/////wAAgL2kI78//////wAAgL3SkQ9A/////wAAAEDSkQ9A/////wAAAECkI78//////6jFxL+kI78//////6jF3L+kI78//////6jF3L/SkQ9A/////6jFxL/SkQ9A/////6jFxD8AAADA/////6jFxD8AAIA9/////6jF3D8AAIA9/////6jF3D8AAADA/////wAAAMCkI78//////wAAAMDSkQ9A/////wAAgD3SkQ9A/////wAAgD2kI78//////6jFxD+ggXA//////6jFxD9oIBxA/////6jF3D9oIBxA/////6jF3D+ggXA//////6jFxD8EAGhA/////6jF3D8EAGhA/////6jF3D+AAIA9/////6jFxD+AAIA9/////wQAaECggXA//////4AAgD2ggXA//////4AAgD1oIBxA/////wQAaEBoIBxA/////6jFxL+ggXA//////6jF3L+ggXA//////6jF3L9oIBxA/////6jFxL9oIBxA/////6jFxD8EAGjA/////6jFxD+AAIC9/////6jF3D+AAIC9/////6jF3D8EAGjA/////wQAaMCggXA//////wQAaMBoIBxA/////4AAgL1oIBxA/////4AAgL2ggXA//////6jF7D+kI78//////6jF1D+kI78//////6jF1D/SkQ9A/////6jF7D/SkQ9A/////1g6078AAMC//////1g6078AABA//////1g6u78AABA//////1g6u78AAMC//////wAAwL+kI78//////wAAwL/SkQ9A/////wAAED/SkQ9A/////wAAED+kI78//////6jF7L+kI78//////6jF7L/SkQ9A/////6jF1L/SkQ9A/////6jF1L+kI78//////1g6078AAMA//////1g6u78AAMA//////1g6u78AABC//////1g6078AABC//////wAAEL+kI78//////wAAEL/SkQ9A/////wAAwD/SkQ9A/////wAAwD+kI78//////6jF7D+ggXA//////6jF1D+ggXA//////6jF1D9oIBxA/////6jF7D9oIBxA/////1g607/+/6PA/////1g607/4/8e//////1g6u7/4/8e//////1g6u7/+/6PA//////7/o8CggXA///////7/o8BoIBxA//////j/x79oIBxA//////j/x7+ggXA//////6jF7L+ggXA//////6jF7L9oIBxA/////6jF1L9oIBxA/////6jF1L+ggXA//////1g607/+/6NA/////1g6u7/+/6NA/////1g6u7/4/8c//////1g607/4/8c///////7/o0CggXA///////j/xz+ggXA///////j/xz9oIBxA//////7/o0BoIBxA"),
+"format": 34359742495,
+"index_count": 144,
+"index_data": PackedByteArray("AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcAGAAZABoAGAAaABsAHAAdAB4AHAAeAB8AIAAhACIAIAAiACMAJAAlACYAJAAmACcAKAApACoAKAAqACsALAAtAC4ALAAuAC8AMAAxADIAMAAyADMANAA1ADYANAA2ADcAOAA5ADoAOAA6ADsAPAA9AD4APAA+AD8AQABBAEIAQABCAEMARABFAEYARABGAEcASABJAEoASABKAEsATABNAE4ATABOAE8AUABRAFIAUABSAFMAVABVAFYAVABWAFcAWABZAFoAWABaAFsAXABdAF4AXABeAF8A"),
+"material": SubResource("StandardMaterial3D_aa01a"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 96,
+"vertex_data": PackedByteArray("AAA4wQAAsMAAAAA/AAA4wQAAOMEAAAA/AABQwQAAOMEAAAA/AABQwQAAsMAAAAA/AAA4wQAAOMEAAIDBAABQwQAAOMEAAIDBAABQwQAAOMEAAAA/AAA4wQAAOMEAAAA/AABQwQAAsMAAAAA/AABQwQAAOMEAAAA/AABQwQAAOMEAAIDBAABQwQAAsMAAAIDBAAA4wQAAsMAAAIDBAABQwQAAsMAAAIDBAABQwQAAOMEAAIDBAAA4wQAAOMEAAIDBAAA4wQAAsMAAAIDBAAA4wQAAsMAAAAA/AABQwQAAsMAAAAA/AABQwQAAsMAAAIDBAAA4wQAAsMAAAIDBAAA4wQAAOMEAAIDBAAA4wQAAOMEAAAA/AAA4wQAAsMAAAAA/AAA4wQAAOMEAAAjBAAA4wQAAvMEAAAjBAABQwQAAvMEAAAjBAABQwQAAOMEAAAjBAAA4wQAAvMEAABTCAABQwQAAvMEAABTCAABQwQAAvMEAAAjBAAA4wQAAvMEAAAjBAABQwQAAOMEAABTCAABQwQAAOMEAAAjBAABQwQAAvMEAAAjBAABQwQAAvMEAABTCAAA4wQAAOMEAABTCAABQwQAAOMEAABTCAABQwQAAvMEAABTCAAA4wQAAvMEAABTCAAA4wQAAOMEAABTCAAA4wQAAOMEAAAjBAABQwQAAOMEAAAjBAABQwQAAOMEAABTCAAA4wQAAOMEAABTCAAA4wQAAvMEAABTCAAA4wQAAvMEAAAjBAAA4wQAAOMEAAAjBAABgQQAAsMAAAJDAAABIQQAAsMAAAJDAAABIQQAAOMEAAJDAAABgQQAAOMEAAJDAAABgQQAAOMEAAEBBAABgQQAAOMEAAJDAAABIQQAAOMEAAJDAAABIQQAAOMEAAEBBAABIQQAAsMAAAEBBAABIQQAAOMEAAEBBAABIQQAAOMEAAJDAAABIQQAAsMAAAJDAAABgQQAAsMAAAEBBAABgQQAAOMEAAEBBAABIQQAAOMEAAEBBAABIQQAAsMAAAEBBAABgQQAAsMAAAEBBAABIQQAAsMAAAEBBAABIQQAAsMAAAJDAAABgQQAAsMAAAJDAAABgQQAAsMAAAJDAAABgQQAAOMEAAJDAAABgQQAAOMEAAEBBAABgQQAAsMAAAEBBAABgQQAAOMEAAJBAAABIQQAAOMEAAJBAAABIQQAAvMEAAJBAAABgQQAAvMEAAJBAAABgQQAAvMEAAARCAABgQQAAvMEAAJBAAABIQQAAvMEAAJBAAABIQQAAvMEAAARCAABIQQAAOMEAAARCAABIQQAAvMEAAARCAABIQQAAvMEAAJBAAABIQQAAOMEAAJBAAABgQQAAOMEAAARCAABgQQAAvMEAAARCAABIQQAAvMEAAARCAABIQQAAOMEAAARCAABgQQAAOMEAAARCAABIQQAAOMEAAARCAABIQQAAOMEAAJBAAABgQQAAOMEAAJBAAABgQQAAOMEAAARCAABgQQAAOMEAAJBAAABgQQAAvMEAAJBAAABgQQAAvMEAAARC/3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AID/fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/vwAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+///////9/AID//////38AgP//////fwCA//////9/AID/f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v////3//f/+/////f/9//7////9//3//v////3//f/+//3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AID/fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/vwAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+///////9/AID//////38AgP//////fwCA//////9/AID/f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v////3//f/+/////f/9//7////9//3//v////3//f/+///////9/AID//////38AgP//////fwCA//////9/AID/fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/vwAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+//3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AID/f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v////3//f/+/////f/9//7////9//3//v////3//f/+///////9/AID//////38AgP//////fwCA//////9/AID/fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/vwAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+//3//f/9/AID/f/9//38AgP9//3//fwCA/3//f/9/AID/f///AAD/v/9///8AAP+//3///wAA/7//f///AAD/v////3//f/+/////f/9//7////9//3//v////3//f/+/")
+}]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ogd3d"]
+resource_name = "ladder"
+transparency = 2
+alpha_scissor_threshold = 0.5
+alpha_antialiasing_mode = 0
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("14_o1b2t")
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_jxp1b"]
+_surfaces = [{
+"aabb": AABB(-11.5, -19.5, -34.5, 24, 17, 65),
+"attribute_data": PackedByteArray("/////2CAE8EbYAPA/////yXPH8EbYAPA/////yXPH8FwtQjA/////2CAE8FwtQjA/////wqKcsDQQCxA/////6difMDQQCxA/////6difMBVSBG+/////wqKcsBVSBG+/////2CAE0HQQCxA/////2CAE0FVSBG+/////yXPH0FVSBG+/////yXPH0HQQCxA/////2CAE8EbYANA/////2CAE8FwtQhA/////yXPH8FwtQhA/////yXPH8EbYANA/////wqKckDQQCxA/////wqKckBVSBG+/////6difEBVSBG+/////6difEDQQCxA/////yXPH8HQQCxA/////yXPH8FVSBG+/////2CAE8FVSBG+/////2CAE8HQQCxA/////75XHEEjle4///////kIEEEjle4///////kIEEF46uM//////75XHEF46uM//////+U6XEDQQCxA/////0diUkDQQCxA/////0diUkBVSBG+/////+U6XEBVSBG+/////75XHMHQQCxA/////75XHMFVSBG+//////kIEMFVSBG+//////kIEMHQQCxA/////75XHEEjle6//////75XHEF46uO///////kIEEF46uO///////kIEEEjle6//////+U6XMDQQCxA/////+U6XMBVSBG+/////0diUsBVSBG+/////0diUsDQQCxA//////kIEEHQQCxA//////kIEEFVSBG+/////75XHEFVSBG+/////75XHEHQQCxA"),
+"format": 34359742495,
+"index_count": 72,
+"index_data": PackedByteArray("AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcAGAAZABoAGAAaABsAHAAdAB4AHAAeAB8AIAAhACIAIAAiACMAJAAlACYAJAAmACcAKAApACoAKAAqACsALAAtAC4ALAAuAC8A"),
+"material": SubResource("StandardMaterial3D_ogd3d"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 48,
+"vertex_data": PackedByteArray("AAAwwQAAIMAAAOBBAAAwwQAAIMAAAPRBAAA4wQAAIMAAAPRBAAA4wQAAIMAAAOBBAAAwwQAAnMEAAPRBAAA4wQAAnMEAAPRBAAA4wQAAIMAAAPRBAAAwwQAAIMAAAPRBAAA4wQAAnMEAAOBBAAA4wQAAIMAAAOBBAAA4wQAAIMAAAPRBAAA4wQAAnMEAAPRBAAAwwQAAnMEAAOBBAAA4wQAAnMEAAOBBAAA4wQAAnMEAAPRBAAAwwQAAnMEAAPRBAAAwwQAAnMEAAOBBAAAwwQAAIMAAAOBBAAA4wQAAIMAAAOBBAAA4wQAAnMEAAOBBAAAwwQAAnMEAAPRBAAAwwQAAIMAAAPRBAAAwwQAAIMAAAOBBAAAwwQAAnMEAAOBBAABIQQAAIMAAAArCAABIQQAAIMAAAADCAABAQQAAIMAAAADCAABAQQAAIMAAAArCAABIQQAAnMEAAADCAABAQQAAnMEAAADCAABAQQAAIMAAAADCAABIQQAAIMAAAADCAABAQQAAnMEAAArCAABAQQAAIMAAAArCAABAQQAAIMAAAADCAABAQQAAnMEAAADCAABIQQAAnMEAAArCAABAQQAAnMEAAArCAABAQQAAnMEAAADCAABIQQAAnMEAAADCAABIQQAAnMEAAArCAABIQQAAIMAAAArCAABAQQAAIMAAAArCAABAQQAAnMEAAArCAABIQQAAnMEAAADCAABIQQAAIMAAAADCAABIQQAAIMAAAArCAABIQQAAnMEAAArC/3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f/9//38AgP9//3//fwCA/3//f/9/AID/f/9//38AgAAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7///////38AgP//////fwCA//////9/AID//////38AgP///3//f/+/////f/9//7////9//3//v////3//f/+//3///wAA/7//f///AAD/v/9///8AAP+//3///wAA/7//f/9//38AgP9//3//fwCA/3//f/9/AID/f/9//38AgAAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7///////38AgP//////fwCA//////9/AID//////38AgP///3//f/+/////f/9//7////9//3//v////3//f/+/")
+}]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_7tqb4"]
+points = PackedVector3Array(0.75, -12.75, -9.5, 0.75, 12.75, -9.5, 0.75, -12.75, 9.5, 0.75, 12.75, 9.5, -0.75, -12.75, -9.5, -0.75, 12.75, -9.5, -0.75, -12.75, 9.5, -0.75, 12.75, 9.5)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 12.75), Plane(0, 0, 1, 9.5), Plane(-1, 0, 0, 0.75), Plane(0, -1, 0, 12.75), Plane(0, 0, -1, 9.5), Plane(1, 0, 0, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_yiu87"]
+points = PackedVector3Array(-3, -0.5, 8.75, -3, -0.5, -8.75, 3, -0.5, 8.75, 3, -0.5, -8.75, -3, 0.5, 8.75, -3, 0.5, -8.75, 3, 0.5, 8.75, 3, 0.5, -8.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, -1, 8.75), Plane(1, 0, 0, 3), Plane(0, 1, 0, 0.5), Plane(0, 0, 1, 8.75), Plane(-1, 0, 0, 3), Plane(0, -1, 0, 0.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_yhg7k"]
+points = PackedVector3Array(3.25, -0.5, -5, 3.25, -0.5, 5, -3.25, -0.5, -5, -3.25, -0.5, 5, 3.25, 0.5, -5, 3.25, 0.5, 5, -3.25, 0.5, -5, -3.25, 0.5, 5)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, 1, 5), Plane(-1, 0, 0, 3.25), Plane(0, 1, 0, 0.5), Plane(0, 0, -1, 5), Plane(1, 0, 0, 3.25), Plane(0, -1, 0, 0.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_1a2sb"]
+points = PackedVector3Array(-15, -1.4999983, 8.75, 15, -1.4999983, 8.75, -15, -1.5, 8.75, 15, -1.5, 8.75, -15.000001, 1.5, 4.2500024, 15.000001, 1.5, 4.2500024, -15, 1.5, -8.75, 15, 1.5, -8.75, -15.000001, -1.5, 8.750003, 15.000001, -1.5, 8.750003, -15, -1.5, -8.75, 15, -1.5, -8.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(1, 0, 0, 15), Plane(0, 0, -1, 8.75), Plane(0, -1, 0, 1.5), Plane(-1, 0, 0, 15), Plane(0, 0.8320503, 0.5547002, 3.6055527), Plane(0, 1, 0, 1.5), Plane(0, 0, 1, 8.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_60hs2"]
+points = PackedVector3Array(15, -1.5, -8.75, 15, -1.5000006, -8.75, -15, -1.5, -8.75, -15, -1.5000006, -8.75, 15, -1.5, 8.75, 15, 1.5, 8.75, -15, -1.5, 8.75, -15, 1.5, 8.75, 15.000001, -1.5, -8.749999, 15.000001, 1.5, -4.249999, -15.000001, -1.5, -8.749999, -15.000001, 1.5, -4.249999)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 1.5), Plane(-1, 0, 0, 15), Plane(0, 0.8320503, -0.5547002, 3.6055508), Plane(0, -1, 0, 1.5), Plane(1, 0, 0, 15), Plane(0, 0, 1, 8.75), Plane(0, 0, -1, 8.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_jl0hq"]
+points = PackedVector3Array(-12, -0.5, 38, -12, -0.5, -38, 12, -0.5, 38, 12, -0.5, -38, -12, 0.5, 38, -12, 0.5, -38, 12, 0.5, 38, 12, 0.5, -38)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, -1, 38), Plane(1, 0, 0, 12), Plane(0, 1, 0, 0.5), Plane(0, 0, 1, 38), Plane(-1, 0, 0, 12), Plane(0, -1, 0, 0.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_1el5x"]
+points = PackedVector3Array(3.0000005, -0.5, -3.5, 3, -0.5, -3.5, 3.0000005, 0.5, -3.5, 3, 0.5, -3.5, -3.0000002, -0.5, 2.0000007, 3.0000002, -0.5, -3.4999998, -3, -0.5, 3.5, 3, -0.5, 3.5, -3.0000002, 0.5, 2.0000007, 3.0000002, 0.5, -3.4999998, -3, 0.5, 3.5, 3, 0.5, 3.5)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(1, 0, 0, 3), Plane(0, 0, 1, 3.5), Plane(0, 1, 0, 0.5), Plane(-1, 0, 0, 3), Plane(-0.6757246, 0, -0.7371541, 0.55286527), Plane(0, -1, 0, 0.5), Plane(0, 0, -1, 3.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_xe8qv"]
+points = PackedVector3Array(3, 0.25, 9.5, 3, -0.25, 9.5, 3.0000012, 0.25, 9.5, 3.0000012, -0.25, 9.5, 3, 0.25, -9.5, 3, -0.25, -9.5, 3, 0.25, 9.499999, 3, -0.25, 9.499999, -3, 0.25, -9.5, -3, -0.25, -9.5, -3, 0.25, 3.499999, -3, -0.25, 3.499999)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-0.70710677, 0, 0.70710677, 4.5961933), Plane(0, -1, 0, 0.25), Plane(-1, 0, 0, 3), Plane(0, 1, 0, 0.25), Plane(0, 0, -1, 9.5), Plane(1, 0, 0, 3), Plane(0, 0, 1, 9.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_nx2bl"]
+points = PackedVector3Array(0.75, -12.75, -9.5, 0.75, 12.75, -9.5, 0.75, -12.75, 9.5, 0.75, 12.75, 9.5, -0.75, -12.75, -9.5, -0.75, 12.75, -9.5, -0.75, -12.75, 9.5, -0.75, 12.75, 9.5)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 12.75), Plane(0, 0, 1, 9.5), Plane(-1, 0, 0, 0.75), Plane(0, -1, 0, 12.75), Plane(0, 0, -1, 9.5), Plane(1, 0, 0, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_tipg0"]
+points = PackedVector3Array(-3, -0.5, 3.5, -3, 0.5, 3.5, -3.0000002, -0.5, 3.5, -3.0000002, 0.5, 3.5, -3.0000002, -0.5, 3.5, -3.0000002, 0.5, 3.5, -3, -0.5, -3.5, -3, 0.5, -3.5, 3.0000002, -0.5, -2.0000002, 3.0000002, 0.5, -2.0000002, 3, -0.5, -3.5, 3, 0.5, -3.5)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 0.5), Plane(0, 0, -1, 3.5), Plane(0, -1, 0, 0.5), Plane(1, 0, 0, 3), Plane(0.6757246, 0, 0.7371541, 0.5528655), Plane(-1, 0, 0, 3), Plane(0, 0, 1, 3.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_tbjxi"]
+points = PackedVector3Array(12, 0.25, 7, 12, 0.25, -7, 12, -0.25, 7, 12, -0.25, -7, -12, 0.25, 7, -12, 0.25, -7, -12, -0.25, 7, -12, -0.25, -7)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, -1, 7), Plane(-1, 0, 0, 12), Plane(0, -1, 0, 0.25), Plane(0, 0, 1, 7), Plane(0, 1, 0, 0.25), Plane(1, 0, 0, 12)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_hmses"]
+points = PackedVector3Array(-2.25, 7.25, -0.75, 2.25, 7.25, -0.75, -2.25, -7.25, -0.75, 2.25, -7.25, -0.75, -2.25, 7.25, 0.75, 2.25, 7.25, 0.75, -2.25, -7.25, 0.75, 2.25, -7.25, 0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(1, 0, 0, 2.25), Plane(0, -1, 0, 7.25), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 2.25), Plane(0, 1, 0, 7.25), Plane(0, 0, -1, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_w1d7v"]
+points = PackedVector3Array(-2.5, 7.25, -0.75, 2.5, 7.25, -0.75, -2.5, -7.25, -0.75, 2.5, -7.25, -0.75, -2.5, 7.25, 0.75, 2.5, 7.25, 0.75, -2.5, -7.25, 0.75, 2.5, -7.25, 0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(1, 0, 0, 2.5), Plane(0, -1, 0, 7.25), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 2.5), Plane(0, 1, 0, 7.25), Plane(0, 0, -1, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_3ugce"]
+points = PackedVector3Array(-2.25, 7.25, -0.75, 2.25, 7.25, -0.75, -2.25, -7.25, -0.75, 2.25, -7.25, -0.75, -2.25, 7.25, 0.75, 2.25, 7.25, 0.75, -2.25, -7.25, 0.75, 2.25, -7.25, 0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(1, 0, 0, 2.25), Plane(0, -1, 0, 7.25), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 2.25), Plane(0, 1, 0, 7.25), Plane(0, 0, -1, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_bikne"]
+points = PackedVector3Array(-2.25, 7.25, -0.75, 2.25, 7.25, -0.75, -2.25, -7.25, -0.75, 2.25, -7.25, -0.75, -2.25, 7.25, 0.75, 2.25, 7.25, 0.75, -2.25, -7.25, 0.75, 2.25, -7.25, 0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(1, 0, 0, 2.25), Plane(0, -1, 0, 7.25), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 2.25), Plane(0, 1, 0, 7.25), Plane(0, 0, -1, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_s7k7n"]
+points = PackedVector3Array(-2.5, 7.25, -0.75, 2.5, 7.25, -0.75, -2.5, -7.25, -0.75, 2.5, -7.25, -0.75, -2.5, 7.25, 0.75, 2.5, 7.25, 0.75, -2.5, -7.25, 0.75, 2.5, -7.25, 0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(1, 0, 0, 2.5), Plane(0, -1, 0, 7.25), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 2.5), Plane(0, 1, 0, 7.25), Plane(0, 0, -1, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_2a6mx"]
+points = PackedVector3Array(-2.25, 7.25, -0.75, 2.25, 7.25, -0.75, -2.25, -7.25, -0.75, 2.25, -7.25, -0.75, -2.25, 7.25, 0.75, 2.25, 7.25, 0.75, -2.25, -7.25, 0.75, 2.25, -7.25, 0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(1, 0, 0, 2.25), Plane(0, -1, 0, 7.25), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 2.25), Plane(0, 1, 0, 7.25), Plane(0, 0, -1, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_1d63v"]
+points = PackedVector3Array(-1.5, 5.5, 6.5, 1.5, 5.5, 6.5, -1.5, 5.5, 6.5, 1.5, 5.5, 6.5, -1.5, -5.5, -6.5, 1.5, -5.5, -6.5, -1.5, -5.5, -6.5, 1.5, -5.5, -6.5, -1.5, 5.5, 6.5, 1.5, 5.5, 6.5, -1.5, 5.0000005, 6.5, 1.5, 5.0000005, 6.5, -1.5, -5.5, -6.5, 1.5, -5.5, -6.5, -1.5, -5.5, -5.9999995, 1.5, -5.5, -5.9999995)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(1, 0, 0, 1.5), Plane(0, -1, 0, 5.5), Plane(0, -0.7657049, 0.6431921, 0.35222435), Plane(-1, 0, 0, 1.5), Plane(0, 0.7633863, -0.6459423, 2.3841858e-07), Plane(0, 0, 1, 6.5), Plane(0, 0, -1, 6.5), Plane(0, 1, 0, 5.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_nojto"]
+points = PackedVector3Array(0.75, 3, -8.25, 0.75, 3, 8.25, 0.75, -3, -8.25, 0.75, -3, 8.25, -0.75, 3, -8.25, -0.75, 3, 8.25, -0.75, -3, -8.25, -0.75, -3, 8.25)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, 1, 8.25), Plane(0, -1, 0, 3), Plane(-1, 0, 0, 0.75), Plane(0, 0, -1, 8.25), Plane(0, 1, 0, 3), Plane(1, 0, 0, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_gpi8r"]
+points = PackedVector3Array(0.75, 6, -14.25, 0.75, 6, 14.25, 0.75, -6, -14.25, 0.75, -6, 14.25, -0.75, 6, -14.25, -0.75, 6, 14.25, -0.75, -6, -14.25, -0.75, -6, 14.25)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, 1, 14.25), Plane(0, -1, 0, 6), Plane(-1, 0, 0, 0.75), Plane(0, 0, -1, 14.25), Plane(0, 1, 0, 6), Plane(1, 0, 0, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_an7jd"]
+points = PackedVector3Array(3.25, -0.5, -5, 3.25, -0.5, 5, -3.25, -0.5, -5, -3.25, -0.5, 5, 3.25, 0.5, -5, 3.25, 0.5, 5, -3.25, 0.5, -5, -3.25, 0.5, 5)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, 1, 5), Plane(-1, 0, 0, 3.25), Plane(0, 1, 0, 0.5), Plane(0, 0, -1, 5), Plane(1, 0, 0, 3.25), Plane(0, -1, 0, 0.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_hqifb"]
+points = PackedVector3Array(-1.5, 5.5, -6.75, 1.5, 5.5, -6.75, -1.5, 5.5, -6.75, 1.5, 5.5, -6.75, -1.5, -5.5, 6.75, 1.5, -5.5, 6.75, -1.5, -5.5, 6.75, 1.5, -5.5, 6.75, -1.5, -5.5, 6.75, 1.5, -5.5, 6.75, -1.5, -5.5, 5.7499995, 1.5, -5.5, 5.7499995, -1.5, 5.5, -6.75, 1.5, 5.5, -6.75, -1.5, 4.9999995, -6.75, 1.5, 4.9999995, -6.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(1, 0, 0, 1.5), Plane(0, 0, -1, 6.75), Plane(0, -0.7657049, -0.6431921, 0.5130224), Plane(-1, 0, 0, 1.5), Plane(0, 0.775235, 0.631673, 0), Plane(0, -1, 0, 5.5), Plane(0, 0, 1, 6.75), Plane(0, 1, 0, 5.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_01op2"]
+points = PackedVector3Array(0.7500017, -12.75, 6.5, 0.7500017, 12.75, 6.5, 0.75, -12.75, 6.5, 0.75, 12.75, 6.5, -0.75, -12.75, 5.499999, -0.75, 12.75, 5.499999, -0.75, -12.75, -6.5, -0.75, 12.75, -6.5, 0.75, -12.75, 6.499999, 0.75, 12.75, 6.499999, 0.75, -12.75, -6.5, 0.75, 12.75, -6.5)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 12.75), Plane(0, 0, -1, 6.5), Plane(1, 0, 0, 0.75), Plane(0, -1, 0, 12.75), Plane(-0.5547002, 0, 0.8320503, 4.992301), Plane(-1, 0, 0, 0.75), Plane(0, 0, 1, 6.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_2mxw0"]
+points = PackedVector3Array(2.249999, 13, -3.25, 2.250002, 13, -3.25, 2.249999, -13, -3.25, 2.250002, -13, -3.25, 3.75, 13.000001, -2.249999, 3.75, -13.000001, -2.249999, 3.75, 13, -2.2500012, 3.75, -13, -2.2500012, -3.75, 13, 3.2499988, -3.75, 13, 3.25, -3.75, -13, 3.2499988, -3.75, -13, 3.25, 3.7500012, 13, -2.2500005, -2.249999, 13, 3.25, 3.7500012, -13, -2.2500005, -2.249999, -13, 3.25, 2.2500002, 13, -3.250001, -3.750001, 13, 3.25, 2.2500002, -13, -3.250001, -3.750001, -13, 3.25)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, 1, 3.25), Plane(0.5547002, 0, -0.8320503, 3.95224), Plane(0, -1, 0, 13), Plane(-0.73480344, 0, -0.6782801, 0.55110323), Plane(0, 1, 0, 13), Plane(0.6757246, 0, 0.7371541, 0.8753712), Plane(-1, 0, 0, 3.75), Plane(1, 0, 0, 3.75), Plane(0, 0, -1, 3.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_fjekw"]
+points = PackedVector3Array(-0.75, -6, 4.5, -0.75, 6, 4.5, -0.75, -6, -4.5, -0.75, 6, -4.5, 0.75, -6, 4.5, 0.75, 6, 4.5, 0.75, -6, -4.5, 0.75, 6, -4.5)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 6), Plane(0, 0, -1, 4.5), Plane(1, 0, 0, 0.75), Plane(0, -1, 0, 6), Plane(0, 0, 1, 4.5), Plane(-1, 0, 0, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_vydmt"]
+points = PackedVector3Array(-0.75, -12.75, -6.5, -0.75, 12.75, -6.5, -0.75, -12.75, -6.5, -0.75, 12.75, -6.5, 0.75, -12.75, -5.5, 0.75, 12.75, -5.5, 0.75, -12.75, 6.5, 0.75, 12.75, 6.5, -0.75, -12.75, -6.5, -0.75, 12.75, -6.5, -0.75, -12.75, 6.5, -0.75, 12.75, 6.5)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 12.75), Plane(0, 0, 1, 6.5), Plane(-1, 0, 0, 0.75), Plane(0, -1, 0, 12.75), Plane(0.5547002, 0, -0.8320503, 4.992302), Plane(1, 0, 0, 0.75), Plane(0, 0, -1, 6.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_dcpfr"]
+points = PackedVector3Array(-2.2499986, 12.75, 3.25, -2.250002, 12.75, 3.25, -2.2499986, -12.75, 3.25, -2.250002, -12.75, 3.25, 3.75, 12.75, -3.2499986, 3.75, 12.75, -3.25, 3.75, -12.75, -3.2499986, 3.75, -12.75, -3.25, -3.75, 12.75, 2.2500007, -3.75, -12.75, 2.2500007, -3.75, 12.75, 2.2500012, -3.75, -12.75, 2.2500012, -3.75, 12.75, 2.2500012, 2.250001, 12.75, -3.25, -3.75, -12.75, 2.2500012, 2.250001, -12.75, -3.25, -2.25, 12.75, 3.2500012, 3.7500014, 12.75, -3.25, -2.25, -12.75, 3.2500012, 3.7500014, -12.75, -3.25)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, -1, 3.25), Plane(-0.5547002, 0, 0.8320503, 3.95224), Plane(0, -1, 0, 12.75), Plane(0.73480344, 0, 0.6782801, 0.55110365), Plane(0, 1, 0, 12.75), Plane(-0.6757246, 0, -0.7371541, 0.87537), Plane(-1, 0, 0, 3.75), Plane(1, 0, 0, 3.75), Plane(0, 0, 1, 3.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_c6m2s"]
+points = PackedVector3Array(-2.2499986, 9.25, 3.25, -2.250002, 9.25, 3.25, -2.2499986, -9.25, 3.25, -2.250002, -9.25, 3.25, 3.75, 9.25, -3.2499986, 3.75, 9.25, -3.25, 3.75, -9.25, -3.2499986, 3.75, -9.25, -3.25, -3.75, 9.25, 2.2500007, -3.75, -9.25, 2.2500007, -3.75, 9.25, 2.2500012, -3.75, -9.25, 2.2500012, -3.75, 9.25, 2.2500012, 2.250001, 9.25, -3.25, -3.75, -9.25, 2.2500012, 2.250001, -9.25, -3.25, -2.25, 9.25, 3.2500012, 3.7500014, 9.25, -3.25, -2.25, -9.25, 3.2500012, 3.7500014, -9.25, -3.25)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, -1, 3.25), Plane(-0.5547002, 0, 0.8320503, 3.95224), Plane(0, -1, 0, 9.25), Plane(0.73480344, 0, 0.6782801, 0.55110365), Plane(0, 1, 0, 9.25), Plane(-0.6757246, 0, -0.7371541, 0.87537), Plane(-1, 0, 0, 3.75), Plane(1, 0, 0, 3.75), Plane(0, 0, 1, 3.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_qvy3t"]
+points = PackedVector3Array(0.75, 3, 8.25, 0.75, 3, -8.25, 0.75, -3, 8.25, 0.75, -3, -8.25, -0.75, 3, 8.25, -0.75, 3, -8.25, -0.75, -3, 8.25, -0.75, -3, -8.25)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, -1, 8.25), Plane(0, -1, 0, 3), Plane(-1, 0, 0, 0.75), Plane(0, 0, 1, 8.25), Plane(0, 1, 0, 3), Plane(1, 0, 0, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_1ip70"]
+points = PackedVector3Array(0.75, 6, 14.25, 0.75, 6, -14.25, 0.75, -6, 14.25, 0.75, -6, -14.25, -0.75, 6, 14.25, -0.75, 6, -14.25, -0.75, -6, 14.25, -0.75, -6, -14.25)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, -1, 14.25), Plane(0, -1, 0, 6), Plane(-1, 0, 0, 0.75), Plane(0, 0, 1, 14.25), Plane(0, 1, 0, 6), Plane(1, 0, 0, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_kq184"]
+points = PackedVector3Array(-0.75, -6, 5, -0.75, 6, 5, -0.75, -6, -5, -0.75, 6, -5, 0.75, -6, 5, 0.75, 6, 5, 0.75, -6, -5, 0.75, 6, -5)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 6), Plane(0, 0, -1, 5), Plane(1, 0, 0, 0.75), Plane(0, -1, 0, 6), Plane(0, 0, 1, 5), Plane(-1, 0, 0, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_yn1t0"]
+points = PackedVector3Array(-16.5, -12.75, 0.75, -16.5, 12.75, 0.75, -16.5, -12.75, -0.75, -16.5, 12.75, -0.75, 16.5, -12.75, 0.75, 16.5, 12.75, 0.75, 16.5, -12.75, -0.75, 16.5, 12.75, -0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 12.75), Plane(0, 0, -1, 0.75), Plane(1, 0, 0, 16.5), Plane(0, -1, 0, 12.75), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 16.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_bjjot"]
+points = PackedVector3Array(-0.75, -12.75, 2.5, -0.75, 12.75, 2.5, -0.75, -12.75, -2.5, -0.75, 12.75, -2.5, 0.75, -12.75, 2.5, 0.75, 12.75, 2.5, 0.75, -12.75, -2.5, 0.75, 12.75, -2.5)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 12.75), Plane(0, 0, -1, 2.5), Plane(1, 0, 0, 0.75), Plane(0, -1, 0, 12.75), Plane(0, 0, 1, 2.5), Plane(-1, 0, 0, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_myulx"]
+points = PackedVector3Array(-0.75, -7, 10.5, -0.75, 7, 10.5, -0.75, -7, -10.5, -0.75, 7, -10.5, 0.75, -7, 10.5, 0.75, 7, 10.5, 0.75, -7, -10.5, 0.75, 7, -10.5)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 7), Plane(0, 0, -1, 10.5), Plane(1, 0, 0, 0.75), Plane(0, -1, 0, 7), Plane(0, 0, 1, 10.5), Plane(-1, 0, 0, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_eakgu"]
+points = PackedVector3Array(-3, 0.25, -9.5, -3, -0.25, -9.5, -3.0000012, 0.25, -9.5, -3.0000012, -0.25, -9.5, -3, 0.25, 9.5, -3, -0.25, 9.5, -3, 0.25, -9.499999, -3, -0.25, -9.499999, 3, 0.25, 9.5, 3, -0.25, 9.5, 3, 0.25, -3.499999, 3, -0.25, -3.499999)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0.70710677, 0, -0.70710677, 4.5961933), Plane(0, -1, 0, 0.25), Plane(1, 0, 0, 3), Plane(0, 1, 0, 0.25), Plane(0, 0, 1, 9.5), Plane(-1, 0, 0, 3), Plane(0, 0, -1, 9.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_7jw25"]
+points = PackedVector3Array(-16.5, -12.75, 0.75, -16.5, 12.75, 0.75, -16.5, -12.75, -0.75, -16.5, 12.75, -0.75, 16.5, -12.75, 0.75, 16.5, 12.75, 0.75, 16.5, -12.75, -0.75, 16.5, 12.75, -0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 12.75), Plane(0, 0, -1, 0.75), Plane(1, 0, 0, 16.5), Plane(0, -1, 0, 12.75), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 16.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_bi4uj"]
+points = PackedVector3Array(-0.75, -12.75, 2.5, -0.75, 12.75, 2.5, -0.75, -12.75, -2.5, -0.75, 12.75, -2.5, 0.75, -12.75, 2.5, 0.75, 12.75, 2.5, 0.75, -12.75, -2.5, 0.75, 12.75, -2.5)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 12.75), Plane(0, 0, -1, 2.5), Plane(1, 0, 0, 0.75), Plane(0, -1, 0, 12.75), Plane(0, 0, 1, 2.5), Plane(-1, 0, 0, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_u014a"]
+points = PackedVector3Array(-0.75, -3.75, 8.25, -0.75, 3.75, 8.25, -0.75, -3.75, -8.25, -0.75, 3.75, -8.25, 0.75, -3.75, 8.25, 0.75, 3.75, 8.25, 0.75, -3.75, -8.25, 0.75, 3.75, -8.25)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 3.75), Plane(0, 0, -1, 8.25), Plane(1, 0, 0, 0.75), Plane(0, -1, 0, 3.75), Plane(0, 0, 1, 8.25), Plane(-1, 0, 0, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_44x3u"]
+points = PackedVector3Array(-0.75, -3.75, 8.25, -0.75, 3.75, 8.25, -0.75, -3.75, -8.25, -0.75, 3.75, -8.25, 0.75, -3.75, 8.25, 0.75, 3.75, 8.25, 0.75, -3.75, -8.25, 0.75, 3.75, -8.25)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 3.75), Plane(0, 0, -1, 8.25), Plane(1, 0, 0, 0.75), Plane(0, -1, 0, 3.75), Plane(0, 0, 1, 8.25), Plane(-1, 0, 0, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_5b54e"]
+points = PackedVector3Array(-0.75, -6.75, 10.5, -0.75, 6.75, 10.5, -0.75, -6.75, -10.5, -0.75, 6.75, -10.5, 0.75, -6.75, 10.5, 0.75, 6.75, 10.5, 0.75, -6.75, -10.5, 0.75, 6.75, -10.5)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 6.75), Plane(0, 0, -1, 10.5), Plane(1, 0, 0, 0.75), Plane(0, -1, 0, 6.75), Plane(0, 0, 1, 10.5), Plane(-1, 0, 0, 0.75)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_t7u2g"]
+points = PackedVector3Array(-16.5, -1.25, 10.25, -16.5, 1.25, 10.25, -16.5, -1.25, -10.25, -16.5, 1.25, -10.25, 16.5, -1.25, 10.25, 16.5, 1.25, 10.25, 16.5, -1.25, -10.25, 16.5, 1.25, -10.25)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 1.25), Plane(0, 0, -1, 10.25), Plane(1, 0, 0, 16.5), Plane(0, -1, 0, 1.25), Plane(0, 0, 1, 10.25), Plane(-1, 0, 0, 16.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_euhq1"]
+points = PackedVector3Array(-16.5, -1.25, 10.25, -16.5, 1.25, 10.25, -16.5, -1.25, -10.25, -16.5, 1.25, -10.25, 16.5, -1.25, 10.25, 16.5, 1.25, 10.25, 16.5, -1.25, -10.25, 16.5, 1.25, -10.25)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 1.25), Plane(0, 0, -1, 10.25), Plane(1, 0, 0, 16.5), Plane(0, -1, 0, 1.25), Plane(0, 0, 1, 10.25), Plane(-1, 0, 0, 16.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_ukxpm"]
+points = PackedVector3Array(-13.5, -1.25, 14.5, -13.5, 1.25, 14.5, -13.5, -1.25, -14.5, -13.5, 1.25, -14.5, 13.5, -1.25, 14.5, 13.5, 1.25, 14.5, 13.5, -1.25, -14.5, 13.5, 1.25, -14.5)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 1.25), Plane(0, 0, -1, 14.5), Plane(1, 0, 0, 13.5), Plane(0, -1, 0, 1.25), Plane(0, 0, 1, 14.5), Plane(-1, 0, 0, 13.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_6wg1n"]
+points = PackedVector3Array(16.5, -1.25, -3.2499988, 16.5, -1.25, -3.25, 16.5, 1.25, -3.2499988, 16.5, 1.25, -3.25, -16.5, -1.25, 3.25, -16.5, 1.25, 3.25, -16.5, -1.25, -3.25, -16.5, 1.25, -3.25, 10.500001, -1.25, 3.25, 10.500001, 1.25, 3.25, 16.500002, -1.25, -3.25, 16.500002, 1.25, -3.25)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 1.25), Plane(0, 0, -1, 3.25), Plane(0.73480344, 0, 0.6782801, 9.9198475), Plane(0, -1, 0, 1.25), Plane(0, 0, 1, 3.25), Plane(-1, 0, 0, 16.5), Plane(1, 0, 0, 16.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_p0qgg"]
+points = PackedVector3Array(-16.5, -1.25, 3.2500002, -16.5, -1.25, 3.25, -16.5, 1.25, 3.2500002, -16.5, 1.25, 3.25, 16.5, -1.25, -3.25, 16.5, 1.25, -3.25, 16.5, -1.25, 3.25, 16.5, 1.25, 3.25, -10.5, -1.25, -3.25, -10.5, 1.25, -3.25, -16.5, -1.25, 3.25, -16.5, 1.25, 3.25)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 1.25), Plane(0, 0, 1, 3.25), Plane(-0.73480344, 0, -0.6782801, 9.919847), Plane(0, -1, 0, 1.25), Plane(0, 0, -1, 3.25), Plane(1, 0, 0, 16.5), Plane(-1, 0, 0, 16.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_lux52"]
+points = PackedVector3Array(-1, 0.25, 0.75, -1, 0.25, -0.75, -1.0000006, 0.25, 0.74999994, -1, 0.25, 0.75000006, -1.0000006, 0.25, -0.74999994, -1, 0.25, -0.75000006, 1, -0.25, 0.75, 1, -0.25, 0.75000006, 1, -0.25, -0.75, 1, -0.25, -0.75000006, -1, 0.2499997, 0.74999994, -1, 0.25, 0.75000006, -1, 0.2499997, -0.74999994, -1, 0.25, -0.75000006, -5.997602e-07, -0.25, 0.74999994, 1, -0.25, 0.75000006, -1.0000012, 0.2500003, 0.75, -5.997602e-07, -0.25, -0.74999994, 1, -0.25, -0.75000006, -1.0000012, 0.2500003, -0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0.24253562, 0.9701425, 0, 0), Plane(0, 0, -1, 0.75), Plane(-0.4472136, -0.8944272, 0, 0.22360706), Plane(0, -1, 0, 0.25), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 1), Plane(1, 0, 0, 1), Plane(0, 1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_q0744"]
+points = PackedVector3Array(-0.09495234, 1.3293266, -0.7596152, -0.09495234, 1.3293266, 0.7596154, -0.09495211, 1.3293266, -0.7596152, -0.09495211, 1.3293266, 0.7596154, -0.094951645, -1.3293276, -0.7596152, -0.094951645, -1.3293276, 0.7596154, -0.09495211, -1.3293276, -0.7596152, -0.09495211, -1.3293276, 0.7596154, 0.09495211, -0.5697263, -0.7596152, 0.09495211, -0.5697263, 0.7596154, 0.09495211, -0.5697217, -0.7596152, 0.09495211, -0.5697217, 0.7596154, 0.09495178, -0.569723, -0.7596152, 0.09495178, -0.569723, 0.7596155, -0.09495211, 1.3293245, -0.7596152, -0.09495211, 1.3293245, 0.7596154, -0.09495211, -1.3293295, -0.7596152, -0.09495211, -1.3293295, 0.7596154)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-1, 0, 0, 0.09495211), Plane(0, 0, 1, 0.7596154), Plane(0, 0, -1, 0.7596152), Plane(0.9701418, -0.24253836, 0, 0.23029637), Plane(0.99503726, 0.09950328, 0, 0.037791252), Plane(1, 0, 0, 0.09495211), Plane(0, -1, 0, 1.3293276), Plane(0, 1, 0, 1.3293266)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_s7cx3"]
+points = PackedVector3Array(0.750001, -0.25, -0.75000006, 0.7500004, -0.25, -0.75, 0.750001, -0.25, 0.75000006, 0.7500004, -0.25, 0.75, 1.25, 0.2499996, -0.75, 1.25, 0.25, -0.75, 1.25, 0.2499996, 0.75, 1.25, 0.25, 0.75, -1.25, 0.25000024, -0.75000006, -1.25, 0.25, -0.75, -1.25, 0.25000024, 0.75000006, -1.25, 0.25, 0.75, 0.75000054, -0.24999988, -0.75, -1.2499989, 0.25, -0.75000006, 1.2500005, 0.25, -0.75, 0.75000054, -0.24999988, 0.75, -1.2499989, 0.25, 0.75000006, 1.2500005, 0.25, 0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 0.25), Plane(0, 0, 1, 0.75), Plane(0.70710677, -0.70710677, 0, 0.70710707), Plane(-0.24253562, -0.9701425, 0, 0.06063366), Plane(0, 0, -1, 0.75), Plane(-1, 0, 0, 1.25), Plane(1, 0, 0, 1.25), Plane(0, -1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_tibnm"]
+points = PackedVector3Array(-0.5, 0.5, 0.75, -0.5, 0.5, -0.75, -0.5000014, 0.5, 0.74999994, -0.5000014, 0.5, -0.74999994, -0.50000155, 0.5, 0.74999994, -0.50000155, 0.5, -0.74999994, -1.3661204e-06, -0.5, 0.74999994, -1.3661204e-06, -0.5, -0.74999994, -1.2644055e-07, -0.5, 0.75, -1.2644055e-07, -0.5, -0.75, 0.5, -7.6636024e-07, 0.74999994, 0.5, 1.2644055e-07, 0.75, 0.5, -7.6636024e-07, -0.74999994, 0.5, 1.2644055e-07, -0.75, -0.5, 0.49999726, 0.74999994, -0.5, 0.49999726, -0.74999994, -0.5, 0.49999923, 0.74999994, -0.5, 0.49999923, -0.74999994, -0.5000014, 0.4999999, 0.75, -9.581394e-07, -0.50000083, 0.75, -0.5000014, 0.4999999, -0.75, -9.581394e-07, -0.50000083, -0.75, 0.4999994, -4.712161e-07, 0.75, 0.4999994, -4.712161e-07, -0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, -1, 0.75), Plane(0.70710677, -0.70710677, 0, 0.3535533), Plane(0.4472136, 0.8944272, 0, 0.22360611), Plane(0, 0, 1, 0.75), Plane(-0.8944272, -0.4472136, 0, 0.22360802), Plane(-1, 0, 0, 0.5), Plane(1, 0, 0, 0.5), Plane(0, -1, 0, 0.5), Plane(0, 1, 0, 0.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_df851"]
+points = PackedVector3Array(-0.25000077, 1, 0.74999994, -0.25, 1, 0.75, -0.25000077, 1, -0.74999994, -0.25, 1, -0.75, -0.2499997, -1, 0.74999994, -0.25, -1, 0.75, -0.2499997, -1, -0.74999994, -0.25, -1, -0.75, 0.25, -1.5327205e-06, 0.74999994, 0.25, -5.997602e-07, 0.74999994, 0.25, -1.5327205e-06, -0.74999994, 0.25, -5.997602e-07, -0.74999994, 0.24999978, -1.0803343e-06, 0.75, -0.25, 0.99999845, 0.74999994, -0.25, -1.0000006, 0.74999994, 0.24999978, -1.0803343e-06, -0.75, -0.25, 0.99999845, -0.74999994, -0.25, -1.0000006, -0.74999994)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-1, 0, 0, 0.25), Plane(0, 0, -1, 0.75), Plane(0.8944272, -0.4472136, 0, 0.22360706), Plane(0.8944272, 0.4472136, 0, 0.22360611), Plane(0, 0, 1, 0.75), Plane(1, 0, 0, 0.25), Plane(0, -1, 0, 1), Plane(0, 1, 0, 1)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_pcobl"]
+points = PackedVector3Array(0.75, 0.25, -0.75, 0.75, 0.25, 0.75, 0.7500014, 0.25, -0.74999994, 0.75, 0.25, -0.75, 0.7500014, 0.25, 0.74999994, 0.75, 0.25, 0.75, 0.74999994, 0.2499993, -0.74999994, 0.75, 0.24999999, -0.75, 0.74999994, 0.2499993, 0.74999994, 0.75, 0.24999999, 0.75, -0.75, -0.25, -0.75, -0.75, -0.25, 0.75, -0.75, -0.24999999, -0.75, -0.75, -0.24999999, 0.75, -0.24999863, -0.25, -0.74999994, -0.75, -0.25, -0.75, -0.24999863, -0.25, 0.74999994, -0.75, -0.25, 0.75, 0.750004, 0.2500013, -0.75, 0.750004, 0.2500013, 0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-0.31622776, 0.9486833, 0, 0), Plane(0, 0, 1, 0.75), Plane(0.4472136, -0.8944272, 0, 0.11180401), Plane(0, 0, -1, 0.75), Plane(0, -1, 0, 0.25), Plane(-1, 0, 0, 0.75), Plane(1, 0, 0, 0.75), Plane(0, 1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_wssqu"]
+points = PackedVector3Array(0.09495199, 1.3293266, -0.7596152, 0.09495199, 1.3293266, 0.7596154, 0.09495197, 1.3293266, -0.7596152, 0.09495197, 1.3293266, 0.7596154, 0.09495199, -1.3293276, -0.7596152, 0.09495199, -1.3293276, 0.7596154, 0.09495238, -1.3293276, -0.7596152, 0.09495238, -1.3293276, 0.7596154, -0.09495199, -0.5697192, -0.7596152, -0.09495199, -0.5697215, -0.7596152, -0.09495199, -0.5697192, 0.7596154, -0.09495199, -0.5697215, 0.7596154, 0.09495199, -1.329326, -0.7596152, 0.09495199, 1.3293269, -0.7596152, 0.09495199, -1.329326, 0.7596154, 0.09495199, 1.3293269, 0.7596154, -0.09495183, -0.56971985, -0.7596152, -0.09495183, -0.56971985, 0.7596155)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-0.99503726, 0.09950328, 0, 0.03779161), Plane(-0.9701418, -0.24253836, 0, 0.23029566), Plane(0, 0, 1, 0.7596154), Plane(0, 0, -1, 0.7596152), Plane(1, 0, 0, 0.09495199), Plane(-1, 0, 0, 0.09495199), Plane(0, -1, 0, 1.3293276), Plane(0, 1, 0, 1.3293266)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_u266u"]
+points = PackedVector3Array(-0.24999984, -0.25, -0.74999994, -0.24999829, -0.25, -0.75, -0.24999984, -0.25, 0.74999994, -0.24999829, -0.25, 0.75, 1.25, 0.24999942, -0.75, 1.25, 0.25, -0.75, 1.25, 0.24999942, 0.75, 1.25, 0.25, 0.75, -1.25, 0.2500001, -0.74999994, -1.25, 0.25, -0.75, -1.25, 0.2500001, 0.74999994, -1.25, 0.25, 0.75, -0.24999924, -0.25000033, -0.75, -1.2499999, 0.25, -0.74999994, 1.2500017, 0.25, -0.75, -0.24999924, -0.25000033, 0.75, -1.2499999, 0.25, 0.74999994, 1.2500017, 0.25, 0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 0.25), Plane(0, 0, 1, 0.75), Plane(0.31622776, -0.9486833, 0, 0.15811443), Plane(-0.4472136, -0.8944272, 0, 0.33541012), Plane(0, 0, -1, 0.75), Plane(-1, 0, 0, 1.25), Plane(1, 0, 0, 1.25), Plane(0, -1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_wx86o"]
+points = PackedVector3Array(0.5, 0.5, 0.75, 0.5, 0.5, -0.75, 0.50000155, 0.5, 0.74999994, 0.50000006, 0.5, 0.74999994, 0.50000155, 0.5, -0.74999994, 0.50000006, 0.5, -0.74999994, 3.332001e-08, -0.5, 0.74999994, -5.4790905e-07, -0.5, 0.75, 3.332001e-08, -0.5, -0.74999994, -5.4790905e-07, -0.5, -0.75, 0.5, 0.49999923, 0.74999994, 0.5, 0.49999994, 0.74999994, 0.5, 0.49999923, -0.74999994, 0.5, 0.49999994, -0.74999994, -0.5, -7.6636024e-07, 0.74999994, -0.5, -5.4790905e-07, 0.75, -0.5, -7.6636024e-07, -0.74999994, -0.5, -5.4790905e-07, -0.75, 0.49999955, 0.49999902, 0.75, -0.49999985, -6.9111695e-07, 0.75, -1.5707204e-07, -0.50000036, 0.75, 0.49999955, 0.49999902, -0.75, -0.49999985, -6.9111695e-07, -0.75, -1.5707204e-07, -0.50000036, -0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-0.70710677, -0.70710677, 0, 0.35355377), Plane(0.8944272, -0.4472136, 0, 0.22360682), Plane(-0.4472136, 0.8944272, 0, 0.22360611), Plane(0, 0, -1, 0.75), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 0.5), Plane(1, 0, 0, 0.5), Plane(0, -1, 0, 0.5), Plane(0, 1, 0, 0.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_d4y5j"]
+points = PackedVector3Array(0.25000024, 1, 0.74999994, 0.25, 1, 0.75, 0.25000024, 1, -0.74999994, 0.25, 1, -0.75, 0.2499997, -1, 0.74999994, 0.25, -1, 0.75, 0.2499997, -1, -0.74999994, 0.25, -1, -0.75, -0.25, -4.6648015e-07, 0.74999994, -0.25, -5.997602e-07, 0.74999994, -0.25, -4.6648015e-07, -0.74999994, -0.25, -5.997602e-07, -0.74999994, -0.25000003, -5.4016715e-07, 0.75, 0.25, 0.9999995, 0.74999994, 0.25, -1.0000006, 0.74999994, -0.25000003, -5.4016715e-07, -0.75, 0.25, 0.9999995, -0.74999994, 0.25, -1.0000006, -0.74999994)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(1, 0, 0, 0.25), Plane(-0.8944272, -0.4472136, 0, 0.22360706), Plane(0, 0, -1, 0.75), Plane(-0.8944272, 0.4472136, 0, 0.22360659), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 0.25), Plane(0, -1, 0, 1), Plane(0, 1, 0, 1)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_p05x2"]
+points = PackedVector3Array(1, 0.25, 0.75, 1, 0.25, -0.75, 1.0000006, 0.25, 0.74999994, 1, 0.25, 0.75000006, 1.0000006, 0.25, -0.74999994, 1, 0.25, -0.75000006, 1, 0.2499997, 0.74999994, 1, 0.25, 0.75000006, 1, 0.2499997, -0.74999994, 1, 0.25, -0.75000006, -1, -0.25, 0.75, -1, -0.25, 0.75000006, -1, -0.25, -0.75, -1, -0.25, -0.75000006, 5.997602e-07, -0.25, 0.74999994, 1.0000012, 0.2500003, 0.75, -1, -0.25, 0.75000006, 5.997602e-07, -0.25, -0.74999994, 1.0000012, 0.2500003, -0.75, -1, -0.25, -0.75000006)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-0.24253562, 0.9701425, 0, 0), Plane(0, 0, -1, 0.75), Plane(0, -1, 0, 0.25), Plane(0.4472136, -0.8944272, 0, 0.22360706), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 1), Plane(1, 0, 0, 1), Plane(0, 1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_1u822"]
+points = PackedVector3Array(0.09495163, 1.3293266, -0.7596152, 0.09495163, 1.3293266, 0.7596154, 0.09495138, 1.3293266, -0.7596152, 0.09495138, 1.3293266, 0.7596154, 0.09495163, -1.3293276, -0.7596152, 0.09495163, -1.3293276, 0.7596154, 0.09495238, -1.3293276, -0.7596152, 0.09495238, -1.3293276, 0.7596154, -0.09495211, -0.5697187, -0.7596152, -0.09495211, -0.5697167, -0.7596152, -0.09495211, -0.5697187, 0.7596154, -0.09495211, -0.5697167, 0.7596154, 0.09495163, -1.3293245, -0.7596152, 0.09495163, 1.3293293, -0.7596152, 0.09495163, -1.3293245, 0.7596154, 0.09495163, 1.3293293, 0.7596154, -0.09495225, -0.5697181, -0.7596152, -0.09495225, -0.5697181, 0.7596155)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-0.99503726, 0.09950328, 0, 0.037792206), Plane(-0.9701418, -0.24253836, 0, 0.23029566), Plane(0, 0, 1, 0.7596154), Plane(0, 0, -1, 0.7596152), Plane(1, 0, 0, 0.09495163), Plane(-1, 0, 0, 0.09495211), Plane(0, -1, 0, 1.3293276), Plane(0, 1, 0, 1.3293266)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_frlo1"]
+points = PackedVector3Array(-0.7500004, -0.25, -0.75, -0.750001, -0.25, -0.75000006, -0.7500004, -0.25, 0.75, -0.750001, -0.25, 0.75000006, 1.25, 0.25000024, -0.75000006, 1.25, 0.25, -0.75, 1.25, 0.25000024, 0.75000006, 1.25, 0.25, 0.75, -1.25, 0.2499996, -0.75, -1.25, 0.25, -0.75, -1.25, 0.2499996, 0.75, -1.25, 0.25, 0.75, -0.75000054, -0.24999988, -0.75, -1.2500005, 0.25, -0.75, 1.2499989, 0.25, -0.75000006, -0.75000054, -0.24999988, 0.75, -1.2500005, 0.25, 0.75, 1.2499989, 0.25, 0.75000006)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 0.25), Plane(0, 0, 1, 0.75), Plane(0.24253562, -0.9701425, 0, 0.06063366), Plane(-0.70710677, -0.70710677, 0, 0.70710707), Plane(0, 0, -1, 0.75), Plane(-1, 0, 0, 1.25), Plane(1, 0, 0, 1.25), Plane(0, -1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_kcd1h"]
+points = PackedVector3Array(0.5, 0.5, 0.75, 0.5, 0.5, -0.75, 0.4999994, 0.5, 0.74999994, 0.49999923, 0.5, 0.74999994, 0.4999994, 0.5, -0.74999994, 0.49999923, 0.5, -0.74999994, -7.6636024e-07, -0.5, 0.74999994, 1.2644055e-07, -0.5, 0.75, -7.6636024e-07, -0.5, -0.74999994, 1.2644055e-07, -0.5, -0.75, 0.5, 0.5000003, 0.74999994, 0.5, 0.50000155, 0.74999994, 0.5, 0.5000003, -0.74999994, 0.5, 0.50000155, -0.74999994, -0.5, 2.998801e-07, 0.74999994, -0.5, 1.2644055e-07, 0.75, -0.5, 2.998801e-07, -0.74999994, -0.5, 1.2644055e-07, -0.75, 0.4999992, 0.4999999, 0.75, -0.5000001, 2.3560806e-07, 0.75, -4.712161e-07, -0.4999994, 0.75, 0.4999992, 0.4999999, -0.75, -0.5000001, 2.3560806e-07, -0.75, -4.712161e-07, -0.4999994, -0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-0.70710677, -0.70710677, 0, 0.3535533), Plane(0.8944272, -0.4472136, 0, 0.22360611), Plane(-0.4472136, 0.8944272, 0, 0.22360706), Plane(0, 0, -1, 0.75), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 0.5), Plane(1, 0, 0, 0.5), Plane(0, -1, 0, 0.5), Plane(0, 1, 0, 0.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_tt0v1"]
+points = PackedVector3Array(0.2499997, 1, 0.74999994, 0.25, 1, 0.75, 0.2499997, 1, -0.74999994, 0.25, 1, -0.75, 0.24999957, -1, 0.74999994, 0.25, -1, 0.75, 0.24999957, -1, -0.74999994, 0.25, -1, -0.75, -0.25, 5.997602e-07, 0.74999994, -0.25, -8.6632025e-07, 0.74999994, -0.25, 5.997602e-07, -0.74999994, -0.25, -8.6632025e-07, -0.74999994, -0.2500004, -1.3038517e-07, 0.75, 0.25, 1.0000006, 0.74999994, 0.25, -1.0000008, 0.74999994, -0.2500004, -1.3038517e-07, -0.75, 0.25, 1.0000006, -0.74999994, 0.25, -1.0000008, -0.74999994)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(1, 0, 0, 0.25), Plane(-0.8944272, -0.4472136, 0, 0.22360718), Plane(0, 0, -1, 0.75), Plane(-0.8944272, 0.4472136, 0, 0.22360706), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 0.25), Plane(0, -1, 0, 1), Plane(0, 1, 0, 1)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_ieda7"]
+points = PackedVector3Array(-0.75, 0.25, -0.75, -0.75, 0.25, 0.75, -0.7499992, 0.25, -0.74999994, -0.7499992, 0.25, 0.74999994, -0.75, 0.25, -0.75, -0.75, 0.25, 0.75, 0.75, -0.25, -0.75, 0.75, -0.24999999, -0.75, 0.75, -0.25, 0.75, 0.75, -0.24999999, 0.75, -0.74999994, 0.25000036, -0.74999994, -0.74999994, 0.25000036, 0.74999994, -0.75, 0.24999999, -0.75, -0.75, 0.24999999, 0.75, 0.25000077, -0.25, -0.74999994, -0.74999756, 0.24999918, -0.75, 0.25000077, -0.25, 0.74999994, -0.74999756, 0.24999918, 0.75, 0.75, -0.25, -0.75, 0.75, -0.25, 0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0.31622776, 0.9486833, 0, 0), Plane(0, 0, 1, 0.75), Plane(0, -1, 0, 0.25), Plane(0, 0, -1, 0.75), Plane(-0.4472136, -0.8944272, 0, 0.111803055), Plane(-1, 0, 0, 0.75), Plane(1, 0, 0, 0.75), Plane(0, 1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_fmhjl"]
+points = PackedVector3Array(-0.09495185, 1.3293266, -0.7596152, -0.09495185, 1.3293266, 0.7596154, -0.09495187, 1.3293266, -0.7596152, -0.09495187, 1.3293266, 0.7596154, -0.09495189, -1.3293276, -0.7596152, -0.09495189, -1.3293276, 0.7596154, -0.09495187, -1.3293276, -0.7596152, -0.09495187, -1.3293276, 0.7596154, 0.094951876, -0.56971914, -0.7596152, 0.094951876, -0.56971914, 0.7596154, 0.09495187, -0.5697217, -0.7596152, 0.09495187, -0.5697217, 0.7596154, 0.094952054, -0.5697209, -0.7596152, 0.094952054, -0.5697209, 0.7596155, -0.094951876, 1.3293269, -0.7596152, -0.094951876, 1.3293269, 0.7596154, -0.09495187, -1.3293275, -0.7596152, -0.09495187, -1.3293275, 0.7596154)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-1, 0, 0, 0.09495187), Plane(0, 0, 1, 0.7596154), Plane(0, 0, -1, 0.7596152), Plane(0.9701418, -0.24253836, 0, 0.23029613), Plane(0.99503726, 0.09950328, 0, 0.03779173), Plane(1, 0, 0, 0.09495187), Plane(0, -1, 0, 1.3293276), Plane(0, 1, 0, 1.3293266)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_awic1"]
+points = PackedVector3Array(0.24999829, -0.25, -0.75, 0.25000197, -0.25, -0.74999994, 0.24999829, -0.25, 0.75, 0.25000197, -0.25, 0.74999994, 1.25, 0.24999903, -0.74999994, 1.25, 0.25, -0.75, 1.25, 0.24999903, 0.74999994, 1.25, 0.25, 0.75, -1.25, 0.24999942, -0.75, -1.25, 0.25, -0.75, -1.25, 0.24999942, 0.75, -1.25, 0.25, 0.75, 0.2500005, -0.25000075, -0.75, -1.2500017, 0.25, -0.75, 1.250002, 0.25, -0.74999994, 0.2500005, -0.25000075, 0.75, -1.2500017, 0.25, 0.75, 1.250002, 0.25, 0.74999994)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 0.25), Plane(0, 0, 1, 0.75), Plane(0.4472136, -0.8944272, 0, 0.33541107), Plane(-0.31622776, -0.9486833, 0, 0.15811443), Plane(0, 0, -1, 0.75), Plane(-1, 0, 0, 1.25), Plane(1, 0, 0, 1.25), Plane(0, -1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_odoo5"]
+points = PackedVector3Array(-0.5, 0.5, 0.75, -0.5, 0.5, -0.75, -0.50000006, 0.5, 0.74999994, -0.50000006, 0.5, -0.74999994, -0.4999994, 0.5, 0.74999994, -0.4999994, 0.5, -0.74999994, -3.332001e-08, -0.5, 0.74999994, -3.332001e-08, -0.5, -0.74999994, 5.4790905e-07, -0.5, 0.75, 5.4790905e-07, -0.5, -0.75, 0.5, 2.998801e-07, 0.74999994, 0.5, -5.4790905e-07, 0.75, 0.5, 2.998801e-07, -0.74999994, 0.5, -5.4790905e-07, -0.75, -0.5, 0.49999994, 0.74999994, -0.5, 0.49999994, -0.74999994, -0.5, 0.5000003, 0.74999994, -0.5, 0.5000003, -0.74999994, -0.50000024, 0.5000005, 0.75, 1.5707204e-07, -0.50000036, 0.75, -0.50000024, 0.5000005, -0.75, 1.5707204e-07, -0.50000036, -0.75, 0.50000054, 1.5707204e-08, 0.75, 0.50000054, 1.5707204e-08, -0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, -1, 0.75), Plane(0.70710677, -0.70710677, 0, 0.35355377), Plane(0.4472136, 0.8944272, 0, 0.22360706), Plane(0, 0, 1, 0.75), Plane(-0.8944272, -0.4472136, 0, 0.22360682), Plane(-1, 0, 0, 0.5), Plane(1, 0, 0, 0.5), Plane(0, -1, 0, 0.5), Plane(0, 1, 0, 0.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_2toqa"]
+points = PackedVector3Array(-0.25000024, 1, 0.74999994, -0.25, 1, 0.75, -0.25000024, 1, -0.74999994, -0.25, 1, -0.75, -0.2499997, -1, 0.74999994, -0.25, -1, 0.75, -0.2499997, -1, -0.74999994, -0.25, -1, -0.75, 0.25, -4.6648015e-07, 0.74999994, 0.25, -5.997602e-07, 0.74999994, 0.25, -4.6648015e-07, -0.74999994, 0.25, -5.997602e-07, -0.74999994, 0.25000003, -5.4016715e-07, 0.75, -0.25, 0.9999995, 0.74999994, -0.25, -1.0000006, 0.74999994, 0.25000003, -5.4016715e-07, -0.75, -0.25, 0.9999995, -0.74999994, -0.25, -1.0000006, -0.74999994)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-1, 0, 0, 0.25), Plane(0, 0, -1, 0.75), Plane(0.8944272, -0.4472136, 0, 0.22360706), Plane(0.8944272, 0.4472136, 0, 0.22360659), Plane(0, 0, 1, 0.75), Plane(1, 0, 0, 0.25), Plane(0, -1, 0, 1), Plane(0, 1, 0, 1)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_loeyh"]
+points = PackedVector3Array(0.75, 0.25, -0.75, 0.75, 0.25, 0.75, 0.7500014, 0.25, -0.74999994, 0.75, 0.25, -0.75, 0.7500014, 0.25, 0.74999994, 0.75, 0.25, 0.75, 0.74999994, 0.2499993, -0.74999994, 0.75, 0.24999999, -0.75, 0.74999994, 0.2499993, 0.74999994, 0.75, 0.24999999, 0.75, -0.75, -0.25, -0.75, -0.75, -0.25, 0.75, -0.75, -0.24999999, -0.75, -0.75, -0.24999999, 0.75, -0.24999863, -0.25, -0.74999994, -0.75, -0.25, -0.75, -0.24999863, -0.25, 0.74999994, -0.75, -0.25, 0.75, 0.750004, 0.2500013, -0.75, 0.750004, 0.2500013, 0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-0.31622776, 0.9486833, 0, 0), Plane(0, 0, 1, 0.75), Plane(0.4472136, -0.8944272, 0, 0.11180401), Plane(0, 0, -1, 0.75), Plane(0, -1, 0, 0.25), Plane(-1, 0, 0, 0.75), Plane(1, 0, 0, 0.75), Plane(0, 1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_asv1i"]
+points = PackedVector3Array(0.09495199, 1.3293266, -0.7596197, 0.09495199, 1.3293266, 0.7596197, 0.09495197, 1.3293266, -0.7596197, 0.09495197, 1.3293266, 0.7596197, 0.09495199, -1.3293276, -0.7596197, 0.09495199, -1.3293276, 0.7596197, 0.09495238, -1.3293276, -0.7596197, 0.09495238, -1.3293276, 0.7596197, -0.09495199, -0.5697192, -0.7596198, -0.09495199, -0.5697215, -0.7596197, -0.09495199, -0.5697192, 0.7596198, -0.09495199, -0.5697215, 0.7596197, 0.09495199, -1.329326, -0.7596198, 0.09495199, 1.3293269, -0.7596197, 0.09495199, -1.329326, 0.7596198, 0.09495199, 1.3293269, 0.7596197, -0.09495183, -0.56971985, -0.7596197, -0.09495183, -0.56971985, 0.7596197)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-0.99503726, 0.09950328, 0, 0.03779161), Plane(-0.9701418, -0.24253836, 0, 0.23029566), Plane(0, 0, 1, 0.7596197), Plane(0, 0, -1, 0.7596197), Plane(1, 0, 0, 0.09495199), Plane(-1, 0, 0, 0.09495199), Plane(0, -1, 0, 1.3293276), Plane(0, 1, 0, 1.3293266)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_t3412"]
+points = PackedVector3Array(-0.24999984, -0.25, -0.74999994, -0.24999829, -0.25, -0.75, -0.24999984, -0.25, 0.74999994, -0.24999829, -0.25, 0.75, 1.25, 0.24999942, -0.75, 1.25, 0.25, -0.75, 1.25, 0.24999942, 0.75, 1.25, 0.25, 0.75, -1.25, 0.2500001, -0.74999994, -1.25, 0.25, -0.75, -1.25, 0.2500001, 0.74999994, -1.25, 0.25, 0.75, -0.24999924, -0.25000033, -0.75, -1.2499999, 0.25, -0.74999994, 1.2500017, 0.25, -0.75, -0.24999924, -0.25000033, 0.75, -1.2499999, 0.25, 0.74999994, 1.2500017, 0.25, 0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 0.25), Plane(0, 0, 1, 0.75), Plane(0.31622776, -0.9486833, 0, 0.15811443), Plane(-0.4472136, -0.8944272, 0, 0.33541012), Plane(0, 0, -1, 0.75), Plane(-1, 0, 0, 1.25), Plane(1, 0, 0, 1.25), Plane(0, -1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_pxj7o"]
+points = PackedVector3Array(0.5, 0.5, 0.75, 0.5, 0.5, -0.75, 0.50000155, 0.5, 0.74999994, 0.50000006, 0.5, 0.74999994, 0.50000155, 0.5, -0.74999994, 0.50000006, 0.5, -0.74999994, 3.332001e-08, -0.5, 0.74999994, -5.4790905e-07, -0.5, 0.75, 3.332001e-08, -0.5, -0.74999994, -5.4790905e-07, -0.5, -0.75, 0.5, 0.49999923, 0.74999994, 0.5, 0.49999994, 0.74999994, 0.5, 0.49999923, -0.74999994, 0.5, 0.49999994, -0.74999994, -0.5, -7.6636024e-07, 0.74999994, -0.5, -5.4790905e-07, 0.75, -0.5, -7.6636024e-07, -0.74999994, -0.5, -5.4790905e-07, -0.75, 0.49999955, 0.49999902, 0.75, -0.49999985, -6.9111695e-07, 0.75, -1.5707204e-07, -0.50000036, 0.75, 0.49999955, 0.49999902, -0.75, -0.49999985, -6.9111695e-07, -0.75, -1.5707204e-07, -0.50000036, -0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-0.70710677, -0.70710677, 0, 0.35355377), Plane(0.8944272, -0.4472136, 0, 0.22360682), Plane(-0.4472136, 0.8944272, 0, 0.22360611), Plane(0, 0, -1, 0.75), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 0.5), Plane(1, 0, 0, 0.5), Plane(0, -1, 0, 0.5), Plane(0, 1, 0, 0.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_fnh33"]
+points = PackedVector3Array(0.25000024, 1, 0.74999994, 0.25, 1, 0.75, 0.25000024, 1, -0.74999994, 0.25, 1, -0.75, 0.2499997, -1, 0.74999994, 0.25, -1, 0.75, 0.2499997, -1, -0.74999994, 0.25, -1, -0.75, -0.25, -4.6648015e-07, 0.74999994, -0.25, -5.997602e-07, 0.74999994, -0.25, -4.6648015e-07, -0.74999994, -0.25, -5.997602e-07, -0.74999994, -0.25000003, -5.4016715e-07, 0.75, 0.25, 0.9999995, 0.74999994, 0.25, -1.0000006, 0.74999994, -0.25000003, -5.4016715e-07, -0.75, 0.25, 0.9999995, -0.74999994, 0.25, -1.0000006, -0.74999994)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(1, 0, 0, 0.25), Plane(-0.8944272, -0.4472136, 0, 0.22360706), Plane(0, 0, -1, 0.75), Plane(-0.8944272, 0.4472136, 0, 0.22360659), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 0.25), Plane(0, -1, 0, 1), Plane(0, 1, 0, 1)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_okjgt"]
+points = PackedVector3Array(-1, 0.25, 0.75, -1, 0.25, -0.75, -1.0000006, 0.25, 0.74999994, -1, 0.25, 0.75000006, -1.0000006, 0.25, -0.74999994, -1, 0.25, -0.75000006, 1, -0.25, 0.75, 1, -0.25, 0.75000006, 1, -0.25, -0.75, 1, -0.25, -0.75000006, -1, 0.2499997, 0.74999994, -1, 0.25, 0.75000006, -1, 0.2499997, -0.74999994, -1, 0.25, -0.75000006, -5.997602e-07, -0.25, 0.74999994, 1, -0.25, 0.75000006, -1.0000012, 0.2500003, 0.75, -5.997602e-07, -0.25, -0.74999994, 1, -0.25, -0.75000006, -1.0000012, 0.2500003, -0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0.24253562, 0.9701425, 0, 0), Plane(0, 0, -1, 0.75), Plane(-0.4472136, -0.8944272, 0, 0.22360706), Plane(0, -1, 0, 0.25), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 1), Plane(1, 0, 0, 1), Plane(0, 1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_sgld7"]
+points = PackedVector3Array(-0.09495234, 1.3293266, -0.7596197, -0.09495234, 1.3293266, 0.7596197, -0.09495211, 1.3293266, -0.7596197, -0.09495211, 1.3293266, 0.7596197, -0.094951645, -1.3293276, -0.7596197, -0.094951645, -1.3293276, 0.7596197, -0.09495211, -1.3293276, -0.7596197, -0.09495211, -1.3293276, 0.7596197, 0.09495211, -0.5697263, -0.7596197, 0.09495211, -0.5697263, 0.7596197, 0.09495211, -0.5697217, -0.7596198, 0.09495211, -0.5697217, 0.7596198, 0.09495178, -0.569723, -0.7596197, 0.09495178, -0.569723, 0.7596197, -0.09495211, 1.3293245, -0.7596197, -0.09495211, 1.3293245, 0.7596197, -0.09495211, -1.3293295, -0.7596198, -0.09495211, -1.3293295, 0.7596198)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-1, 0, 0, 0.09495211), Plane(0, 0, 1, 0.7596197), Plane(0, 0, -1, 0.7596197), Plane(0.9701418, -0.24253836, 0, 0.23029637), Plane(0.99503726, 0.09950328, 0, 0.037791252), Plane(1, 0, 0, 0.09495211), Plane(0, -1, 0, 1.3293276), Plane(0, 1, 0, 1.3293266)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_lb012"]
+points = PackedVector3Array(0.750001, -0.25, -0.75000006, 0.7500004, -0.25, -0.75, 0.750001, -0.25, 0.75000006, 0.7500004, -0.25, 0.75, 1.25, 0.2499996, -0.75, 1.25, 0.25, -0.75, 1.25, 0.2499996, 0.75, 1.25, 0.25, 0.75, -1.25, 0.25000024, -0.75000006, -1.25, 0.25, -0.75, -1.25, 0.25000024, 0.75000006, -1.25, 0.25, 0.75, 0.75000054, -0.24999988, -0.75, -1.2499989, 0.25, -0.75000006, 1.2500005, 0.25, -0.75, 0.75000054, -0.24999988, 0.75, -1.2499989, 0.25, 0.75000006, 1.2500005, 0.25, 0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 0.25), Plane(0, 0, 1, 0.75), Plane(0.70710677, -0.70710677, 0, 0.70710707), Plane(-0.24253562, -0.9701425, 0, 0.06063366), Plane(0, 0, -1, 0.75), Plane(-1, 0, 0, 1.25), Plane(1, 0, 0, 1.25), Plane(0, -1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_iel76"]
+points = PackedVector3Array(-0.5, 0.5, 0.75, -0.5, 0.5, -0.75, -0.5000014, 0.5, 0.74999994, -0.5000014, 0.5, -0.74999994, -0.50000155, 0.5, 0.74999994, -0.50000155, 0.5, -0.74999994, -1.3661204e-06, -0.5, 0.74999994, -1.3661204e-06, -0.5, -0.74999994, -1.2644055e-07, -0.5, 0.75, -1.2644055e-07, -0.5, -0.75, 0.5, -7.6636024e-07, 0.74999994, 0.5, 1.2644055e-07, 0.75, 0.5, -7.6636024e-07, -0.74999994, 0.5, 1.2644055e-07, -0.75, -0.5, 0.49999726, 0.74999994, -0.5, 0.49999726, -0.74999994, -0.5, 0.49999923, 0.74999994, -0.5, 0.49999923, -0.74999994, -0.5000014, 0.4999999, 0.75, -9.581394e-07, -0.50000083, 0.75, -0.5000014, 0.4999999, -0.75, -9.581394e-07, -0.50000083, -0.75, 0.4999994, -4.712161e-07, 0.75, 0.4999994, -4.712161e-07, -0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, -1, 0.75), Plane(0.70710677, -0.70710677, 0, 0.3535533), Plane(0.4472136, 0.8944272, 0, 0.22360611), Plane(0, 0, 1, 0.75), Plane(-0.8944272, -0.4472136, 0, 0.22360802), Plane(-1, 0, 0, 0.5), Plane(1, 0, 0, 0.5), Plane(0, -1, 0, 0.5), Plane(0, 1, 0, 0.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_x2lcl"]
+points = PackedVector3Array(-0.25000077, 1, 0.74999994, -0.25, 1, 0.75, -0.25000077, 1, -0.74999994, -0.25, 1, -0.75, -0.2499997, -1, 0.74999994, -0.25, -1, 0.75, -0.2499997, -1, -0.74999994, -0.25, -1, -0.75, 0.25, -1.5327205e-06, 0.74999994, 0.25, -5.997602e-07, 0.74999994, 0.25, -1.5327205e-06, -0.74999994, 0.25, -5.997602e-07, -0.74999994, 0.24999978, -1.0803343e-06, 0.75, -0.25, 0.99999845, 0.74999994, -0.25, -1.0000006, 0.74999994, 0.24999978, -1.0803343e-06, -0.75, -0.25, 0.99999845, -0.74999994, -0.25, -1.0000006, -0.74999994)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-1, 0, 0, 0.25), Plane(0, 0, -1, 0.75), Plane(0.8944272, -0.4472136, 0, 0.22360706), Plane(0.8944272, 0.4472136, 0, 0.22360611), Plane(0, 0, 1, 0.75), Plane(1, 0, 0, 0.25), Plane(0, -1, 0, 1), Plane(0, 1, 0, 1)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_vppsx"]
+points = PackedVector3Array(-0.75, 0.25, -0.75, -0.75, 0.25, 0.75, -0.7499992, 0.25, -0.74999994, -0.7499992, 0.25, 0.74999994, -0.75, 0.25, -0.75, -0.75, 0.25, 0.75, 0.75, -0.25, -0.75, 0.75, -0.24999999, -0.75, 0.75, -0.25, 0.75, 0.75, -0.24999999, 0.75, -0.74999994, 0.25000036, -0.74999994, -0.74999994, 0.25000036, 0.74999994, -0.75, 0.24999999, -0.75, -0.75, 0.24999999, 0.75, 0.25000077, -0.25, -0.74999994, -0.74999756, 0.24999918, -0.75, 0.25000077, -0.25, 0.74999994, -0.74999756, 0.24999918, 0.75, 0.75, -0.25, -0.75, 0.75, -0.25, 0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0.31622776, 0.9486833, 0, 0), Plane(0, 0, 1, 0.75), Plane(0, -1, 0, 0.25), Plane(0, 0, -1, 0.75), Plane(-0.4472136, -0.8944272, 0, 0.111803055), Plane(-1, 0, 0, 0.75), Plane(1, 0, 0, 0.75), Plane(0, 1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_lfiyh"]
+points = PackedVector3Array(-0.09495185, 1.3293266, -0.7596197, -0.09495185, 1.3293266, 0.7596197, -0.09495187, 1.3293266, -0.7596197, -0.09495187, 1.3293266, 0.7596197, -0.09495189, -1.3293276, -0.7596197, -0.09495189, -1.3293276, 0.7596197, -0.09495187, -1.3293276, -0.7596197, -0.09495187, -1.3293276, 0.7596197, 0.094951876, -0.56971914, -0.7596197, 0.094951876, -0.56971914, 0.7596197, 0.09495187, -0.5697217, -0.7596198, 0.09495187, -0.5697217, 0.7596198, 0.094952054, -0.5697209, -0.7596197, 0.094952054, -0.5697209, 0.7596197, -0.094951876, 1.3293269, -0.7596197, -0.094951876, 1.3293269, 0.7596197, -0.09495187, -1.3293275, -0.7596198, -0.09495187, -1.3293275, 0.7596198)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-1, 0, 0, 0.09495187), Plane(0, 0, 1, 0.7596197), Plane(0, 0, -1, 0.7596197), Plane(0.9701418, -0.24253836, 0, 0.23029613), Plane(0.99503726, 0.09950328, 0, 0.03779173), Plane(1, 0, 0, 0.09495187), Plane(0, -1, 0, 1.3293276), Plane(0, 1, 0, 1.3293266)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_f67mk"]
+points = PackedVector3Array(0.24999829, -0.25, -0.75, 0.25000197, -0.25, -0.74999994, 0.24999829, -0.25, 0.75, 0.25000197, -0.25, 0.74999994, 1.25, 0.24999903, -0.74999994, 1.25, 0.25, -0.75, 1.25, 0.24999903, 0.74999994, 1.25, 0.25, 0.75, -1.25, 0.24999942, -0.75, -1.25, 0.25, -0.75, -1.25, 0.24999942, 0.75, -1.25, 0.25, 0.75, 0.2500005, -0.25000075, -0.75, -1.2500017, 0.25, -0.75, 1.250002, 0.25, -0.74999994, 0.2500005, -0.25000075, 0.75, -1.2500017, 0.25, 0.75, 1.250002, 0.25, 0.74999994)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 0.25), Plane(0, 0, 1, 0.75), Plane(0.4472136, -0.8944272, 0, 0.33541107), Plane(-0.31622776, -0.9486833, 0, 0.15811443), Plane(0, 0, -1, 0.75), Plane(-1, 0, 0, 1.25), Plane(1, 0, 0, 1.25), Plane(0, -1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_8mpy3"]
+points = PackedVector3Array(-0.5, 0.5, 0.75, -0.5, 0.5, -0.75, -0.50000006, 0.5, 0.74999994, -0.50000006, 0.5, -0.74999994, -0.4999994, 0.5, 0.74999994, -0.4999994, 0.5, -0.74999994, -3.332001e-08, -0.5, 0.74999994, -3.332001e-08, -0.5, -0.74999994, 5.4790905e-07, -0.5, 0.75, 5.4790905e-07, -0.5, -0.75, 0.5, 2.998801e-07, 0.74999994, 0.5, -5.4790905e-07, 0.75, 0.5, 2.998801e-07, -0.74999994, 0.5, -5.4790905e-07, -0.75, -0.5, 0.49999994, 0.74999994, -0.5, 0.49999994, -0.74999994, -0.5, 0.5000003, 0.74999994, -0.5, 0.5000003, -0.74999994, -0.50000024, 0.5000005, 0.75, 1.5707204e-07, -0.50000036, 0.75, -0.50000024, 0.5000005, -0.75, 1.5707204e-07, -0.50000036, -0.75, 0.50000054, 1.5707204e-08, 0.75, 0.50000054, 1.5707204e-08, -0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 0, -1, 0.75), Plane(0.70710677, -0.70710677, 0, 0.35355377), Plane(0.4472136, 0.8944272, 0, 0.22360706), Plane(0, 0, 1, 0.75), Plane(-0.8944272, -0.4472136, 0, 0.22360682), Plane(-1, 0, 0, 0.5), Plane(1, 0, 0, 0.5), Plane(0, -1, 0, 0.5), Plane(0, 1, 0, 0.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_nxh6h"]
+points = PackedVector3Array(-0.25000024, 1, 0.74999994, -0.25, 1, 0.75, -0.25000024, 1, -0.74999994, -0.25, 1, -0.75, -0.2499997, -1, 0.74999994, -0.25, -1, 0.75, -0.2499997, -1, -0.74999994, -0.25, -1, -0.75, 0.25, -4.6648015e-07, 0.74999994, 0.25, -5.997602e-07, 0.74999994, 0.25, -4.6648015e-07, -0.74999994, 0.25, -5.997602e-07, -0.74999994, 0.25000003, -5.4016715e-07, 0.75, -0.25, 0.9999995, 0.74999994, -0.25, -1.0000006, 0.74999994, 0.25000003, -5.4016715e-07, -0.75, -0.25, 0.9999995, -0.74999994, -0.25, -1.0000006, -0.74999994)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-1, 0, 0, 0.25), Plane(0, 0, -1, 0.75), Plane(0.8944272, -0.4472136, 0, 0.22360706), Plane(0.8944272, 0.4472136, 0, 0.22360659), Plane(0, 0, 1, 0.75), Plane(1, 0, 0, 0.25), Plane(0, -1, 0, 1), Plane(0, 1, 0, 1)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_ufwwk"]
+points = PackedVector3Array(1, 0.25, 0.75, 1, 0.25, -0.75, 1.0000006, 0.25, 0.74999994, 1, 0.25, 0.75000006, 1.0000006, 0.25, -0.74999994, 1, 0.25, -0.75000006, 1, 0.2499997, 0.74999994, 1, 0.25, 0.75000006, 1, 0.2499997, -0.74999994, 1, 0.25, -0.75000006, -1, -0.25, 0.75, -1, -0.25, 0.75000006, -1, -0.25, -0.75, -1, -0.25, -0.75000006, 5.997602e-07, -0.25, 0.74999994, 1.0000012, 0.2500003, 0.75, -1, -0.25, 0.75000006, 5.997602e-07, -0.25, -0.74999994, 1.0000012, 0.2500003, -0.75, -1, -0.25, -0.75000006)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-0.24253562, 0.9701425, 0, 0), Plane(0, 0, -1, 0.75), Plane(0, -1, 0, 0.25), Plane(0.4472136, -0.8944272, 0, 0.22360706), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 1), Plane(1, 0, 0, 1), Plane(0, 1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_ijfjb"]
+points = PackedVector3Array(0.09495163, 1.3293266, -0.7596197, 0.09495163, 1.3293266, 0.7596197, 0.09495138, 1.3293266, -0.7596197, 0.09495138, 1.3293266, 0.7596197, 0.09495163, -1.3293276, -0.7596197, 0.09495163, -1.3293276, 0.7596197, 0.09495238, -1.3293276, -0.7596197, 0.09495238, -1.3293276, 0.7596197, -0.09495211, -0.5697187, -0.7596198, -0.09495211, -0.5697167, -0.7596197, -0.09495211, -0.5697187, 0.7596198, -0.09495211, -0.5697167, 0.7596197, 0.09495163, -1.3293245, -0.7596198, 0.09495163, 1.3293293, -0.7596197, 0.09495163, -1.3293245, 0.7596198, 0.09495163, 1.3293293, 0.7596197, -0.09495225, -0.5697181, -0.7596197, -0.09495225, -0.5697181, 0.7596197)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-0.99503726, 0.09950328, 0, 0.037792206), Plane(-0.9701418, -0.24253836, 0, 0.23029566), Plane(0, 0, 1, 0.7596197), Plane(0, 0, -1, 0.7596197), Plane(1, 0, 0, 0.09495163), Plane(-1, 0, 0, 0.09495211), Plane(0, -1, 0, 1.3293276), Plane(0, 1, 0, 1.3293266)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_7hwdt"]
+points = PackedVector3Array(-0.7500004, -0.25, -0.75, -0.750001, -0.25, -0.75000006, -0.7500004, -0.25, 0.75, -0.750001, -0.25, 0.75000006, 1.25, 0.25000024, -0.75000006, 1.25, 0.25, -0.75, 1.25, 0.25000024, 0.75000006, 1.25, 0.25, 0.75, -1.25, 0.2499996, -0.75, -1.25, 0.25, -0.75, -1.25, 0.2499996, 0.75, -1.25, 0.25, 0.75, -0.75000054, -0.24999988, -0.75, -1.2500005, 0.25, -0.75, 1.2499989, 0.25, -0.75000006, -0.75000054, -0.24999988, 0.75, -1.2500005, 0.25, 0.75, 1.2499989, 0.25, 0.75000006)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(0, 1, 0, 0.25), Plane(0, 0, 1, 0.75), Plane(0.24253562, -0.9701425, 0, 0.06063366), Plane(-0.70710677, -0.70710677, 0, 0.70710707), Plane(0, 0, -1, 0.75), Plane(-1, 0, 0, 1.25), Plane(1, 0, 0, 1.25), Plane(0, -1, 0, 0.25)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_dbux1"]
+points = PackedVector3Array(0.5, 0.5, 0.75, 0.5, 0.5, -0.75, 0.4999994, 0.5, 0.74999994, 0.49999923, 0.5, 0.74999994, 0.4999994, 0.5, -0.74999994, 0.49999923, 0.5, -0.74999994, -7.6636024e-07, -0.5, 0.74999994, 1.2644055e-07, -0.5, 0.75, -7.6636024e-07, -0.5, -0.74999994, 1.2644055e-07, -0.5, -0.75, 0.5, 0.5000003, 0.74999994, 0.5, 0.50000155, 0.74999994, 0.5, 0.5000003, -0.74999994, 0.5, 0.50000155, -0.74999994, -0.5, 2.998801e-07, 0.74999994, -0.5, 1.2644055e-07, 0.75, -0.5, 2.998801e-07, -0.74999994, -0.5, 1.2644055e-07, -0.75, 0.4999992, 0.4999999, 0.75, -0.5000001, 2.3560806e-07, 0.75, -4.712161e-07, -0.4999994, 0.75, 0.4999992, 0.4999999, -0.75, -0.5000001, 2.3560806e-07, -0.75, -4.712161e-07, -0.4999994, -0.75)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(-0.70710677, -0.70710677, 0, 0.3535533), Plane(0.8944272, -0.4472136, 0, 0.22360611), Plane(-0.4472136, 0.8944272, 0, 0.22360706), Plane(0, 0, -1, 0.75), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 0.5), Plane(1, 0, 0, 0.5), Plane(0, -1, 0, 0.5), Plane(0, 1, 0, 0.5)])
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_0vhlx"]
+points = PackedVector3Array(0.2499997, 1, 0.74999994, 0.25, 1, 0.75, 0.2499997, 1, -0.74999994, 0.25, 1, -0.75, 0.24999957, -1, 0.74999994, 0.25, -1, 0.75, 0.24999957, -1, -0.74999994, 0.25, -1, -0.75, -0.25, 5.997602e-07, 0.74999994, -0.25, -8.6632025e-07, 0.74999994, -0.25, 5.997602e-07, -0.74999994, -0.25, -8.6632025e-07, -0.74999994, -0.2500004, -1.3038517e-07, 0.75, 0.25, 1.0000006, 0.74999994, 0.25, -1.0000008, 0.74999994, -0.2500004, -1.3038517e-07, -0.75, 0.25, 1.0000006, -0.74999994, 0.25, -1.0000008, -0.74999994)
+script = ExtResource("3_e67tv")
+planes = Array[Plane]([Plane(1, 0, 0, 0.25), Plane(-0.8944272, -0.4472136, 0, 0.22360718), Plane(0, 0, -1, 0.75), Plane(-0.8944272, 0.4472136, 0, 0.22360706), Plane(0, 0, 1, 0.75), Plane(-1, 0, 0, 0.25), Plane(0, -1, 0, 1), Plane(0, 1, 0, 1)])
+
+[sub_resource type="Environment" id="Environment_6lqdw"]
+background_mode = 1
+background_color = Color(0.15, 0.18, 0.22, 1)
+ambient_light_source = 1
+
+[node name="DuelAlley" type="Node3D" unique_id=1571814004]
+script = ExtResource("1_e6hhl")
+map_name = "duel_alley"
+title = "Alley"
+world_properties = Dictionary[String, String]({
+"_sun": "1",
+"classname": "worldspawn",
+"sky": "workshop",
+"skyname": "workshop"
+})
+native_sky = "workshop"
+
+[node name="Entities" type="Node3D" parent="." unique_id=52212949]
+
+[node name="SpawnRed" type="Node3D" parent="Entities" unique_id=881760320]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, -18.375, 32.5)
+script = ExtResource("2_oxbgj")
+entity_id = "alley_entity_1"
+
+[node name="SpawnBlue" type="Node3D" parent="Entities" unique_id=963584914]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0.5, -18.375, -35.5)
+script = ExtResource("2_oxbgj")
+entity_id = "alley_entity_2"
+
+[node name="Ladder1" type="Node3D" parent="Entities" unique_id=956879608]
+script = ExtResource("2_oxbgj")
+classname = "func_ladder"
+entity_id = "alley_entity_3"
+
+[node name="Volume_045" type="CollisionShape3D" parent="Entities/Ladder1" unique_id=1538014119]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.25, -11, 29.25)
+shape = SubResource("ConvexPolygonShape3D_gxurc")
+
+[node name="Ladder2" type="Node3D" parent="Entities" unique_id=677528822]
+script = ExtResource("2_oxbgj")
+classname = "func_ladder"
+entity_id = "alley_entity_4"
+
+[node name="Volume_046" type="CollisionShape3D" parent="Entities/Ladder2" unique_id=499963738]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.25, -11, -33.25)
+shape = SubResource("ConvexPolygonShape3D_7sitq")
+
+[node name="Geometry" type="Node3D" parent="." unique_id=510813345]
+
+[node name="Surface_00_texture_09" type="MeshInstance3D" parent="Geometry" unique_id=774665227]
+mesh = SubResource("ArrayMesh_ws1jh")
+script = ExtResource("5_slhw4")
+export_mode = 1
+fte_material = "textures/fteworld/duel_alley/f624f2b6e0371a85"
+
+[node name="Surface_01_9076086d0f25f074" type="MeshInstance3D" parent="Geometry" unique_id=416863206]
+mesh = SubResource("ArrayMesh_vhodh")
+script = ExtResource("5_slhw4")
+export_mode = 1
+fte_material = "textures/fteworld/duel_alley/9076086d0f25f074"
+
+[node name="Surface_02_prototype_red" type="MeshInstance3D" parent="Geometry" unique_id=570919860]
+mesh = SubResource("ArrayMesh_lgrrl")
+script = ExtResource("5_slhw4")
+export_mode = 1
+fte_material = "textures/fteworld/duel_alley/4cda1982a932d86d"
+
+[node name="Surface_03_prototype_blue" type="MeshInstance3D" parent="Geometry" unique_id=1703850281]
+mesh = SubResource("ArrayMesh_4qjox")
+script = ExtResource("5_slhw4")
+export_mode = 1
+fte_material = "textures/fteworld/duel_alley/4d482e6250e3e2f9"
+
+[node name="Surface_04_texture_07" type="MeshInstance3D" parent="Geometry" unique_id=1963580498]
+mesh = SubResource("ArrayMesh_nvawy")
+script = ExtResource("5_slhw4")
+export_mode = 1
+fte_material = "textures/fteworld/duel_alley/0acd0d61a8c32e7a"
+
+[node name="Surface_05_prototype_light" type="MeshInstance3D" parent="Geometry" unique_id=1212020175]
+mesh = SubResource("ArrayMesh_smkl0")
+script = ExtResource("5_slhw4")
+export_mode = 1
+fte_material = "textures/fteworld/duel_alley/11ceaecc1d5664aa"
+
+[node name="Surface_06_texture_04" type="MeshInstance3D" parent="Geometry" unique_id=575810601]
+mesh = SubResource("ArrayMesh_taikg")
+script = ExtResource("5_slhw4")
+export_mode = 1
+fte_material = "textures/fteworld/duel_alley/bf1f64f5fa0933ce"
+
+[node name="Surface_07_texture_08" type="MeshInstance3D" parent="Geometry" unique_id=197653993]
+mesh = SubResource("ArrayMesh_cpgrl")
+script = ExtResource("5_slhw4")
+export_mode = 1
+fte_material = "textures/fteworld/duel_alley/5fc80a7b59e20a52"
+
+[node name="Surface_08_mat_glass" type="MeshInstance3D" parent="Geometry" unique_id=741381431]
+mesh = SubResource("ArrayMesh_22pkr")
+script = ExtResource("5_slhw4")
+export_mode = 1
+fte_material = "textures/fteworld/duel_alley/ddcc1b25ad5bc36a"
+
+[node name="Surface_09_ladder" type="MeshInstance3D" parent="Geometry" unique_id=342337455]
+mesh = SubResource("ArrayMesh_jxp1b")
+script = ExtResource("5_slhw4")
+export_mode = 1
+fte_material = "textures/fteworld/duel_alley/5a7973debc2ef2c6"
+
+[node name="SolidCollision" type="StaticBody3D" parent="." unique_id=1916022454]
+
+[node name="Volume_000" type="CollisionShape3D" parent="SolidCollision" unique_id=1924250701]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.25, -10.75, 28.5)
+shape = SubResource("ConvexPolygonShape3D_7tqb4")
+
+[node name="Volume_001" type="CollisionShape3D" parent="SolidCollision" unique_id=1237349679]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.5, -23, 29.25)
+shape = SubResource("ConvexPolygonShape3D_yiu87")
+
+[node name="Volume_002" type="CollisionShape3D" parent="SolidCollision" unique_id=1914955039]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.25, -18, 14)
+shape = SubResource("ConvexPolygonShape3D_yhg7k")
+
+[node name="Volume_003" type="CollisionShape3D" parent="SolidCollision" unique_id=1042858065]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, -21, -33.25)
+shape = SubResource("ConvexPolygonShape3D_1a2sb")
+
+[node name="Volume_004" type="CollisionShape3D" parent="SolidCollision" unique_id=1363449909]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, -21, 29.25)
+shape = SubResource("ConvexPolygonShape3D_60hs2")
+
+[node name="Volume_005" type="CollisionShape3D" parent="SolidCollision" unique_id=291763089]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, -23, 0)
+shape = SubResource("ConvexPolygonShape3D_jl0hq")
+
+[node name="Volume_006" type="CollisionShape3D" parent="SolidCollision" unique_id=541525496]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.5, -23, 17)
+shape = SubResource("ConvexPolygonShape3D_1el5x")
+
+[node name="Volume_007" type="CollisionShape3D" parent="SolidCollision" unique_id=2007187692]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.5, -2.75, -32.5)
+shape = SubResource("ConvexPolygonShape3D_xe8qv")
+
+[node name="Volume_008" type="CollisionShape3D" parent="SolidCollision" unique_id=787061192]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.25, -10.75, -32.5)
+shape = SubResource("ConvexPolygonShape3D_nx2bl")
+
+[node name="Volume_009" type="CollisionShape3D" parent="SolidCollision" unique_id=1410590141]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.5, -23, -21)
+shape = SubResource("ConvexPolygonShape3D_tipg0")
+
+[node name="Volume_010" type="CollisionShape3D" parent="SolidCollision" unique_id=63078248]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, -11.75, -2.5)
+shape = SubResource("ConvexPolygonShape3D_tbjxi")
+
+[node name="Volume_011" type="CollisionShape3D" parent="SolidCollision" unique_id=1264519464]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.25, -19.25, 3.25)
+shape = SubResource("ConvexPolygonShape3D_hmses")
+
+[node name="Volume_012" type="CollisionShape3D" parent="SolidCollision" unique_id=558381399]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, -19.25, 3.25)
+shape = SubResource("ConvexPolygonShape3D_w1d7v")
+
+[node name="Volume_013" type="CollisionShape3D" parent="SolidCollision" unique_id=887500501]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.25, -19.25, 3.25)
+shape = SubResource("ConvexPolygonShape3D_3ugce")
+
+[node name="Volume_014" type="CollisionShape3D" parent="SolidCollision" unique_id=258984450]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.25, -19.25, -7.75)
+shape = SubResource("ConvexPolygonShape3D_bikne")
+
+[node name="Volume_015" type="CollisionShape3D" parent="SolidCollision" unique_id=1752494733]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, -19.25, -7.75)
+shape = SubResource("ConvexPolygonShape3D_s7k7n")
+
+[node name="Volume_016" type="CollisionShape3D" parent="SolidCollision" unique_id=819116251]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.25, -19.25, -7.75)
+shape = SubResource("ConvexPolygonShape3D_2a6mx")
+
+[node name="Volume_017" type="CollisionShape3D" parent="SolidCollision" unique_id=543541724]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, -17, -16)
+shape = SubResource("ConvexPolygonShape3D_1d63v")
+
+[node name="Volume_018" type="CollisionShape3D" parent="SolidCollision" unique_id=2107752443]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.25, -8.5, -7.75)
+shape = SubResource("ConvexPolygonShape3D_nojto")
+
+[node name="Volume_019" type="CollisionShape3D" parent="SolidCollision" unique_id=1108698256]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.25, -17.5, -22.75)
+shape = SubResource("ConvexPolygonShape3D_gpi8r")
+
+[node name="Volume_020" type="CollisionShape3D" parent="SolidCollision" unique_id=2074052250]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.75, -18, -14)
+shape = SubResource("ConvexPolygonShape3D_an7jd")
+
+[node name="Volume_021" type="CollisionShape3D" parent="SolidCollision" unique_id=2057783622]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, -17, 11.25)
+shape = SubResource("ConvexPolygonShape3D_hqifb")
+
+[node name="Volume_022" type="CollisionShape3D" parent="SolidCollision" unique_id=1119026615]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.25, -10.75, 7)
+shape = SubResource("ConvexPolygonShape3D_01op2")
+
+[node name="Volume_023" type="CollisionShape3D" parent="SolidCollision" unique_id=568637300]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.25, -10.5, 15.75)
+shape = SubResource("ConvexPolygonShape3D_2mxw0")
+
+[node name="Volume_024" type="CollisionShape3D" parent="SolidCollision" unique_id=234157892]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.25, -17.5, -4)
+shape = SubResource("ConvexPolygonShape3D_fjekw")
+
+[node name="Volume_025" type="CollisionShape3D" parent="SolidCollision" unique_id=300717418]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.25, -10.75, -11)
+shape = SubResource("ConvexPolygonShape3D_vydmt")
+
+[node name="Volume_026" type="CollisionShape3D" parent="SolidCollision" unique_id=212889169]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.25, -10.75, -19.75)
+shape = SubResource("ConvexPolygonShape3D_dcpfr")
+
+[node name="Volume_027" type="CollisionShape3D" parent="SolidCollision" unique_id=1245984492]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.25, -14.25, -19.75)
+shape = SubResource("ConvexPolygonShape3D_c6m2s")
+
+[node name="Volume_028" type="CollisionShape3D" parent="SolidCollision" unique_id=1657884861]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.25, -8.5, 3.75)
+shape = SubResource("ConvexPolygonShape3D_qvy3t")
+
+[node name="Volume_029" type="CollisionShape3D" parent="SolidCollision" unique_id=1596866674]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.25, -17.5, 18.75)
+shape = SubResource("ConvexPolygonShape3D_1ip70")
+
+[node name="Volume_030" type="CollisionShape3D" parent="SolidCollision" unique_id=1406182042]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.25, -17.5, -0.5)
+shape = SubResource("ConvexPolygonShape3D_kq184")
+
+[node name="Volume_031" type="CollisionShape3D" parent="SolidCollision" unique_id=1141953710]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, -10.75, 38.75)
+shape = SubResource("ConvexPolygonShape3D_yn1t0")
+
+[node name="Volume_032" type="CollisionShape3D" parent="SolidCollision" unique_id=1092485938]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.25, -10.75, 35.5)
+shape = SubResource("ConvexPolygonShape3D_bjjot")
+
+[node name="Volume_033" type="CollisionShape3D" parent="SolidCollision" unique_id=209043764]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.25, -5, 22.5)
+shape = SubResource("ConvexPolygonShape3D_myulx")
+
+[node name="Volume_034" type="CollisionShape3D" parent="SolidCollision" unique_id=75991436]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.5, -2.75, 28.5)
+shape = SubResource("ConvexPolygonShape3D_eakgu")
+
+[node name="Volume_035" type="CollisionShape3D" parent="SolidCollision" unique_id=1995033171]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, -10.75, -42.75)
+shape = SubResource("ConvexPolygonShape3D_7jw25")
+
+[node name="Volume_036" type="CollisionShape3D" parent="SolidCollision" unique_id=1690699583]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.25, -10.75, -39.5)
+shape = SubResource("ConvexPolygonShape3D_bi4uj")
+
+[node name="Volume_037" type="CollisionShape3D" parent="SolidCollision" unique_id=515854410]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.25, -1.75, 3.75)
+shape = SubResource("ConvexPolygonShape3D_u014a")
+
+[node name="Volume_038" type="CollisionShape3D" parent="SolidCollision" unique_id=1782393693]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.25, -1.75, -7.75)
+shape = SubResource("ConvexPolygonShape3D_44x3u")
+
+[node name="Volume_039" type="CollisionShape3D" parent="SolidCollision" unique_id=1239448593]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.25, -4.75, -26.5)
+shape = SubResource("ConvexPolygonShape3D_5b54e")
+
+[node name="Volume_040" type="CollisionShape3D" parent="SolidCollision" unique_id=1849653334]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.75, 29.25)
+shape = SubResource("ConvexPolygonShape3D_t7u2g")
+
+[node name="Volume_041" type="CollisionShape3D" parent="SolidCollision" unique_id=229438692]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 2.75, -33.1875)
+shape = SubResource("ConvexPolygonShape3D_euhq1")
+
+[node name="Volume_042" type="CollisionShape3D" parent="SolidCollision" unique_id=1613703975]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 2.75, -2)
+shape = SubResource("ConvexPolygonShape3D_ukxpm")
+
+[node name="Volume_043" type="CollisionShape3D" parent="SolidCollision" unique_id=412353901]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 2.75, -19.75)
+shape = SubResource("ConvexPolygonShape3D_6wg1n")
+
+[node name="Volume_044" type="CollisionShape3D" parent="SolidCollision" unique_id=1732692975]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.75, 15.75)
+shape = SubResource("ConvexPolygonShape3D_p0qgg")
+
+[node name="Volume_047" type="CollisionShape3D" parent="SolidCollision" unique_id=29567323]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -12.25, 3.25)
+shape = SubResource("ConvexPolygonShape3D_lux52")
+
+[node name="Volume_048" type="CollisionShape3D" parent="SolidCollision" unique_id=843676573]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.989339, -13.438702, 3.053185)
+shape = SubResource("ConvexPolygonShape3D_q0744")
+
+[node name="Volume_049" type="CollisionShape3D" parent="SolidCollision" unique_id=25531098]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.75, -12.25, 3.25)
+shape = SubResource("ConvexPolygonShape3D_s7cx3")
+
+[node name="Volume_050" type="CollisionShape3D" parent="SolidCollision" unique_id=1821757252]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, -12.5, 3.25)
+shape = SubResource("ConvexPolygonShape3D_tibnm")
+
+[node name="Volume_051" type="CollisionShape3D" parent="SolidCollision" unique_id=1816393133]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.75, -13, 3.25)
+shape = SubResource("ConvexPolygonShape3D_df851")
+
+[node name="Volume_052" type="CollisionShape3D" parent="SolidCollision" unique_id=1686021270]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.75, -12.25, 3.25)
+shape = SubResource("ConvexPolygonShape3D_pcobl")
+
+[node name="Volume_053" type="CollisionShape3D" parent="SolidCollision" unique_id=220932623]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.8856719, -13.438702, 3.053185)
+shape = SubResource("ConvexPolygonShape3D_wssqu")
+
+[node name="Volume_054" type="CollisionShape3D" parent="SolidCollision" unique_id=1462114611]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.25, -12.25, 3.25)
+shape = SubResource("ConvexPolygonShape3D_u266u")
+
+[node name="Volume_055" type="CollisionShape3D" parent="SolidCollision" unique_id=956106555]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, -12.5, 3.25)
+shape = SubResource("ConvexPolygonShape3D_wx86o")
+
+[node name="Volume_056" type="CollisionShape3D" parent="SolidCollision" unique_id=270574764]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.25, -13, 3.25)
+shape = SubResource("ConvexPolygonShape3D_d4y5j")
+
+[node name="Volume_057" type="CollisionShape3D" parent="SolidCollision" unique_id=2102503873]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, -12.25, 3.25)
+shape = SubResource("ConvexPolygonShape3D_p05x2")
+
+[node name="Volume_058" type="CollisionShape3D" parent="SolidCollision" unique_id=1342060781]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.9893303, -13.438702, 3.053185)
+shape = SubResource("ConvexPolygonShape3D_1u822")
+
+[node name="Volume_059" type="CollisionShape3D" parent="SolidCollision" unique_id=1405926239]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.75, -12.25, 3.25)
+shape = SubResource("ConvexPolygonShape3D_frlo1")
+
+[node name="Volume_060" type="CollisionShape3D" parent="SolidCollision" unique_id=998280977]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, -12.5, 3.25)
+shape = SubResource("ConvexPolygonShape3D_kcd1h")
+
+[node name="Volume_061" type="CollisionShape3D" parent="SolidCollision" unique_id=1623051577]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.75, -13, 3.25)
+shape = SubResource("ConvexPolygonShape3D_tt0v1")
+
+[node name="Volume_062" type="CollisionShape3D" parent="SolidCollision" unique_id=1399702134]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, -12.25, 3.25)
+shape = SubResource("ConvexPolygonShape3D_ieda7")
+
+[node name="Volume_063" type="CollisionShape3D" parent="SolidCollision" unique_id=1275120925]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8856633, -13.438702, 3.053185)
+shape = SubResource("ConvexPolygonShape3D_fmhjl")
+
+[node name="Volume_064" type="CollisionShape3D" parent="SolidCollision" unique_id=962600051]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, -12.25, 3.25)
+shape = SubResource("ConvexPolygonShape3D_awic1")
+
+[node name="Volume_065" type="CollisionShape3D" parent="SolidCollision" unique_id=1755390183]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, -12.5, 3.25)
+shape = SubResource("ConvexPolygonShape3D_odoo5")
+
+[node name="Volume_066" type="CollisionShape3D" parent="SolidCollision" unique_id=486115099]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.25, -13, 3.25)
+shape = SubResource("ConvexPolygonShape3D_2toqa")
+
+[node name="Volume_067" type="CollisionShape3D" parent="SolidCollision" unique_id=1859232160]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.75, -12.25, -7.75)
+shape = SubResource("ConvexPolygonShape3D_loeyh")
+
+[node name="Volume_068" type="CollisionShape3D" parent="SolidCollision" unique_id=1274004495]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.8856719, -13.438702, -7.783349)
+shape = SubResource("ConvexPolygonShape3D_asv1i")
+
+[node name="Volume_069" type="CollisionShape3D" parent="SolidCollision" unique_id=1601057084]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.25, -12.25, -7.75)
+shape = SubResource("ConvexPolygonShape3D_t3412")
+
+[node name="Volume_070" type="CollisionShape3D" parent="SolidCollision" unique_id=1941050767]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, -12.5, -7.75)
+shape = SubResource("ConvexPolygonShape3D_pxj7o")
+
+[node name="Volume_071" type="CollisionShape3D" parent="SolidCollision" unique_id=489499063]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.25, -13, -7.75)
+shape = SubResource("ConvexPolygonShape3D_fnh33")
+
+[node name="Volume_072" type="CollisionShape3D" parent="SolidCollision" unique_id=462590973]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, -12.25, -7.75)
+shape = SubResource("ConvexPolygonShape3D_okjgt")
+
+[node name="Volume_073" type="CollisionShape3D" parent="SolidCollision" unique_id=1999438282]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.989339, -13.438702, -7.783349)
+shape = SubResource("ConvexPolygonShape3D_sgld7")
+
+[node name="Volume_074" type="CollisionShape3D" parent="SolidCollision" unique_id=2091106976]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.75, -12.25, -7.75)
+shape = SubResource("ConvexPolygonShape3D_lb012")
+
+[node name="Volume_075" type="CollisionShape3D" parent="SolidCollision" unique_id=1840619616]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, -12.5, -7.75)
+shape = SubResource("ConvexPolygonShape3D_iel76")
+
+[node name="Volume_076" type="CollisionShape3D" parent="SolidCollision" unique_id=1770576560]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.75, -13, -7.75)
+shape = SubResource("ConvexPolygonShape3D_x2lcl")
+
+[node name="Volume_077" type="CollisionShape3D" parent="SolidCollision" unique_id=307723028]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, -12.25, -7.75)
+shape = SubResource("ConvexPolygonShape3D_vppsx")
+
+[node name="Volume_078" type="CollisionShape3D" parent="SolidCollision" unique_id=2124854699]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8856633, -13.438702, -7.783349)
+shape = SubResource("ConvexPolygonShape3D_lfiyh")
+
+[node name="Volume_079" type="CollisionShape3D" parent="SolidCollision" unique_id=1669361171]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, -12.25, -7.75)
+shape = SubResource("ConvexPolygonShape3D_f67mk")
+
+[node name="Volume_080" type="CollisionShape3D" parent="SolidCollision" unique_id=1242491481]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, -12.5, -7.75)
+shape = SubResource("ConvexPolygonShape3D_8mpy3")
+
+[node name="Volume_081" type="CollisionShape3D" parent="SolidCollision" unique_id=2098665025]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.25, -13, -7.75)
+shape = SubResource("ConvexPolygonShape3D_nxh6h")
+
+[node name="Volume_082" type="CollisionShape3D" parent="SolidCollision" unique_id=1110477303]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, -12.25, -7.75)
+shape = SubResource("ConvexPolygonShape3D_ufwwk")
+
+[node name="Volume_083" type="CollisionShape3D" parent="SolidCollision" unique_id=881815454]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.9893303, -13.438702, -7.783349)
+shape = SubResource("ConvexPolygonShape3D_ijfjb")
+
+[node name="Volume_084" type="CollisionShape3D" parent="SolidCollision" unique_id=1126032953]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.75, -12.25, -7.75)
+shape = SubResource("ConvexPolygonShape3D_7hwdt")
+
+[node name="Volume_085" type="CollisionShape3D" parent="SolidCollision" unique_id=1648421625]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, -12.5, -7.75)
+shape = SubResource("ConvexPolygonShape3D_dbux1")
+
+[node name="Volume_086" type="CollisionShape3D" parent="SolidCollision" unique_id=1241352322]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.75, -13, -7.75)
+shape = SubResource("ConvexPolygonShape3D_0vhlx")
+
+[node name="EditorEnvironment" type="WorldEnvironment" parent="." unique_id=82219941]
+environment = SubResource("Environment_6lqdw")
+
+[node name="OverviewCamera" type="Camera3D" parent="." unique_id=2144821801]
+transform = Transform3D(0.7295908, -0.40394786, 0.5518365, 0, 0.8069153, 0.59066725, -0.683884, -0.43094534, 0.58871794, 10.272657, 2.5199046, 31.546692)
+current = true
+far = 500.0

@@ -76,11 +76,11 @@ jobs:
     needs: progs
     runs-on: ubuntu-22.04   # older glibc, so the Linux launcher runs on more distros
     env:
-      # Bulwark branch the Linux build runs Stiletto on. It must hold the
-      # dedicated-server work (typed console, game configs, -port, -dedicated)
-      # that PLAYTESTERS.txt and host-server.sh describe: the integration
-      # branch, once Bulwark's w2-ded is merged into it.
-      BULWARK_REF: claude/project-thread-qcj4d0
+      # Bulwark branch the Linux build runs Stiletto on. cursor/animgraph-blend-e52a
+      # includes claude/project-thread-qcj4d0 (dedicated server, console play,
+      # hosting, controller setup), feat/online-hub, and runtime animgraph
+      # blending + hero_clazy UI entries.
+      BULWARK_REF: cursor/animgraph-blend-e52a
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4

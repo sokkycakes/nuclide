@@ -7,12 +7,10 @@
  *     window, and going long enough without taking damage heals to full.
  *   - Tool punish (punish_state_machine.gd): getting hit while airborne and
  *     mid air-dodge / air-stall / RMB movement tool (grapple, lunge, warpknife)
- *     kills horizontal control for the rest of the fall, then lands the hero
- *     in a stun + sluggish recovery. Grapple is dropped so the rope cannot
- *     yank out of the landing stun.
+ *     cancels movement, drives the hero straight down, then stuns for one
+ *     second on landing. Tool vulnerability lasts until touchdown.
  *   - Archstiletto: a super-armor buffer absorbs the first chunk of damage
- *     before any punish applies; once spent, the punish PRESERVES trajectory
- *     (no velocity-zero / straight-down) but still locks control until landing.
+ *     before any punish applies; once spent, the same downward punish applies.
  *
  * Constants live here (no decl tuning layer), matching stiletto_tuning.qc.
  *
@@ -27,15 +25,13 @@
 #define STILETTO_REGEN_DELAY		12.0f	/* out-of-combat heal-to-full delay */
 
 #define STILETTO_PUNISH_STUN		1.0f	/* full movement lock on landing */
-#define STILETTO_PUNISH_RECOVER		1.0f	/* accel ramp after the stun */
-#define STILETTO_PUNISH_ACCEL_MIN	0.30f	/* control at the start of recovery */
+#define STILETTO_PUNISH_FALL_SPEED	600.0f	/* immediate downward crash */
 #define STILETTO_TOOL_WINDOW		1.5f	/* grace after dodge/stall/grapple/lunge; stall itself is only 0.2s */
 
 #define STILETTO_ARCH_SUPERARMOR	2.0f	/* HP absorbed before Arch is punishable */
 
 #define STILETTO_PUNISH_NONE		0
-#define STILETTO_PUNISH_STANDARD	1	/* zero horizontal velocity, then stun */
-#define STILETTO_PUNISH_ARCH		2	/* keep trajectory, lock control until land */
+#define STILETTO_PUNISH_STANDARD	1	/* straight-down crash, then stun */
 
 #ifdef SERVER
 /** Archstiletto-mode boss (arena R-HP3 / R-HP5 / R-STUN3). The rules progs
@@ -75,41 +71,14 @@ Stiletto_Combat_IsFullyStunned(entity e)
 {
 	ncPlayer pl = (ncPlayer)e;
 
-	if (pl.m_stilettoPunishState == STILETTO_PUNISH_NONE) {
-		return (false);
-	}
-
-	/* not landed yet -> fully locked */
-	if (pl.m_stilettoPunishTime <= 0.0f) {
-		return (true);
-	}
-
-	return (pl.m_stilettoPunishTime > STILETTO_PUNISH_RECOVER);
+	return (pl.m_stilettoPunishState != STILETTO_PUNISH_NONE);
 }
 
-/** Movement-input scale for the current punish phase: 0 while stunned, a
- * 0.30 -> 1.0 ramp through the recovery window, 1.0 when not punished. */
+/** Movement control returns fully after the one-second landing stun. */
 float
 Stiletto_Combat_MoveScale(entity e)
 {
-	ncPlayer pl = (ncPlayer)e;
-	float t;
-
-	if (pl.m_stilettoPunishState == STILETTO_PUNISH_NONE) {
-		return (1.0f);
-	}
-
-	/* airborne pending: locked */
-	if (pl.m_stilettoPunishTime <= 0.0f) {
-		return (0.0f);
-	}
-
-	if (pl.m_stilettoPunishTime > STILETTO_PUNISH_RECOVER) {
-		return (0.0f);
-	}
-
-	t = 1.0f - (pl.m_stilettoPunishTime / STILETTO_PUNISH_RECOVER);
-	return (STILETTO_PUNISH_ACCEL_MIN + (1.0f - STILETTO_PUNISH_ACCEL_MIN) * t);
+	return Stiletto_Combat_IsFullyStunned(e) ? 0.0f : 1.0f;
 }
 
 /** Stamp the post-tool punish window. Air stall lasts 0.2s; a hit after it
@@ -124,11 +93,41 @@ Stiletto_Combat_MarkTool(entity e)
 	}
 
 	pl.m_stilettoToolPunishUntil = time + STILETTO_TOOL_WINDOW;
+	pl.m_stilettoToolAirborne = true;
 }
 
-/** Per-frame, BEFORE physics integration. Kills horizontal velocity while a
- * standard punish is still airborne (Arch keeps its trajectory), and scales the
- * movement wish down for the stun/recovery. Shared so prediction matches. */
+#ifdef SERVER
+/* Re-evaluate all live orbs so leaving one does not clear a second overlap. */
+void Stiletto_Combat_UpdateOrbOverlap(entity e)
+{
+    ncPlayer pl = (ncPlayer)e;
+    pl.m_julietOrbInside = 0;
+    if (pl.health <= 0) return;
+    ncRuleDelegate rules = (ncRuleDelegate)ncRuleDelegate::ActiveInstance();
+    for (entity shot = world; (shot = find(shot, ::classname, "projectile_juliet_full"));) {
+        ncProjectile orb = (ncProjectile)shot;
+        if (rules.IsTeamplay() && is.Player(orb.owner) && pl.team == orb.owner.team && !autocvar_sv_friendlyFire) continue;
+        if (orb.DamageVolumeContains(pl)) { pl.m_julietOrbInside = 1; return; }
+    }
+}
+#endif
+
+/* Cap horizontal movement during backstab/orb slows, including momentum and
+ * movement-tool impulses. Vertical jump/fall physics stay unchanged. */
+void Stiletto_Backstab_ClampSpeed(entity e)
+{
+    ncPlayer pl = (ncPlayer)e;
+    if (pl.m_stilettoBackstabSlowTime <= 0.0f && pl.m_julietOrbInside <= 0.0f) return;
+    vector flat = [pl.velocity[0], pl.velocity[1], 0];
+    float speed = vlen(flat);
+    float limit = pl.Physics_MaxSpeed();
+    if (speed > limit && speed > 0) {
+        pl.velocity[0] *= limit / speed;
+        pl.velocity[1] *= limit / speed;
+    }
+}
+
+/** Enforce the crash and landing lock in shared predicted movement. */
 void
 Stiletto_Combat_PreMove(entity e)
 {
@@ -139,14 +138,17 @@ Stiletto_Combat_PreMove(entity e)
 		return;
 	}
 
-	/* airborne, not yet landed */
-	if (pl.m_stilettoPunishTime <= 0.0f && !(pl.flags & FL_ONGROUND)) {
-		if (pl.m_stilettoPunishState == STILETTO_PUNISH_STANDARD) {
-			pl.velocity[0] = 0.0f;
-			pl.velocity[1] = 0.0f;
-		}
-		/* Arch: preserve current trajectory (leave velocity untouched) */
+	pl.m_stilettoAirStallTime = 0;
+	pl.m_stilettoDashAddVel = g_vec_null;
+	Stiletto_Lunge_Clear(pl);
+	pl.RemoveVFlags(VFL_STILETTO_WALL | VFL_FROZEN | VFL_SLIDING | VFL_WARP_CLING);
+	pl.velocity[0] = pl.velocity[1] = 0;
+	if (!(pl.flags & FL_ONGROUND)) {
+		pl.velocity[2] = min(pl.velocity[2], -STILETTO_PUNISH_FALL_SPEED);
+	} else {
+		pl.velocity[2] = 0;
 	}
+	input_buttons &= ~(INPUT_JUMP | INPUT_CROUCH | INPUT_PRONE | INPUT_SPRINT);
 
 	scale = Stiletto_Combat_MoveScale(pl);
 	input_movevalues[0] *= scale;
@@ -160,12 +162,27 @@ void
 Stiletto_Combat_PostMove(entity e)
 {
 	ncPlayer pl = (ncPlayer)e;
+#ifdef SERVER
+	Stiletto_Combat_UpdateOrbOverlap(pl);
+#endif
+	Stiletto_Backstab_ClampSpeed(pl);
+	/* Remember actual tool-assisted flight even after release/grace expiry. */
+	if (pl.flags & FL_ONGROUND) {
+		pl.m_stilettoToolAirborne = false;
+		pl.m_stilettoToolPunishUntil = 0;
+	} else if (time < pl.m_stilettoToolPunishUntil
+	    || pl.m_pmoveHookVelocity != g_vec_null || pl.m_stilettoLungeFlight) {
+		pl.m_stilettoToolAirborne = true;
+	}
+	pl.m_stilettoBackstabSlowTime = max(0.0f, pl.m_stilettoBackstabSlowTime - input_timelength);
+	pl.m_julietOrbDebuffTime = max(0.0f, pl.m_julietOrbDebuffTime - input_timelength);
 
 	if (pl.m_stilettoPunishState != STILETTO_PUNISH_NONE) {
 		if (pl.m_stilettoPunishTime <= 0.0f) {
 			/* pending -> begin the landing punish once we touch ground */
 			if (pl.flags & FL_ONGROUND) {
-				pl.m_stilettoPunishTime = STILETTO_PUNISH_STUN + STILETTO_PUNISH_RECOVER;
+				pl.m_stilettoPunishTime = STILETTO_PUNISH_STUN;
+				pl.velocity = g_vec_null;
 			}
 		} else {
 			pl.m_stilettoPunishTime = max(0.0f, pl.m_stilettoPunishTime - input_timelength);
@@ -177,7 +194,7 @@ Stiletto_Combat_PostMove(entity e)
 	}
 
 #ifdef SERVER
-	if (is.Alive(pl) && pl.GetHealth() > 0 && !Stiletto_Combat_IsArenaBoss(pl)) {
+	if (is.Alive(pl) && pl.GetHealth() > 0 && !Stiletto_Combat_IsArenaBoss(pl) && !pl.GetDefFloat("stiletto_arch_boss")) {
 		if (pl.m_stilettoLastDamageTime > 0.0f
 		    && (time - pl.m_stilettoLastDamageTime) >= STILETTO_REGEN_DELAY
 		    && pl.GetHealth() < pl.GetMaxHealth()) {
@@ -205,7 +222,11 @@ Stiletto_Combat_DamageBlocked(entity e, ncDict damageDecl)
 		return (false);
 	}
 
-	if (Stiletto_Combat_IsArenaBoss(pl)) {
+	/* Periodic volumes own their cadence; god mode is still checked by Damage. */
+	if (damageDecl.GetBool("ignoreHitInvulnerability")) {
+		return (false);
+	}
+	if (Stiletto_Combat_IsArenaBoss(pl) || pl.GetDefFloat("stiletto_arch_boss")) {
 		return (false);
 	}
 
@@ -223,7 +244,7 @@ Stiletto_Combat_StampDamage(entity e)
 	}
 
 	pl.m_stilettoLastDamageTime = time;
-	pl.m_stilettoInvulnEnd = time + STILETTO_IFRAME_TIME;
+	pl.m_stilettoInvulnEnd = pl.GetDefFloat("stiletto_arch_boss") ? 0 : time + STILETTO_IFRAME_TIME;
 	/* Any HP hit drops the rope, even if punish did not start (grounded,
 	 * early-out, Arch buffer). Holding RMB must not keep the latch. */
 	Grapple_BreakFromHit(pl);
@@ -232,8 +253,7 @@ Stiletto_Combat_StampDamage(entity e)
 /** Decide whether a hit triggers a tool punish. Fires when the hero is
  * airborne mid air-dodge / air-stall, or using the RMB movement tool
  * (grapple / lunge / warpknife). Hooked heroes count even if they brush
- * the floor. Archstiletto first burns a super-armor buffer, then takes a
- * trajectory-preserving punish. */
+ * the floor. Archstiletto first burns a super-armor buffer. */
 void
 Stiletto_Combat_OnDamaged(entity e, float dmg)
 {
@@ -253,9 +273,10 @@ Stiletto_Combat_OnDamaged(entity e, float dmg)
 	}
 
 	act = (ncActor)pl;
+	/* Boss vulnerability is extra airborne damage, with no tool stun. */
+	if (pl.GetDefFloat("stiletto_arch_boss")) return;
 	airborne = !(pl.flags & FL_ONGROUND)
-	    || (pl.m_stilettoAirTime > 0.0f)
-	    || (pl.velocity[2] < -40.0f);
+	    || (pl.velocity[2] > 40.0f);
 	hooked = (pl.m_pmoveHookVelocity != g_vec_null)
 	    || (act.m_hook != __NULL__);
 
@@ -267,9 +288,10 @@ Stiletto_Combat_OnDamaged(entity e, float dmg)
 	    || (pl.m_stilettoAirStallCharges < STILETTO_MAX_AIR_STALLS)
 	    || (pl.m_stilettoLungeFlight != 0)
 	    || (pl.m_stilettoGrappleActionHeld != 0)
-	    || (input_buttons & INPUT_HERO_TOOL)
 	    || hooked
 	    || pl.m_heroToolHeld;
+	/* Keep the flight latch independent of the live-tool expression. */
+	if (pl.m_stilettoToolAirborne) toolActive = true;
 
 	if (!toolActive) {
 		return;
@@ -290,17 +312,17 @@ Stiletto_Combat_OnDamaged(entity e, float dmg)
 		if (pl.m_stilettoArchBuffer <= STILETTO_ARCH_SUPERARMOR) {
 			return;
 		}
-
-		pl.m_stilettoPunishState = STILETTO_PUNISH_ARCH;
-		pl.m_stilettoPunishTime = 0.0f;
-	} else {
-		pl.m_stilettoPunishState = STILETTO_PUNISH_STANDARD;
-		pl.m_stilettoPunishTime = 0.0f;
-		/* Full stop, then gravity. Keeping leftover Z looked like a
-		 * downward shove and skipped the "redirect then fall" feel. */
-		pl.velocity = g_vec_null;
-		pl.RemoveFlags(FL_ONGROUND);
 	}
+	pl.m_stilettoPunishState = STILETTO_PUNISH_STANDARD;
+	pl.m_stilettoPunishTime = 0.0f;
+	pl.m_stilettoAirStallTime = 0;
+	pl.m_stilettoDashAddVel = g_vec_null;
+	Stiletto_Lunge_Clear(pl);
+	Grapple_BreakFromHit(pl);
+	HeroActions_WarpknifeClear(pl);
+	pl.RemoveVFlags(VFL_STILETTO_WALL | VFL_FROZEN | VFL_WARP_CLING);
+	pl.velocity = [0, 0, -STILETTO_PUNISH_FALL_SPEED];
+	pl.RemoveFlags(FL_ONGROUND);
 
 	pl.SendFlags |= (PLAYER_VELOCITY | PLAYER_STILETTO | PLAYER_FLAGS);
 }
@@ -318,6 +340,10 @@ Stiletto_Combat_Respawn(entity e)
 	pl.m_stilettoPunishState = STILETTO_PUNISH_NONE;
 	pl.m_stilettoPunishTime = 0.0f;
 	pl.m_stilettoToolPunishUntil = 0.0f;
+	pl.m_stilettoToolAirborne = false;
+	pl.m_stilettoBackstabSlowTime = 0.0f;
+	pl.m_julietOrbDebuffTime = 0.0f;
+	pl.m_julietOrbInside = 0.0f;
 	Stiletto_Lunge_Clear(pl);
 
 	/* Arch flag from the def, with a declclass fallback in case the spawn-key

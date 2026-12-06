@@ -1,0 +1,165 @@
+{
+  "samples": [
+    {
+      "id": "bullet_line",
+      "labels": [
+        "JYU_LINE_01_LEAF_0"
+      ],
+      "source": "data/effect/anything/a0050/a0081/fer/a0081.fed",
+      "definition_slot": 2,
+      "selected_units": [
+        0,
+        1
+      ],
+      "omitted_units": [],
+      "duration": 60,
+      "active_ticks": [
+        0,
+        2
+      ],
+      "scope": "complete local visual definition"
+    },
+    {
+      "id": "muzzle_flash",
+      "labels": [
+        "JYU_M_01_LEAF_0"
+      ],
+      "source": "data/effect/resident/r0000/r0001/fer/r0001.fed",
+      "definition_slot": 4,
+      "selected_units": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "omitted_units": [
+        {
+          "unit": 5,
+          "operations": [
+            1,
+            4,
+            7,
+            14,
+            46
+          ],
+          "reason": "Separate light/procedural spark module outside this visual component"
+        },
+        {
+          "unit": 6,
+          "operations": [
+            1,
+            4,
+            7,
+            15,
+            14,
+            137
+          ],
+          "reason": "Separate light/procedural spark module outside this visual component"
+        }
+      ],
+      "duration": 17,
+      "active_ticks": [
+        0,
+        6
+      ],
+      "scope": "selected visual component; separate light/spark modules excluded"
+    },
+    {
+      "id": "ground_impact",
+      "labels": [
+        "JYU_JIMEN_HIT_02_LEAF_0"
+      ],
+      "source": "data/effect/resident/r0000/r0001/fer/r0001.fed",
+      "definition_slot": 20,
+      "selected_units": [
+        0,
+        1,
+        2
+      ],
+      "omitted_units": [
+        {
+          "unit": 3,
+          "operations": [
+            1,
+            4,
+            7,
+            15,
+            14,
+            137
+          ],
+          "reason": "Separate light/procedural spark module outside this visual component"
+        }
+      ],
+      "duration": 30,
+      "active_ticks": [
+        0,
+        7
+      ],
+      "scope": "selected visual component; separate light/spark modules excluded"
+    },
+    {
+      "id": "ring",
+      "labels": [
+        "RING_LEAF_0"
+      ],
+      "source": "data/effect/anything/a0050/a0051/fer/a0051.fed",
+      "definition_slot": 5,
+      "selected_units": [
+        0
+      ],
+      "omitted_units": [],
+      "duration": 160,
+      "active_ticks": [
+        14,
+        153
+      ],
+      "scope": "complete local visual definition"
+    },
+    {
+      "id": "barrier_hit",
+      "labels": [
+        "BARIA_01_HIT_01A"
+      ],
+      "source": "data/effect/anything/a0000/a0033/fer/a0033.fed",
+      "definition_slot": 6,
+      "selected_units": [
+        0,
+        1,
+        3
+      ],
+      "omitted_units": [],
+      "duration": 30,
+      "active_ticks": [
+        0,
+        19
+      ],
+      "scope": "complete local visual definition"
+    },
+    {
+      "id": "bullet_burst",
+      "labels": [
+        "VIN_JYU_LINE_01_LEAF_0"
+      ],
+      "source": "data/effect/anything/a0050/a0070/fer/a0070.fed",
+      "definition_slot": 9,
+      "selected_units": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "omitted_units": [],
+      "duration": 20,
+      "active_ticks": [
+        0,
+        4
+      ],
+      "scope": "complete local visual definition"
+    }
+  ],
+  "geometry_count": 22,
+  "texture_count": 7
+}

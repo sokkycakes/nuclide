@@ -14,6 +14,9 @@
  * OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 */
 
+void HeroGuardFX_DrawModel(ncPlayer pl, entity target);
+void JulietReloadFX_DrawModel(ncPlayer pl, entity target);
+
 var bool autocvar_cg_viewmodelLag = 0;
 var bool autocvar_r_showViewModels = true;
 var bool autocvar_cl_viewmodelDebug = false;
@@ -140,6 +143,91 @@ var float autocvar_cg_gunX = 0.0f;
 var float autocvar_cg_gunY = 0.0f;
 var float autocvar_cg_gunZ = 0.0f;
 
+/* Opt-in: the held weapon represents both the primary and the hero's ALT.
+ * Keep the ALT input lock, but don't hide the axe while waiting for its
+ * authoritative gesture. Other heroes still holster their guns normally. */
+bool
+View_MeleeViewmodelEnabled(ncPlayer pl)
+{
+	return pl && pl.m_activeWeapon && !wasfreed(pl.m_activeWeapon)
+		&& pl.m_activeWeapon._isWeapon && pl.m_activeWeapon.ClientFX
+		&& pl.GetDefBool("fullBodyGestures")
+		&& pl.m_activeWeapon.GetDefBool("viewmodel_melee_sync");
+}
+
+string
+View_MeleeAttackDef(ncPlayer pl)
+{
+	if (!View_MeleeViewmodelEnabled(pl) || pl.health <= 0
+		|| pl.anim_top_delay <= 0 || pl.anim_top_time < 0
+		|| HeroActions_IsGuardActive(pl)) {
+		return "";
+	}
+
+	string attackDef = pl.GetDefString("hero_melee_weapon");
+	string clip = EntityDef_GetKeyValue(attackDef, "act_attack");
+	float sequence = STRING_SET(clip) ? frameforname(pl.modelindex, clip) : -1;
+	if (sequence < 0 || pl.anim_top != sequence) {
+		/* A predicted ALT press must not replay the preceding primary. */
+		if (pl.m_heroMeleeHolster > 0) {
+			return "";
+		}
+		attackDef = pl.m_activeWeapon.declclass;
+		clip = EntityDef_GetKeyValue(attackDef, "act_attack");
+		sequence = STRING_SET(clip) ? frameforname(pl.modelindex, clip) : -1;
+	}
+	/* Def-space attack clock: Boss Installs run it faster than real time. */
+	if (sequence < 0 || pl.anim_top != sequence
+		|| pl.anim_top_time * ArchInstall_AttackSpeed(pl) >= stof(EntityDef_GetKeyValue(attackDef, "fireRate"))) {
+		return "";
+	}
+	return attackDef;
+}
+
+/* Retiming knots are source animation seconds at hit start, hit end and
+ * recovery end. Damage timing comes from the SAME defs used by the server.
+ * Optional camera-local offsets give the idle-only ALT a compact thrust. */
+float
+View_MeleePose(string attackDef, float elapsed, __inout vector offset, __inout vector rotation)
+{
+	float start = stof(EntityDef_GetKeyValue(attackDef, "melee_hit_delay"));
+	float end = stof(EntityDef_GetKeyValue(attackDef, "melee_active_end"));
+	float duration = stof(EntityDef_GetKeyValue(attackDef, "fireRate"));
+	vector knots = stov(EntityDef_GetKeyValue(attackDef, "viewmodel_attack_times"));
+	vector windup = stov(EntityDef_GetKeyValue(attackDef, "viewmodel_windup_offset"));
+	vector strike = stov(EntityDef_GetKeyValue(attackDef, "viewmodel_strike_offset"));
+	vector windAngle = stov(EntityDef_GetKeyValue(attackDef, "viewmodel_windup_angles"));
+	vector strikeAngle = stov(EntityDef_GetKeyValue(attackDef, "viewmodel_strike_angles"));
+	float t, sourceTime;
+	offset = rotation = [0,0,0];
+	if (start <= 0 || end <= start || duration <= end) {
+		return -1;
+	}
+	elapsed = bound(0, elapsed, duration);
+	if (elapsed < start) {
+		t = elapsed / start;
+		sourceTime = knots[0] * t;
+		t = t * t * (3 - 2 * t);
+		offset = windup * t;
+		rotation = windAngle * t;
+	} else if (elapsed < end) {
+		t = (elapsed - start) / (end - start);
+		sourceTime = knots[0] + (knots[1] - knots[0]) * t;
+		/* Reach full extension halfway through the active window. */
+		t = min(1, t * 2);
+		t = t * t * (3 - 2 * t);
+		offset = vectorLerp(windup, strike, t);
+		rotation = vectorLerp(windAngle, strikeAngle, t);
+	} else {
+		t = (elapsed - end) / (duration - end);
+		sourceTime = knots[1] + (knots[2] - knots[1]) * t;
+		t = t * t * (3 - 2 * t);
+		offset = strike * (1 - t);
+		rotation = strikeAngle * (1 - t);
+	}
+	return sourceTime;
+}
+
 /*
 ====================
 View_DrawViewModel
@@ -242,7 +330,7 @@ View_DrawViewModel(void)
 		return;
 
 	/* Hero ALT melee holsters the held gun viewmodel for fireRate. */
-	if (pl.m_heroMeleeHolster > 0.0f) {
+	if (pl.m_heroMeleeHolster > 0.0f && !View_MeleeViewmodelEnabled(pl)) {
 		return;
 	}
 
@@ -286,12 +374,36 @@ View_DrawViewModel(void)
 		View_ClearEvents();
 	}
 
+	string meleeAttack = View_MeleeAttackDef(pl);
+	vector meleeOffset = [0,0,0];
+	vector meleeRotation = [0,0,0];
+	/* Tracked VR hands retain their physical pose. */
+	if (STRING_SET(meleeAttack) && (Client_IsSpectator(cl) || !ncXRManager::Available(cl))) {
+		string clip = EntityDef_GetKeyValue(meleeAttack, "viewmodel_attack_sequence");
+		float sequence = STRING_SET(clip) ? frameforname(m_eViewModel.modelindex, clip) : -1;
+		float poseTime = View_MeleePose(meleeAttack, pl.anim_top_time * ArchInstall_AttackSpeed(pl), meleeOffset, meleeRotation);
+		if (sequence >= 0 && poseTime >= 0) {
+			m_eViewModelL.frame = m_eViewModel.frame = sequence;
+			m_eViewModelL.frame1time = m_eViewModelL.frame2time =
+			m_eViewModel.frame1time = m_eViewModel.frame2time =
+				min(poseTime, frameduration(m_eViewModel.modelindex, sequence));
+		} else {
+			meleeAttack = "";
+			meleeOffset = meleeRotation = [0,0,0];
+		}
+	} else {
+		meleeAttack = "";
+	}
+
 	entity oldSelf = self;
 	self = m_eViewModel;
-	processmodelevents(m_eViewModel.modelindex, m_eViewModel.frame, m_eViewModel.m_modelEventTime,
-		m_eViewModel.frame1time, View_HandleAnimEvent);
-
-	Event_Callback(m_eViewModel.frame1time, m_eViewModel.m_modelEventTime);
+	/* The server already emits the melee swing sound. Suppress the native
+	 * CSO sequence's sound events during this retimed visual-only playback. */
+	if (!STRING_SET(meleeAttack)) {
+		processmodelevents(m_eViewModel.modelindex, m_eViewModel.frame, m_eViewModel.m_modelEventTime,
+			m_eViewModel.frame1time, View_HandleAnimEvent);
+		Event_Callback(m_eViewModel.frame1time, m_eViewModel.m_modelEventTime);
+	}
 
 	m_eViewModel.m_modelEventTime = m_eViewModel.frame1time;
 	self = oldSelf;
@@ -365,6 +477,11 @@ View_DrawViewModel(void)
 		makevectors(currentAngle);
 		Viewmodel_ApplyBob(m_eViewModel);
 		Viewmodel_ApplyBob(m_eViewModelL);
+		vector attackOffset = v_forward * meleeOffset[0] + v_right * meleeOffset[1] + v_up * meleeOffset[2];
+		m_eViewModel.origin += attackOffset;
+		m_eViewModelL.origin += attackOffset;
+		m_eViewModel.angles += meleeRotation;
+		m_eViewModelL.angles += meleeRotation;
 	} else {
 		m_eViewModelL.origin = pl.m_xrInputLeft.GetOrigin();
 		m_eViewModel.origin = pl.m_xrInputRight.GetOrigin();
@@ -420,12 +537,17 @@ View_DrawViewModel(void)
 
 		if (m_eViewModel.GetRenderMode() != RM_DONTRENDER || pl.viewzoom < 1.0f) {
 			addentity(m_eViewModel);
+			JulietChargeFX_Queue(pl, m_eViewModel, m_eViewModel.origin, true, true);
+			HeroGuardFX_DrawModel(pl, m_eViewModel);
+			JulietReloadFX_DrawModel(pl, m_eViewModel);
+			DirgeAxeTrail_Update(pl, m_eViewModel, m_eViewModel.origin, true, true);
 
 			/* TODO: clean this up. */
 			if (m_eViewModel.modelindex2) {
 				oldModelindex = m_eViewModel.modelindex;
 				m_eViewModel.modelindex = m_eViewModel.modelindex2;
 				addentity(m_eViewModel);
+				HeroGuardFX_DrawModel(pl, m_eViewModel);
 				m_eViewModel.modelindex = oldModelindex;
 			}
 
@@ -433,6 +555,7 @@ View_DrawViewModel(void)
 				oldModelindex = m_eViewModel.modelindex;
 				m_eViewModel.modelindex = m_eViewModel.modelindex3;
 				addentity(m_eViewModel);
+				HeroGuardFX_DrawModel(pl, m_eViewModel);
 				m_eViewModel.modelindex = oldModelindex;
 			}
 
@@ -440,11 +563,13 @@ View_DrawViewModel(void)
 				oldModelindex = m_eViewModel.modelindex;
 				m_eViewModel.modelindex = m_eViewModel.modelindex4;
 				addentity(m_eViewModel);
+				HeroGuardFX_DrawModel(pl, m_eViewModel);
 				m_eViewModel.modelindex = oldModelindex;
 			}
 		}
 		if (m_eViewModelL.GetRenderMode() != RM_DONTRENDER) {
 			addentity(m_eViewModelL);
+			HeroGuardFX_DrawModel(pl, m_eViewModelL);
 		}
 	}
 }

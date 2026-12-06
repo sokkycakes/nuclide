@@ -8,7 +8,8 @@
  *   R                        — no function (replaced by M2)
  *
  * Backstab: hit from behind (yaw diff > 120°) deals lethal damage via
- * Damage() so Death() still runs (do not pre-zero health).
+ * Damage() so Death() still runs (do not pre-zero health). Archstiletto bosses
+ * instead take 12 damage and move at 30% speed for two seconds.
  *
  * Warpknife: thrown via M2, sticks to surfaces. M2 again teleports to it.
  * Hold M2 within 32u for 1.5s to pick up. Despawns on damage.
@@ -23,13 +24,12 @@ class ncWeaponVagrantKnife : ncWeapon
 {
 public:
 	void ncWeaponVagrantKnife(void);
+	/* Server owns the projectile/cooldown and replicates its throw animation. */
+	virtual void PrimaryAttack(void);
 
 #ifdef SERVER
 	/* Precache + read def config */
 	virtual void Spawned(void);
-
-	/* Primary: throw knife projectile */
-	virtual void PrimaryAttack(void);
 
 	/* Secondary: melee swing + cut */
 	virtual void SecondaryAttack(void);
@@ -85,6 +85,8 @@ public:
 	void ncWeaponVagrantMelee(void);
 
 #ifdef SERVER
+	virtual void PrimaryAttack(void);
 	virtual void ApplyMeleeDamage(entity, vector, vector);
+	bool m_backstabConnected;
 #endif
 };

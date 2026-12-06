@@ -1,6 +1,15 @@
-// Archstiletto always-available ALT melee (mirrors primary axe reach).
+// Archstiletto ALT melee: weapon_11_018 pommel thrust with its own hit window.
 entityDef hero_archstiletto_melee
 {
+	"melee_impact"		"2"
+	// The shipped "stab" sequence duplicates idle. Pose a short handle thrust
+	// on the held axe instead; offsets are forward/right/up in camera space.
+	"viewmodel_attack_sequence" "idle"
+	"viewmodel_attack_times" "0 0 0"
+	"viewmodel_windup_offset" "-3 -2 -1"
+	"viewmodel_windup_angles" "8 -6 -16"
+	"viewmodel_strike_offset" "9 -4 3"
+	"viewmodel_strike_angles" "-12 -10 -32"
 	"inherit"				"weapon_melee_base"
 	"spawnclass"			"ncWeaponBaseMelee"
 
@@ -9,10 +18,19 @@ entityDef hero_archstiletto_melee
 	"melee_damage"			"1"
 	"melee_push"			"100"
 	"melee_cleave"			"1"
-	"melee_hit_delay"		"0.16"
+	// weapon_11_018 is a handle thrust: use the pommel, not the axe head.
+	"act_attack"			"weapon_11_018"
+	"act_attack_crouch"		"weapon_11_018"
+	"melee_hit_delay"		"0.1777777778"
+	"melee_active_end"		"0.2444444444"
+	"melee_anim_speed"		"1.5"
+	"melee_socket_sweep"		"1"
+	"melee_sweep_tag_a"		"axe_pommel_a"
+	"melee_sweep_tag_b"		"axe_pommel_b"
+	"melee_sweep_radius"		"18"
 	"testDistance"			"0"
-	"fireRate"				"0.5"
-	"failRate"				"0.5"
+	"fireRate"				"0.8555555556"
+	"failRate"				"0.8555555556"
 	"snd_swing"				"Melee_Swing"
 	"snd_hit"				"Weapon_Axe.Melee_Hit"
 	"snd_failed"			"Weapon_Axe.Miss"

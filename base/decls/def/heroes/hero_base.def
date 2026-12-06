@@ -46,11 +46,13 @@ entityDef hero_base
 	"hero_weapon_modes"		"1"
 	"groove_type"			"ex"
 	"groove_drive_max"		"1000"
-	"groove_ex_max"			"3"
-	"groove_normal_action_z"	"drive_pulse"
+	"groove_ex_max"			"100"
+	"groove_normal_action_z"	""
 	"groove_normal_action_x"	""
 	"groove_normal_action_c"	""
-	"groove_action_z"		"ex_pulse"
+	"groove_action_z"		"double_laser"
 	"groove_action_x"		""
 	"groove_action_c"		""
+	// Overhead Groove Action callout, in units above the player origin.
+	"groove_label_height"	"26"
 }
