@@ -64,6 +64,7 @@ void ncWeaponVagrantKnife::PrimaryAttack(void)
 	ncProjectile p = ncProjectile_SpawnDef("projectile_vagrant_throwknife", o);
 	if (p) {
 		string sndFire;
+		o.Event_FireWeapon();
 		float throwAnim = GetSubDefActVM(m_primaryFireInfo, "fire", m_viewModel);
 		if (throwAnim >= 0) {
 			SetWeaponFrame(throwAnim);
@@ -150,15 +151,7 @@ void Ghost_RemoveThink(void) { remove(self); }
 
 void ncWeaponVagrantKnife::SpawnGhost(entity pl, vector dest)
 {
-	ncPlayer p = (ncPlayer)pl; if (!p) return;
-	entity g = spawn(); if (!g) return;
-	setmodel(g, p.model); setorigin(g, p.origin);
-	vector t = dest - p.origin; t_z = 0;
-	g.angles = vlen(t) > 0 ? vectoangles(t) : p.angles;
-	g.frame = frameforname(g.modelindex, "treadwater") + 13.40;
-	g.skin = p.skin; g.solid = SOLID_NOT; g.movetype = MOVETYPE_NONE;
-	g.alpha = 0.3; g.effects |= EF_FULLBRIGHT | EF_NOSHADOW;
-	g.nextthink = time + GHOST_DURATION; g.think = Ghost_RemoveThink;
+	HeroActions_WarpknifeGhost(pl, dest);
 }
 
 /* Legacy line-only path retained for compatibility callers. */

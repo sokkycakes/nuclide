@@ -260,6 +260,9 @@ Event_Parse(float type)
 	case EV_GUARD_IMPACT:
 		GuardImpact_Parse();
 		break;
+	case EV_WARP_GHOST:
+		HeroActions_WarpknifeGhostParse();
+		break;
 	case EV_DAMAGE:
 		EV_Damage();
 		break;

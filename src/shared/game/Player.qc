@@ -1156,10 +1156,54 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	}
 
 	/* Separate planted body yaw from camera look yaw so idle camera panning
-	 * moves the torso/head first, then triggers foot turn steps past +-55 deg. */
+	 * moves the torso/head first, then triggers foot turn steps past +-55 deg.
+	 * Heroes with animgraph_face_move (e.g. Vagrant) face their travel velocity
+	 * direction while moving and layer torso/head/throw aim twist toward camera. */
+	bool faceMove = GetDefBool("animgraph_face_move");
 	float yawDelta = AG_WrapAngle180(lookYaw - m_agBodyYaw);
 	if (health > 0) {
-		if (horizSpeed > 15.0f || !onGround || sliding) {
+		if (faceMove) {
+			if (onWall) {
+				float targetYaw = lookYaw;
+				if (horizSpeed > 30.0f) {
+					targetYaw = atan2(velocity[1], velocity[0]) * (180.0f / MATH_PI);
+				} else if (vlen([m_stilettoWallNorm[0], m_stilettoWallNorm[1], 0.0f]) > 0.1f) {
+					targetYaw = atan2(-m_stilettoWallNorm[1], -m_stilettoWallNorm[0]) * (180.0f / MATH_PI);
+				}
+				float wDelta = AG_WrapAngle180(targetYaw - m_agBodyYaw);
+				m_agBodyYaw = AG_WrapAngle180(m_agBodyYaw + wDelta * min(1.0f, dt * 14.0f));
+				m_agTurnTimer = 0.0f;
+			} else if (horizSpeed > 15.0f || sliding) {
+				/* Moving (ground, crouch-walk, slide, or air): face direction of travel. */
+				float moveYaw = (horizSpeed > 15.0f)
+					? (atan2(velocity[1], velocity[0]) * (180.0f / MATH_PI))
+					: m_agBodyYaw;
+				float moveDelta = AG_WrapAngle180(moveYaw - m_agBodyYaw);
+				float turnRate = onGround ? 14.0f : 10.0f;
+				m_agBodyYaw = AG_WrapAngle180(m_agBodyYaw + moveDelta * min(1.0f, dt * turnRate));
+				m_agTurnTimer = 0.0f;
+			} else if (onGround) {
+				/* Standing idle: keep feet planted until camera turns past threshold. */
+				if (m_agTurnTimer > 0.0f) {
+					m_agTurnTimer = max(0.0f, m_agTurnTimer - dt);
+					float faceStep = min(1.0f, dt * 8.0f);
+					m_agBodyYaw = AG_WrapAngle180(m_agBodyYaw + yawDelta * faceStep);
+				} else if (fabs(yawDelta) > 55.0f) {
+					m_agTurnTimer = 0.42f;
+					if (yawDelta > 0.0f) {
+						animgraph_trigger(skeletonindex, "turn_left");
+					} else {
+						animgraph_trigger(skeletonindex, "turn_right");
+					}
+				}
+				yawDelta = AG_WrapAngle180(lookYaw - m_agBodyYaw);
+				if (yawDelta > 85.0f) {
+					m_agBodyYaw = AG_WrapAngle180(lookYaw - 85.0f);
+				} else if (yawDelta < -85.0f) {
+					m_agBodyYaw = AG_WrapAngle180(lookYaw + 85.0f);
+				}
+			}
+		} else if (horizSpeed > 15.0f || !onGround || sliding) {
 			/* Moving/airborne: align body smoothly toward aim direction. */
 			float follow = min(1.0f, dt * 12.0f);
 			m_agBodyYaw = AG_WrapAngle180(m_agBodyYaw + yawDelta * follow);
@@ -1220,6 +1264,18 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	bool sprinting = ((IsSprinting() && CanSprint() && horizSpeed > 290.0f) || horizSpeed > 330.0f);
 	float aimPitch = bound(-1.0f, lookPitch / 85.0f, 1.0f);
 	float aimYaw = bound(-1.0f, yawDelta / 85.0f, 1.0f);
+	if (faceMove) {
+		if (horizSpeed > 15.0f || !onGround) {
+			/* Smoothly twist head, torso, and upper-body throw toward camera aim
+			 * without snapping across the +-180 deg seam when running backwards. */
+			float yawRad = yawDelta * (MATH_PI / 180.0f);
+			float twistGain = (anim_top_delay > 0.0f) ? 1.15f : 0.90f;
+			aimYaw = bound(-1.0f, sin(yawRad) * twistGain, 1.0f);
+			aimPitch *= bound(0.0f, cos(yawRad) + 0.35f, 1.0f);
+		} else {
+			aimYaw = bound(-1.0f, yawDelta / 65.0f, 1.0f);
+		}
+	}
 
 	animgraph_setparam(skeletonindex, "speed", horizSpeed);
 	animgraph_setparam(skeletonindex, "peak_speed", m_agPeakSpeed);
@@ -1264,8 +1320,10 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 			}
 		}
 
-		/* Air stall trigger: Jmp_TurnAir_Left / Jmp_TurnAir_Right (eases back to jump pose). */
-		if (m_stilettoAirStallTime > m_agPrevAirStallTime + 0.05f) {
+		/* Air stall trigger: Jmp_TurnAir_Left / Jmp_TurnAir_Right (eases back to jump pose).
+		 * Skip during wall cling so Wall_Climb_Hold stays cleanly on the wall. */
+		if (!onWall && !HasVFlags(VFL_WARP_CLING)
+		    && m_stilettoAirStallTime > m_agPrevAirStallTime + 0.05f) {
 			bool turnLeft;
 			if (yawDelta > 8.0f) {
 				turnLeft = true;
@@ -1659,7 +1717,22 @@ ncPlayer::predraw(void)
 	/* Advance pose blending / runtime .animgraph once per render frame for both local and remote players. */
 	RenderPoseBlend();
 	UpdatePlayerAnimGraph(clframetime);
-	ArchMelee_DrawHitbox(this, remoteVisualExtrapolation ? remoteRenderOrigin : origin);
+
+	/* Models whose clips keep feet at standing mins.z (-36) sink by
+	 * (crouchMins.z - standMins.z) (+18) when pm_boxcenter=1 drops origin.z on
+	 * crouch/slide. Lift only the temporary render origin so feet stay planted. */
+	vector renderOrigin = remoteVisualExtrapolation ? remoteRenderOrigin : origin;
+	bool useRenderOrigin = remoteVisualExtrapolation;
+	if (GetDefBool("model_ground_crouch") && (IsCrouching() || HasVFlags(VFL_SLIDING))) {
+		float standMinZ = m_pmoveVars.GetStandingMins()[2];
+		float crouchMinZ = m_pmoveVars.GetCrouchMins()[2];
+		if (crouchMinZ > standMinZ) {
+			renderOrigin[2] += (crouchMinZ - standMinZ);
+			useRenderOrigin = true;
+		}
+	}
+
+	ArchMelee_DrawHitbox(this, renderOrigin);
 
 	/* looping idle noise */
 	if (sndindex_idle != 0) {
@@ -1683,14 +1756,19 @@ ncPlayer::predraw(void)
 	RenderFXPass();
 	ArchBoss_ApplyRenderScale(this);
 
-	/* the player's colours, as a tint (only over plain rendering) */
-	if (GetRenderMode() == RM_NORMAL)
-		colormod = Player_ColorTint(entnum - 1, "topcolor");
+	/* the player's colours, as a tint (only over plain rendering, and only for
+	 * models without baked uppermap/lowermap primary+secondary layers) */
+	if (GetRenderMode() == RM_NORMAL) {
+		if (HeroCel_HasPlayerColorLayers(this))
+			colormod = [1, 1, 1];
+		else
+			colormod = Player_ColorTint(entnum - 1, "topcolor");
+	}
 
 	/* apply any fire effects, if we're burning (we're of type ncSurfacePropEntity that can burn) */
 	RenderFire();
-	HeroGuardFX_Draw(this, remoteVisualExtrapolation ? remoteRenderOrigin : origin);
-	FrozenGlints_Queue(this, remoteVisualExtrapolation ? remoteRenderOrigin : origin);
+	HeroGuardFX_Draw(this, renderOrigin);
+	FrozenGlints_Queue(this, renderOrigin);
 
 	/* if we're inside of a vehicle, it may want to hide or show us regardless */
 	if (localplayer && HasVFlags(VFL_INVEHICLE)) {
@@ -1752,17 +1830,17 @@ ncPlayer::predraw(void)
 		p_model.entnum = 0;
 	}
 
-	DirgeAxeTrail_Update(this, this, remoteVisualExtrapolation ? remoteRenderOrigin : origin,
+	DirgeAxeTrail_Update(this, this, renderOrigin,
 		false, autocvar_pm_thirdPerson == TRUE || !localplayer);
 
-	ArchBossEyes_Queue(this, remoteVisualExtrapolation ? remoteRenderOrigin : origin,
+	ArchBossEyes_Queue(this, renderOrigin,
 		autocvar_pm_thirdPerson == TRUE || !localplayer);
-	JulietChargeFX_Queue(this, this, remoteVisualExtrapolation ? remoteRenderOrigin : origin,
+	JulietChargeFX_Queue(this, this, renderOrigin,
 		false, autocvar_pm_thirdPerson == TRUE || !localplayer);
 
-	StilettoOnionFX_Draw(this, remoteVisualExtrapolation ? remoteRenderOrigin : origin,
+	StilettoOnionFX_Draw(this, renderOrigin,
 		autocvar_pm_thirdPerson == TRUE || !localplayer);
-	HeroGrooveLabel_Queue(this, remoteVisualExtrapolation ? remoteRenderOrigin : origin,
+	HeroGrooveLabel_Queue(this, renderOrigin,
 		autocvar_pm_thirdPerson == TRUE || !localplayer);
 
 	/* this needs to be called absolutely last */
@@ -1772,8 +1850,8 @@ ncPlayer::predraw(void)
 
 		/* addentity copies the render fields immediately. Do not call setorigin for
 		 * this temporary offset: the linked collision hull must stay authoritative. */
-		if (remoteVisualExtrapolation) {
-			origin = remoteRenderOrigin;
+		if (useRenderOrigin) {
+			origin = renderOrigin;
 		}
 		HeroCel_AddEntity(this);
 		HeroGuardFX_DrawModel(this, this);

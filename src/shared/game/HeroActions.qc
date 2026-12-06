@@ -139,31 +139,28 @@ void
 HeroActions_WarpknifeGhost(entity player, vector dest)
 {
 	ncPlayer p = (ncPlayer)player;
-	entity g;
 	vector t;
+	vector ang;
 
 	if (!p) {
 		return;
 	}
 
-	g = spawn();
-	if (!g) {
-		return;
-	}
-
-	setmodel(g, p.model);
-	setorigin(g, p.origin);
 	t = dest - p.origin;
 	t_z = 0;
-	g.angles = vlen(t) > 0 ? vectoangles(t) : p.angles;
-	g.frame = frameforname(g.modelindex, "treadwater") + 13.40;
-	g.skin = p.skin;
-	g.solid = SOLID_NOT;
-	g.movetype = MOVETYPE_NONE;
-	g.alpha = 0.3;
-	g.effects |= EF_FULLBRIGHT | EF_NOSHADOW;
-	g.nextthink = time + HERO_WARP_GHOST_DURATION;
-	g.think = HeroActions_WarpknifeGhostRemove;
+	ang = vlen(t) > 0 ? vectoangles(t) : p.angles;
+
+	WriteByte(MSG_MULTICAST, SVC_CGAMEPACKET);
+	WriteByte(MSG_MULTICAST, EV_WARP_GHOST);
+	WriteEntity(MSG_MULTICAST, p);
+	WriteShort(MSG_MULTICAST, p.modelindex);
+	WriteCoord(MSG_MULTICAST, p.origin[0]);
+	WriteCoord(MSG_MULTICAST, p.origin[1]);
+	WriteCoord(MSG_MULTICAST, p.origin[2]);
+	WriteAngle(MSG_MULTICAST, ang[0]);
+	WriteAngle(MSG_MULTICAST, ang[1]);
+	WriteAngle(MSG_MULTICAST, ang[2]);
+	multicast(p.origin, MULTICAST_PVS);
 }
 
 void
@@ -182,6 +179,7 @@ HeroActions_WarpknifeFire(entity player)
 
 	wp = ncProjectile_SpawnDef("projectile_vagrant_warpknife", pl);
 	if (wp) {
+		pl.Event_FireWeapon();
 		pl.m_heroWarpKnife = wp;
 		pl.m_heroWarpThrowTime = time;
 		SoundDef_Play(pl, CHAN_WEAPON, "Weapon_Axe.Miss");
@@ -211,21 +209,27 @@ HeroActions_WarpknifeTeleport(entity player, float dist)
 	}
 	dst = wk.origin;
 	HeroActions_WarpknifeGhost(o, dst);
-	off = 24;
-	if (wk.m_lastPlaneNormal_z >= -0.5 && wk.m_lastPlaneNormal_z <= 0.5) {
-		off = 6;
-	}
+	bool verticalWall = (fabs(wk.m_lastPlaneNormal[2]) <= 0.35f);
+	off = verticalWall ? 18.0f : 24.0f;
 	dst += wk.m_lastPlaneNormal * off;
+	if (verticalWall) {
+		tracebox(dst, o.mins, o.maxs, dst, MOVE_NORMAL, o);
+		if (trace_startsolid) {
+			dst = wk.origin + wk.m_lastPlaneNormal * 24.0f;
+		}
+	}
 	setorigin(o, dst);
 	o.flags &= ~FL_ONGROUND;
 	Stiletto_Combat_MarkTool(o);
 	o.SetVelocity([0, 0, 0]);
 	o.SetAngles(o.v_angle);
 
-	if (wk.m_lastPlaneNormal_z >= -0.1 && wk.m_lastPlaneNormal_z <= 0.1) {
+	if (verticalWall) {
 		o.m_stilettoAirStallTime = 1.5f;
-		o.AddVFlags(VFL_STILETTO_WALL);
+		o.AddVFlags(VFL_STILETTO_WALL | VFL_WARP_CLING);
 		o.m_stilettoWallNorm = wk.m_lastPlaneNormal;
+	} else {
+		o.RemoveVFlags(VFL_WARP_CLING);
 	}
 
 	((ncProjectile)o.m_heroWarpKnife).Destroy();
@@ -237,7 +241,7 @@ HeroActions_WarpknifeTeleport(entity player, float dist)
 	} else {
 		float n = bound(0, (dist - HERO_WARP_COOLDOWN_FLAT) / (HERO_WARP_COOLDOWN_DIST - HERO_WARP_COOLDOWN_FLAT), 1.0);
 		cd = HERO_WARP_COOLDOWN_MIN + n * (HERO_WARP_COOLDOWN_MAX - HERO_WARP_COOLDOWN_MIN);
-		o.m_stilettoAirStallTime = 1.3f;
+		o.m_stilettoAirStallTime = max(o.m_stilettoAirStallTime, 1.3f);
 		o.AddVFlags(VFL_FROZEN);
 		freezer = spawn();
 		if (freezer) {
@@ -340,6 +344,90 @@ HeroActions_WarpknifeFrame(entity player)
 #endif
 
 #ifndef SERVER
+.float warpGhostBorn;
+
+static float
+HeroActions_WarpknifeGhostDraw(void)
+{
+	float age = cltime - self.warpGhostBorn;
+	if (age < 0.0f || age >= HERO_WARP_GHOST_DURATION) {
+		if (self.skeletonindex) {
+			skel_delete(self.skeletonindex);
+			self.skeletonindex = 0;
+		}
+		remove(self);
+		return PREDRAW_NEXT;
+	}
+	float fade = 1.0f - (age / HERO_WARP_GHOST_DURATION);
+	self.alpha = 0.45f * fade;
+	self.colormod = [0.65f, 0.85f, 1.0f];
+	self.forceshader = shaderforname("textures/vfx/stiletto/onion");
+	addentity(self);
+	return PREDRAW_NEXT;
+}
+
+void
+HeroActions_WarpknifeGhostParse(void)
+{
+	float entNum = readentitynum();
+	float mdlIdx = readshort();
+	vector org;
+	vector ang;
+	org[0] = readcoord();
+	org[1] = readcoord();
+	org[2] = readcoord();
+	ang[0] = readangle();
+	ang[1] = readangle();
+	ang[2] = readangle();
+
+	ncPlayer pl = (ncPlayer)findfloat(world, ::entnum, entNum);
+	entity g = spawn();
+	if (!g) {
+		return;
+	}
+
+	g.classname = "warpknife_ghost";
+	g.modelindex = (pl && pl.modelindex) ? pl.modelindex : mdlIdx;
+	if (!g.modelindex) {
+		remove(g);
+		return;
+	}
+
+	if (pl && pl.GetDefBool("model_ground_crouch") && (pl.IsCrouching() || pl.HasVFlags(VFL_SLIDING))) {
+		float standMinZ = pl.m_pmoveVars.GetStandingMins()[2];
+		float crouchMinZ = pl.m_pmoveVars.GetCrouchMins()[2];
+		if (crouchMinZ > standMinZ) {
+			org[2] += (crouchMinZ - standMinZ);
+		}
+	}
+
+	setsize(g, [-32, -32, -48], [32, 32, 48]);
+	setorigin(g, org);
+	g.angles = ang;
+	g.scale = (pl && pl.scale > 0.0f) ? pl.scale : 1.0f;
+	g.skin = pl ? pl.skin : 0;
+	float dashFrame = frameforname(g.modelindex, "Esc_BoostDash_Air_Front");
+	if (dashFrame >= 0) {
+		g.frame = dashFrame;
+		g.frame1time = 0.22f;
+	} else {
+		g.frame = pl ? pl.frame : 3;
+		g.frame1time = pl ? pl.frame1time : 0.0f;
+		if (pl && pl.skeletonindex) {
+			g.skeletonindex = skel_create(g.modelindex);
+			if (g.skeletonindex) {
+				skel_copybones(g.skeletonindex, pl.skeletonindex, 0, 0);
+			}
+		}
+	}
+	g.solid = SOLID_NOT;
+	g.movetype = MOVETYPE_NONE;
+	g.effects = EF_FULLBRIGHT | EF_NOSHADOW;
+	g.drawmask = MASK_ENGINE;
+	g.warpGhostBorn = cltime;
+	g.predraw = HeroActions_WarpknifeGhostDraw;
+}
+
 void HeroActions_WarpknifeClear(entity player) { }
 void HeroActions_WarpknifeFrame(entity player) { }
 void HeroActions_WarpknifePress(entity player) { }

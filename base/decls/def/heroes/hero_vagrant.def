@@ -10,15 +10,24 @@ entityDef hero_vagrant
 	 * network .scale, so modelscale here would not change what clients see. */
 
 	/* Numeric IQM framegroup indices (avoid name lookup; IQM has no HL act codes).
-	 * 0 eyelid, 1 wait1, 3 walkfast, 4 walkmiddle, 9 jumpf, 11 damagefall, 16 squat
+	 * 0 eyelid, 1 wait1, 3 walkfast, 4 walkmiddle, 9 jumpf, 11 damagefall, 16 squat,
+	 * 23 WpAttack_Hand_1R (retargeted Clazy throw), 26 Mvm_Walk_Front.
 	 * Do not use empty "" overrides — they break entityDef key pairing and/or
 	 * fall through to activities.decl frameforaction (wrong on IQM). */
+	"animgraph_face_move"	"1"
+	"model_ground_crouch"	"1"
+	"spine"					"Waist"
+	"torsoStart"			"Waist"
+	"torsoEnd"				"Head"
+
 	"act_idle"				"1"
+	"act_aim"				"1"
+	"act_attack"			"23"
 	"act_walk"				"4"
 	"act_run"				"3"
 	"act_jump"				"9"
 	"act_idle_crouch"		"16"
-	"act_walk_crouch"		"16"
+	"act_walk_crouch"		"26"
 	"act_pain"				"1"
 	"act_death"				"11"
 

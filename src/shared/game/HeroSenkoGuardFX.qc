@@ -54,9 +54,11 @@ void SenkoGuardFX_DrawPlayer(ncPlayer pl, vector drawOrigin)
 {
     entity state = pl;
     if (state.senkoGuardAlpha <= 0 || state.senkoGuardScale <= 0) return;
-    float tick = state.senkoGuardTick;
-    float scroll = tick - floor(tick / 19) * 19;
-    float spin = (tick - floor(tick / 16) * 16) * (2 * MATH_PI / 16);
+    float smoothTick = cltime * 60;
+    float scroll = smoothTick - floor(smoothTick / 19) * 19;
+    // Keep the barrier orientation locked (no spin) so the 8-sided dome never
+    // strobes between orientations.
+    float spin = 0;
     float yaw = pl.v_angle[1] * (MATH_PI / 180);
     vector forward = [cos(yaw), sin(yaw), 0];
     vector side = [-sin(yaw), cos(yaw), 0];

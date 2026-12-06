@@ -503,7 +503,7 @@ ncPlayer::Physics_InputPreMove(void)
 			canMove = false;
 	}
 
-	if (m_nuclideFlags & VFL_FROZEN || movetype == MOVETYPE_NONE) {
+	if (m_nuclideFlags & (VFL_FROZEN | VFL_WARP_CLING) || movetype == MOVETYPE_NONE) {
 		canMove = false;
 	}
 
@@ -749,7 +749,12 @@ ncPlayer::Physics_Run(void)
 	 * step uses near-zero friction while sliding. */
 	Slide_OnPhysicsStart(this);
 
-	{
+	if ((m_nuclideFlags & VFL_WARP_CLING) && m_stilettoAirStallTime > 0.0f) {
+		/* Smash-style warpknife wall cling: stay completely pinned to the wall
+		 * with zero gravity drift until the cling timer expires. */
+		velocity = g_vec_null;
+		flags &= ~FL_ONGROUND;
+	} else {
 		float savedWorldGrav = g_pmoveVars.g_gravity;
 
 		if (m_pmoveVars && m_pmoveVars.pm_gravity > 0.0f) {

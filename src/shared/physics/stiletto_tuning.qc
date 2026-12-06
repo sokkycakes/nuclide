@@ -87,6 +87,12 @@ Stiletto_ApplyMoveTuning(entity e)
 	/* Stuns cancel all ability gravity/impulse modifiers. */
 	if (pl.m_stilettoPunishState) return;
 
+	if ((pl.m_nuclideFlags & VFL_WARP_CLING) && pl.m_stilettoAirStallTime > 0.0f) {
+		pl.gravity = 0.0f;
+		pl.velocity = g_vec_null;
+		return;
+	}
+
 	if (pl.m_stilettoAirStallTime > 0.0f) {
 		pl.gravity *= STILETTO_AIR_STALL_GRAV_SCALE;
 		
@@ -426,6 +432,13 @@ Stiletto_UpdateWallState(entity e, vector moveWish)
 	float hitDist;
 	int i;
 
+	/* Keep warpknife wall cling pinned to the wall until its timer expires. */
+	if ((pl.m_nuclideFlags & VFL_WARP_CLING) && pl.m_stilettoAirStallTime > 0.0f
+	    && vlen(pl.m_stilettoWallNorm) > 0.0625f) {
+		pl.AddVFlags(VFL_STILETTO_WALL);
+		return;
+	}
+
 	pl.RemoveVFlags(VFL_STILETTO_WALL);
 	pl.m_stilettoWallNorm = g_vec_null;
 
@@ -551,8 +564,8 @@ Stiletto_PmGunjumpAir(entity e, int curButtons, vector moveWish)
 		return;
 	}
 
-	/* on a wall the jump press belongs to the wall jump; no dash/stall here */
-	if (pl.m_nuclideFlags & VFL_STILETTO_WALL) {
+	/* on a wall or locked in warpknife wall cling: no air dash/stall */
+	if (pl.m_nuclideFlags & (VFL_STILETTO_WALL | VFL_WARP_CLING)) {
 		return;
 	}
 
@@ -677,6 +690,11 @@ Stiletto_WallJump(entity e, int curButtons)
 		return;
 	}
 
+	/* Cannot jump off the wall while locked in warpknife wall cling. */
+	if (pl.m_nuclideFlags & VFL_WARP_CLING) {
+		return;
+	}
+
 	if (pl.flags & FL_ONGROUND) {
 		return;
 	}
@@ -737,6 +755,12 @@ Stiletto_WallSlidePostMove(entity e)
 		return;
 	}
 
+	/* Pin velocity to zero while locked in warpknife wall cling. */
+	if ((pl.m_nuclideFlags & VFL_WARP_CLING) && pl.m_stilettoAirStallTime > 0.0f) {
+		pl.velocity = g_vec_null;
+		return;
+	}
+
 	cap = STILETTO_WALL_SLIDE_MAX_FALL;
 	if (input_buttons & INPUT_CROUCH) {
 		cap = STILETTO_WALL_CLING_MAX_FALL;
@@ -776,6 +800,10 @@ Stiletto_EndPhysicsFrame(entity e, int curButtons)
 	pl.m_stilettoWallJumpCooldown = max(0.0f, pl.m_stilettoWallJumpCooldown - input_timelength);
 	pl.m_stilettoParryTime = max(0.0f, pl.m_stilettoParryTime - input_timelength);
 	pl.m_stilettoAirStallTime = max(0.0f, pl.m_stilettoAirStallTime - input_timelength);
+	if ((pl.m_nuclideFlags & VFL_WARP_CLING)
+	    && (pl.m_stilettoAirStallTime <= 0.0f || (pl.flags & FL_ONGROUND))) {
+		pl.RemoveVFlags(VFL_WARP_CLING);
+	}
 	pl.m_stilettoLungeCooldown = max(0.0f, pl.m_stilettoLungeCooldown - input_timelength);
 	if (pl.m_stilettoLungeCharging) {
 		/* Vanish Install (arch_install.qc) charges the lunge faster. */

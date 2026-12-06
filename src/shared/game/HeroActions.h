@@ -60,9 +60,11 @@ void HeroActions_RequestSlot(entity player, int slot, string context);
 #ifdef CLIENT
 /* CSQC: publish Drive/EX/guard for WebCore HUD (hud.dat has no ncPlayer). */
 void HeroActions_PublishHud(entity player);
+void HeroActions_WarpknifeGhostParse(void);
 #endif
 
 #ifdef SERVER
+void HeroActions_WarpknifeGhost(entity player, vector dest);
 void HeroActions_MarkGrooveAction(entity player, int kind);
 void HeroActions_RequestGrooveRelease(entity player);
 bool HeroDoubleLaser_Fire(entity player);

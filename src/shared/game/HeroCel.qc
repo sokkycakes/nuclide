@@ -10,6 +10,23 @@ float g_jokerGradientShader;
 float g_heroPlayerSkins;
 
 bool
+HeroCel_HasPlayerColorLayers(entity actor)
+{
+    string modelName = actor.model;
+    if (!STRING_SET(modelName))
+        modelName = modelnameforindex(actor.modelindex);
+    switch (modelName) {
+    case "models/player/jennifer2/jennifer2.mdl":
+    case "models/player/joker.iqm":
+    case "models/player/mhp3_hunter.iqm":
+    case "models/player/archstiletto_boss.iqm":
+    case "models/player/damus.iqm":
+        return true;
+    }
+    return false;
+}
+
+bool
 HeroCel_IsChallenger(entity actor, string modelName)
 {
     /* CSQC player .team is not networked; use authoritative scoreboard userinfo.
