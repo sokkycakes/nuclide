@@ -591,6 +591,49 @@ ncPlayer::ProcessInput(void)
 	}
 }
 
+/* The bank is consumed before presentation. Select the layer from the
+ * replicated gesture, keeping gameplay on the original socket animation. */
+static string
+Juliet_MeleeLayer(ncPlayer pl)
+{
+	if (pl.health <= 0 || pl.anim_top_delay <= 0 || pl.anim_top < 0
+	    || !pl.GetDefBool("upperBodyMelee")) return "";
+	if (pl.anim_top == frameforname(pl.modelindex, "Attack_Hand_1R")) return "strike";
+	if (pl.anim_top == frameforname(pl.modelindex, "pd_psycho_knife")) return "knife";
+	if (pl.anim_top == frameforname(pl.modelindex, "pd_psycho_blade")) return "blade";
+	return "";
+}
+
+/* FTE lacks AnimGraph. Match its Waist subtree mask using contiguous runs
+ * because the IQM interleaves arm, leg and spine bones. */
+static void
+Juliet_BuildMeleeLayer(ncPlayer pl, string layer)
+{
+	float skel = pl.skeletonindex;
+	float waist = skel_find_bone(skel, "Waist");
+	float clip = frameforname(pl.modelindex, strcat("ag_", layer));
+	if (waist <= 0 || clip < 0) return;
+
+	pl.frame = clip;
+	pl.frame1time = pl.MeleeGestureTime(pl.anim_top, pl.anim_top_time);
+	float count = skel_get_numbones(skel);
+	float first = 0;
+	for (float bone = waist; bone <= count; bone++) {
+		float parent = bone;
+		while (parent > waist)
+			parent = skel_get_boneparent(skel, parent);
+		if (parent == waist) {
+			if (!first) first = bone;
+		} else if (first) {
+			skel_build(skel, pl, pl.modelindex, 0, first, bone - 1, 1);
+			first = 0;
+		}
+	}
+	if (first) skel_build(skel, pl, pl.modelindex, 0, first, count, 1);
+	pl.frame = pl.anim_bottom;
+	pl.frame1time = pl.anim_bottom_time;
+}
+
 void
 ncPlayer::UpdatePlayerAnimation_Skeletal(float timelength)
 {
@@ -651,6 +694,12 @@ ncPlayer::UpdatePlayerAnimation_Skeletal(float timelength)
 
 	/* Dead: full-body death pose only â€” no aim torso overlay. */
 	if (health <= 0) {
+		return;
+	}
+
+	if (GetDefBool("upperBodyMelee")) {
+		string layer = Juliet_MeleeLayer(this);
+		if (STRING_SET(layer)) Juliet_BuildMeleeLayer(this, layer);
 		return;
 	}
 
@@ -908,7 +957,8 @@ ncPlayer::UpdatePlayerAnimation(float timelength)
 	 * crouch state (and distinct clip id) so reusing idle/walk clips for crouch
 	 * never freezes standing locomotion on its last frame. */
 	oneshot = (anim_bottom == m_actJump
-		|| (IsCrouching() && (anim_bottom == m_actIdleCrouch || anim_bottom == m_actWalkCrouch)
+		|| (IsCrouching() && (anim_bottom == m_actIdleCrouch
+		    || (anim_bottom == m_actWalkCrouch && !GetDefBool("loopCrouchWalk")))
 			&& anim_bottom != m_actIdle && anim_bottom != m_actWalk)
 		|| anim_bottom == m_actCharge
 		|| anim_bottom == m_actChargeAir
@@ -940,10 +990,10 @@ ncPlayer::UpdatePlayerAnimation(float timelength)
 		}
 	}
 
-	/* Full-body gestures use elapsed real time, which may exceed the source
+	/* Timed gestures use elapsed real time, which may exceed the source
 	 * clip duration when slowed or eased. Their pose sampler clamps the end;
 	 * wrapping here would replay the beginning before recovery finishes. */
-	if (GetDefBool("fullBodyGestures") && anim_top_delay > 0.0f) {
+	if (anim_top_delay > 0.0f && (GetDefBool("fullBodyGestures") || GetDefBool("upperBodyMelee"))) {
 		anim_top_time = max(0, anim_top_time);
 	} else if (maxTopTime > 0.0f) {
 		if (anim_top_time > maxTopTime) {
@@ -1164,10 +1214,8 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	bool faceMove = GetDefBool("animgraph_face_move");
 	float yawDelta = AG_WrapAngle180(lookYaw - m_agBodyYaw);
 	bool juliet = GetDefString("hero_tool") == "juliet";
-	bool strike = juliet && anim_top_delay > 0 && anim_top == frameforname(modelindex, "Attack_Hand_1R");
-	bool psycho = juliet && anim_top_delay > 0 && (anim_top == frameforname(modelindex, "pd_psycho_knife")
-		|| anim_top == frameforname(modelindex, "pd_psycho_blade"));
-	if (health > 0 && (strike || psycho || (juliet && m_julietDashRecovery > 0))) {
+	string meleeLayer = Juliet_MeleeLayer(this);
+	if (health > 0 && juliet && m_julietDashRecovery > 0) {
 		m_agBodyYaw = lookYaw;
 		yawDelta = 0;
 	} else if (health > 0) {
@@ -1271,7 +1319,7 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	}
 
 	bool sprinting = ((IsSprinting() && CanSprint() && horizSpeed > 290.0f) || horizSpeed > 330.0f);
-	float aimPitch = strike ? 0.0f : bound(-1.0f, lookPitch / 85.0f, 1.0f);
+	float aimPitch = bound(-1.0f, lookPitch / 85.0f, 1.0f);
 	float aimYaw = bound(-1.0f, yawDelta / 85.0f, 1.0f);
 	if (faceMove) {
 		if (horizSpeed > 15.0f || !onGround) {
@@ -1387,10 +1435,10 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 		}
 
 		bool meleeFired = (m_heroMeleeHolster > m_agPrevMeleeHolster + 0.01f);
-		if (juliet && (strike || psycho || meleeFired)) {
-			/* A bank is spent before render. Identify the swing by its replicated clip. */
-			if (strike && (m_agPrevTopDelay <= 0 || anim_top != m_agPrevTop || anim_top_time < m_agPrevTopTime - 0.01f))
-				animgraph_trigger(skeletonindex, "melee");
+		if (juliet && (STRING_SET(meleeLayer) || meleeFired)) {
+			if (STRING_SET(meleeLayer) && (m_agPrevTopDelay <= 0 || anim_top != m_agPrevTop
+			    || anim_top_time < m_agPrevTopTime - 0.01f))
+				animgraph_trigger(skeletonindex, meleeLayer);
 		} else if (meleeFired) {
 			animgraph_trigger(skeletonindex, "melee");
 		} else if (anim_top_delay > 0.0f
@@ -1410,6 +1458,7 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 		}
 	}
 
+	if (!m_agInit && STRING_SET(meleeLayer)) animgraph_trigger(skeletonindex, meleeLayer);
 	m_agInit = true;
 	m_agPrevHealth = health;
 	m_agPrevOnGround = onGround;
@@ -1425,11 +1474,10 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 
 	animgraph_update(skeletonindex, dt);
 
-	/* Preserve exact socket timing, eased recovery and dodge poses.
-	 * Keep locomotion advancing underneath so it resumes at the current state. */
-	if (juliet && health > 0 && (psycho || m_julietDashRecovery > 0)) {
-		frame = psycho ? anim_top : anim_bottom;
-		frame1time = psycho ? MeleeGestureTime(anim_top, anim_top_time) : anim_bottom_time;
+	/* Only the dodge replaces the whole pose. */
+	if (juliet && health > 0 && m_julietDashRecovery > 0) {
+		frame = anim_bottom;
+		frame1time = anim_bottom_time;
 		skel_build(skeletonindex, this, modelindex, 0, 0, 0, 1);
 	}
 }

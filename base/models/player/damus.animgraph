@@ -1,5 +1,5 @@
 // Juliet. Native locomotion with Clazy actions retargeted to the Damus rig.
-// Dodge and root-motion swings use the replicated pose clock in Player.qc.
+// Melee is layered over locomotion. Dodge uses the replicated pose clock.
 
 animgraph
 {
@@ -18,12 +18,14 @@ animgraph
 	clip c_crouch_idle   ag_crouch                    oneshot
 	clip c_crouch_ref    ag_crouch                    time 0.15
 	clip c_jump_start    ag_jump                      oneshot
-	clip c_air_up        ag_rise                      loop
-	clip c_air_down      ag_fall                      loop
+	clip c_air_up        ag_rise                      oneshot
+	clip c_air_down      ag_fall                      oneshot
 	clip c_land          ag_land                      oneshot
 	clip c_ref_land      ag_land                      time 0
 	clip c_death         f01deathpose.nuanmb          oneshot
-	clip c_melee         Attack_Hand_1R               oneshot
+	clip c_melee         ag_strike                    oneshot
+	clip c_knife         ag_knife                     oneshot
+	clip c_blade         ag_blade                     oneshot
 	clip c_charge        ag_charge                    oneshot
 	clip c_charge_air    ag_charge_air                oneshot
 	clip c_charge_hold   ag_charge                    time 0.216667
@@ -175,10 +177,10 @@ animgraph
 
 		// Airborne rise / fall & landing
 		transition jump_start  air_up      done && onground < 0.5 && vel_z > 0 fade 0.10
-		transition jump_start  air_down    done && onground < 0.5 fade 0.12
+		transition jump_start  air_down    vel_z <= 0 && onground < 0.5 fade 0.12
 		transition jump_start  move        onground > 0.5 && speed > 15 fade 0.10
 		transition jump_start  idle        onground > 0.5 fade 0.12
-		transition air_up      air_down    vel_z <= 40 fade 0.15
+		transition air_up      air_down    vel_z <= 40 && onground < 0.5 fade 0.15
 		transition air_down    air_up      vel_z > 100 fade 0.10
 		transition air_up      crouch_move onground > 0.5 && crouch > 0.5 && speed > 15 fade 0.10
 		transition air_up      crouch_idle onground > 0.5 && crouch > 0.5 fade 0.12
@@ -236,7 +238,6 @@ animgraph
 	{
 		on reload         c_ready   mask upper fadein 0.08 fadeout 0.15 rate 1.0
 		on draw           c_ready   mask upper fadein 0.06 fadeout 0.12 rate 1.2
-		on melee          c_melee              end 1.0 fadein 0.05 fadeout 0.10 rate 2.0
 		on wall_jump_l    c_wj_l    end 0.65   fadein 0.04 fadeout 0.16 rate 1.15
 		on wall_jump_r    c_wj_r    end 0.65   fadein 0.04 fadeout 0.16 rate 1.15
 		on air_stall_l    c_stall_l end 0.62   fadein 0.05 fadeout 0.18 rate 1.10
@@ -253,8 +254,16 @@ animgraph
 		on air_drop       ad_drop              fadein 0.04 fadeout 0.12 rate 1.10
 	}
 
+	// A swing leaves the current movement action and every lower bone intact.
+	action melee_layer combat_layer
+	{
+		on strike c_melee mask upper end 1.0 fadein 0.05 fadeout 0.10 rate 2.0
+		on knife c_knife mask upper fadein 0.05 fadeout 0.12
+		on blade c_blade mask upper fadein 0.08 fadeout 0.16 rate 0.8
+	}
+
 	// --- Additive / delta layer (hit flinch on upper body + touchdown impact) ---
-	action delta_layer combat_layer
+	action delta_layer melee_layer
 	{
 		on pain c_pain additive c_ref_pain mask upper fadein 0.04 fadeout 0.22 rate 1.3 weight 0.70
 		on land c_land additive c_ref_land            fadein 0.03 fadeout 0.18 rate 1.4 weight 0.40

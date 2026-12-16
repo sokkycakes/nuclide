@@ -22,9 +22,12 @@ remains available. Knife and Blade begin at the cannon muzzle and use their
 own root movement. Each move has fixed damage with no charge multiplier.
 
 Juliet's `damus.animgraph` uses movement-facing locomotion, independent aim,
-upper-body charge and guard, and additive hit and landing reactions. The
-replicated gesture selects the attack after the bank is spent. Dodge and
-Psycho moves sample the gameplay clock over the graph to preserve timing.
+upper-body melee, charge and guard, and additive hit and landing reactions. The
+replicated gesture selects the attack after the bank is spent. Only the dodge replaces
+the full pose. The graph plays ag_strike, ag_knife and ag_blade over the
+Waist subtree. The FTE fallback uses the same subtree and gesture clock.
+Juliet descends using the last part of her own jump and holds the final
+pose until landing. The Vagrant fall loop is unused.
 To append the shared clips to a fresh native IQM, run
 `python3 Tools/retarget_iqm.py --profile damus --src base/models/player/clazy_runner.iqm --dst base/models/player/damus.iqm --out base/models/player/damus.iqm --verify`.
 The profile rotates the bind reference by 90 degrees to align the two rigs.
@@ -70,9 +73,8 @@ regenerates them when installing a new retarget. The IQM stays in-place so trave
 is not applied twice. Native tests compare 30/144 Hz travel, aim rotation, wall
 collision and interruption; the live two-client test also checks forward travel.
 
-The corrected `pd_psycho_knife` and `pd_psycho_blade` clips play on Juliet's whole
-skeleton, not just the torso. First person holsters the gun during the swing;
-there is no new first-person weapon model or Psycho blade effect in this change.
+The original `pd_psycho_knife` and `pd_psycho_blade` sequences still drive
+socket traces and root travel. First person holsters the gun during the swing.
 The current charge, stored charge, attack lock and gesture use existing
 prediction/network fields. No player layout fields were added.
 
@@ -81,7 +83,7 @@ consumption, gun-charge preservation, timing, damage, cache switching and death
 cancellation in native FTE. `Tools/test_juliet_bank.py` covers existing tool
 bank/reload behavior. `Tools/test_juliet_melee_remote.py` starts an isolated server
 and two clients; the owner uses `+hero_melee`, and both owner and observer verify
-the bank and full-body clip. Screenshots are `base/jm_observer_0.png` and `_1.png`.
+the bank and upper-body clip. Screenshots are `base/jm_observer_0.png` and `_1.png`.
 
 Rebuild both `base/progs.dat` and `base/csprogs.dat`, plus their
 `base/maps/ftew_framework.dat`, `ftew_client.dat`, `parallel_framework.dat`, and
@@ -91,7 +93,7 @@ Rebuild both `base/progs.dat` and `base/csprogs.dat`, plus their
 
 The shared animation update used to wrap `anim_top_time` at the source clip's
 unscaled duration. At 0.4x speed, Blade therefore repeated its first 40% every
-0.9 seconds instead of finishing its 2.25-second attack. Active full-body
+0.9 seconds instead of finishing its 2.25-second attack. Active timed
 gestures now retain elapsed real time; `MeleeGestureTime` clamps their sampled
 pose. This also prevents Knife's extended eased recovery from wrapping.
 The native melee test advances both attacks through `UpdatePlayerAnimation`

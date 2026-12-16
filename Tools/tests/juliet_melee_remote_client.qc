@@ -24,9 +24,9 @@ __wrap void CSQC_UpdateView(float w,float h,float focus)
         float advance=dotproduct(target.origin-jmRootStart,forward);
         if(advance<5)error(sprintf("JM_REMOTE FAIL: no forward root travel start=%v pos=%v yaw=%g",jmRootStart,target.origin,target.v_angle[1]));
         print(sprintf("JM_ROOT_TRAVEL: phase=%i observer=%i forward=%g\n",phase,(int)observer,advance));
-        // Test the same full-body skeletal path used by the rendered player.
+        // The replicated melee remains on top of the movement pose.
         target.UpdatePlayerAnimation_Skeletal(0);
-        if(target.frame!=expected)error("JM_REMOTE FAIL: full-body pose not applied");
+        if(!STRING_SET(Juliet_MeleeLayer(target)))error("JM_REMOTE FAIL: missing upper-body layer");
         print(sprintf("JM_REMOTE PASS phase=%i observer=%i anim=%g bank=%g\n",phase,(int)observer,target.frame,target.m_julietStoredCharge));
         localcmd(sprintf("screenshot jm_%s_%i.png\n",observer?"observer":"owner",phase));
         jmCaptured=true;

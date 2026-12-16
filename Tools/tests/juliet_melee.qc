@@ -137,7 +137,24 @@ void JmBegin(void) {
     jmOwner.m_activeWeapon.SetOwner(jmOwner);
     jmVictim=JmPlayer(JmStrikePoint(jmOwner,false,false),"hero_collier");
     setsize(jmVictim,'-1 -1 -1','1 1 1');setorigin(jmVictim,jmVictim.origin);
-    JmExpect(jmOwner.GetDefBool("fullBodyGestures"),"Juliet uses full-body attack gestures");
+    JmExpect(jmOwner.GetDefBool("upperBodyMelee") && !jmOwner.GetDefBool("fullBodyGestures"),"Juliet uses upper-body melee");
+    jmOwner.anim_bottom=frameforname(jmOwner.modelindex,"ag_run");
+    jmOwner.anim_bottom_time=.22;
+    jmOwner.UpdatePlayerAnimation_Skeletal(0);
+    float knee=gettagindex(jmOwner,"KneeL");
+    float hand=gettagindex(jmOwner,"HandR");
+    vector gaitKnee=skel_get_boneabs(jmOwner.skeletonindex,knee);
+    vector gaitHand=skel_get_boneabs(jmOwner.skeletonindex,hand);
+    for(int move=0;move<3;move++) {
+        string clip=move==0?"Attack_Hand_1R":(move==1?"pd_psycho_knife":"pd_psycho_blade");
+        jmOwner.PlayGesture(frameforname(jmOwner.modelindex,clip),-1);
+        jmOwner.anim_top_time=move==2?.55:.2;
+        jmOwner.UpdatePlayerAnimation_Skeletal(0);
+        JmExpect(jmOwner.frame==jmOwner.anim_bottom,"melee keeps the running base");
+        JmExpect(vlen(skel_get_boneabs(jmOwner.skeletonindex,knee)-gaitKnee)<.01,"running knee unchanged");
+        JmExpect(vlen(skel_get_boneabs(jmOwner.skeletonindex,hand)-gaitHand)>1,"melee moves hand independently");
+    }
+    jmOwner.anim_top_delay=0;
     for(int tier=0;tier<2;tier++) {
         ncPlayer striker=JmPlayer('256 0 4096',"hero_juliet");
         setmodel(striker,"models/player/damus.iqm");

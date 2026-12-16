@@ -25,7 +25,13 @@ class JulietRetarget(unittest.TestCase):
     def test_graph_bindings(self):
         graph = (MODELS / 'damus.animgraph').read_text()
         clips = dict(re.findall(r'^\s*clip\s+(\S+)\s+(\S+)', graph, re.M))
-        self.assertEqual(clips['c_melee'], 'Attack_Hand_1R')
+        for trigger, clip in [('strike', 'c_melee'), ('knife', 'c_knife'), ('blade', 'c_blade')]:
+            self.assertEqual(clips[clip], 'ag_' + trigger)
+            self.assertRegex(graph, rf'on\s+{trigger}\s+{clip}\s+mask upper\b')
+        self.assertRegex(graph, r'clip\s+c_air_down\s+ag_fall\s+oneshot')
+        self.assertEqual(DAMUS_GRAPH_CLIPS['ag_fall'], 'a03jumpf.nuanmb.001')
+        fall = list(poses(self.hero, 'ag_fall'))
+        self.assertEqual(fall, list(poses(self.hero, 'ag_jump'))[-len(fall):])
         self.assertFalse(set(clips.values()) - self.hero.amap.keys())
 
     def test_layer_space(self):

@@ -654,10 +654,13 @@ DAMUS_GRAPH_CLIPS = {
     'ag_crouch': 'a05squat.nuanmb',
     'ag_jump': 'a03jumpf.nuanmb.001',
     'ag_rise': 'a03jumpaerialf.nuanmb.001',
-    'ag_fall': 'a04fall.nuanmb',
+    'ag_fall': 'a03jumpf.nuanmb.001',
     'ag_land': 'a05landinglight.nuanmb',
     'ag_charge': 'd00specialnstart.nuanmb',
     'ag_charge_air': 'd00specialairnstart.nuanmb',
+    'ag_strike': 'Attack_Hand_1R',
+    'ag_knife': 'pd_psycho_knife',
+    'ag_blade': 'pd_psycho_blade',
 }
 
 
@@ -947,17 +950,24 @@ def main():
             print(f"  [{idx:2d}] {out_name:28s} nf={len(res['frames']):2d} fps={res['framerate']:.0f}")
 
     if args.profile == 'damus' and not args.clips:
+        # Includes the newly retargeted hand strike as well as the native clips.
+        sources = {clip['name']: clip for clip in all_anims}
         for name, native in DAMUS_GRAPH_CLIPS.items():
             if name in existing_names:
                 continue
-            clip = dst_iqm.amap[native]
+            clip = sources[native]
             start = clip['first_frame']
             end = start + clip['num_frames']
-            all_anims.append(dict(clip, name=name, name_ofs=None, first_frame=len(all_frames)))
+            # Juliet has no standalone native fall. Continue from the apex of
+            # her jump and hold the final pose through the rest of a long drop.
+            if name == 'ag_fall':
+                start += round(0.5 * clip['framerate'])
+            all_anims.append(dict(clip, name=name, name_ofs=None,
+                                  first_frame=len(all_frames), num_frames=end-start))
             for i in range(start, end):
                 frame = damus_layer_pose(dst_iqm, all_frames[i], tables['layer_hip'])
                 all_frames.append(frame)
-                bounds = dst_iqm.bounds[i]
+                bounds = all_bounds[i]
                 if name == 'ag_crouch':
                     # Allow for the fingertips touching the floor in the held squat.
                     t, q, scale = frame[0]

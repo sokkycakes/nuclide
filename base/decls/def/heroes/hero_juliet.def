@@ -7,28 +7,21 @@ entityDef hero_juliet
 	"snd_death"				"Player.JulietDeath"
 
 	"model"					"models/player/damus.iqm"
-	/* Visual size is baked into the IQM (export Scale 4.0). Player ents do not
-	 * network .scale, so modelscale here would not change what clients see. */
+	// Visual size is baked into the IQM. Player scale is not networked.
 
-	/* IQM clip names from a `**` export (all actions except SAP Data).
-	 * Prefer Damus: `.nuanmb.001` when present; walkslow/run/death/charge
-	 * are Damus-native with no .001 duplicate. Crouch still uses Joker squat.
-	 * Names survive adding/removing other clips; indices would shift.
-	 * Do not use empty "" overrides — they break entityDef key pairing and/or
-	 * fall through to activities.decl frameforaction (wrong on IQM). */
+	/* Use the same pelvis alignment for the fallback gait and masked swings. */
 	"animgraph_face_move"	"1"
 	"model_ground_crouch"	"1"
 	"spine"					"Waist"
-	"torsoStart"			"Waist"
-	"torsoEnd"				"Head"
 
-	"act_idle"				"a00wait1.nuanmb.001"
-	"act_walk"				"a01walkslow.nuanmb"
-	"act_run"				"a02run.nuanmb"
-	"act_jump"				"a03jumpf.nuanmb.001"
-	"act_idle_crouch"		"a05squat.nuanmb"
-	"act_walk_crouch"		"a05squat.nuanmb"
-	"act_pain"				"a00wait1.nuanmb.001"
+	"act_idle"				"ag_idle"
+	"act_walk"				"ag_walk"
+	"act_run"				"ag_run"
+	"act_jump"				"ag_jump"
+	"act_idle_crouch"		"ag_crouch"
+	"loopCrouchWalk"		"1"
+	"act_walk_crouch"		"ag_crouch_walk"
+	"act_pain"				"ag_idle"
 	"act_death"				"f01deathpose.nuanmb"
 	"act_charge"			"d00specialnstart.nuanmb"
 	"act_charge_air"		"d00specialairnstart.nuanmb"
@@ -51,7 +44,7 @@ entityDef hero_juliet
 	"hero_melee_weapon_stage1" "hero_juliet_strike_charged"
 	"hero_melee_weapon"		"hero_juliet_psycho_knife"
 	"hero_melee_weapon_stage3" "hero_juliet_psycho_blade"
-	"fullBodyGestures"		"1"
+	"upperBodyMelee"		"1"
 
 	"pm_gravity"			"560"
 }
