@@ -26,8 +26,13 @@ __wrap void CSQC_UpdateView(float w,float h,float focus)
         print(sprintf("JM_ROOT_TRAVEL: phase=%i observer=%i forward=%g\n",phase,(int)observer,advance));
         // The replicated melee remains on top of the movement pose.
         target.UpdatePlayerAnimation_Skeletal(0);
-        if(!STRING_SET(Juliet_MeleeLayer(target)))error("JM_REMOTE FAIL: missing upper-body layer");
-        print(sprintf("JM_REMOTE PASS phase=%i observer=%i anim=%g bank=%g\n",phase,(int)observer,target.frame,target.m_julietStoredCharge));
+        float upper=frameforname(target.modelindex,phase==0?"ag_knife":"ag_blade");
+        if(upper<0 || !target.GetDefBool("upperBodyMelee"))
+            error("JM_REMOTE FAIL: missing upper-body layer");
+        if(!(checkbuiltin(animgraph_active) && animgraph_active(target.skeletonindex))
+            && target.frame!=target.anim_bottom)
+            error("JM_REMOTE FAIL: melee replaced the lower-body pose");
+        print(sprintf("JM_REMOTE PASS phase=%i observer=%i anim=%g bank=%g\n",phase,(int)observer,target.anim_top,target.m_julietStoredCharge));
         localcmd(sprintf("screenshot jm_%s_%i.png\n",observer?"observer":"owner",phase));
         jmCaptured=true;
         if(phase==1)localcmd("in 1 quit\n");
