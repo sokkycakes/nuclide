@@ -313,21 +313,8 @@ HubAvatars_PostDraw(void)
 	/* Sparring Pit banner */
 	Hub_DrawWorldTag([320, 0, 96], "SPARRING PIT", "Walk inside for 1st-Person Hero Practice", [0.74, 0.70, 0.62]);
 
-	/* Compact top-right wireframe status pill */
-	string rname = cvar_string("hub_room_name");
-	if (!STRING_SET(rname)) rname = "Online Hub";
 	string seatedRaw = cvar_string("hub_seated");
 	bool isSeated = STRING_SET(seatedRaw);
-	string pill = Hub_IsLocalSparring()
-		? sprintf("%s  |  SPARRING PIT  |  [TAB] MENU", rname)
-		: (isSeated
-			? sprintf("%s  |  SEATED  |  [F] STAND UP  |  [TAB] MENU", rname)
-			: sprintf("%s  |  [Q/E] ORBIT  |  [TAB] MENU", rname));
-	float pw = Font_StringWidth(pill, false, FONT_SPEC_HINT) + 18.0f;
-	float pillX = floor(g_vidsize[0] - pw - 16.0f);
-	Hub_DrawWireframeBox([pillX, 16], [pw, 24], [0.13, 0.13, 0.14], 0.84f, [0.50, 0.50, 0.52], 0.90f);
-	Font_DrawText_RGBA([pillX + 9.0f, 21], pill, [0.92, 0.92, 0.94], 1.0f, FONT_SPEC_HINT);
-
 	string prompt = "";
 	float tw, px, py;
 	if (isSeated) {
