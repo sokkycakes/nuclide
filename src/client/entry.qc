@@ -561,14 +561,10 @@ CSQC_UpdateView(float w, float h, float focus)
 	if (numclientseats > g_seats.length) {
 		numclientseats = g_seats.length;
 	}
-	/* A selector owned by this adapter must not survive non-arena or
-	 * split-screen view paths that bypass the normal player-seat loop.
-	 * While the selector is open, tolerate brief arena_state replication gaps
-	 * so we don't wipe webcore_arena_snapshot to active:false mid-load. */
-	if (isdemo() || numclientseats != 1.0f
-		|| (STRING_SET(ArenaInfo_String("arena_state")) == false && g_webcoreArenaSelectorOpen == false)) {
+	/* Single-seat HUD data also travels in inactive arena snapshots. */
+	if (isdemo() || numclientseats != 1.0f) {
 		WebCoreArenaUI_Clear();
-	} else if (numclientseats == 1.0f) {
+	} else {
 		WebCoreArenaUI_Publish();
 	}
 

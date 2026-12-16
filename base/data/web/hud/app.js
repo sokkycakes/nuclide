@@ -710,7 +710,7 @@ function drawCenterStatus(layout) {
       ctx.fillStyle = '#0f0'; ctx.fillRect(hx, hy, hs, hs);
     }
   }
-  var showAmmo = HudState.hero !== 'archstiletto' && HudState.hero !== 'archstiletto_boss' && HudState.hero !== 'juliet';
+  var showAmmo = HudState.hero !== 'archstiletto' && HudState.hero !== 'archstiletto_boss';
   if (showAmmo) {
     // primary clip ammo: 04b09 33.3px at (254.5, 228.5)
     var ammoSize = Math.round(33.3 * r.scale);
@@ -718,11 +718,11 @@ function drawCenterStatus(layout) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fff';
-    ctx.fillText(Math.round(HudState.ammoCurrent) + '|', originX + 254.5 * r.scale, originY + 228.5 * r.scale);
+    ctx.fillText(Math.round(HudState.ammoCurrent) + (HudState.hero === 'juliet' ? '%' : '|'), originX + 254.5 * r.scale, originY + 228.5 * r.scale);
     // reserve ammo: 04b09 16px at (283, 224)
     var resSize = Math.round(16 * r.scale);
     ctx.font = resSize + 'px "04b09"';
-    ctx.fillText(Math.round(HudState.ammoMax), originX + 283 * r.scale, originY + 224 * r.scale);
+    if (HudState.hero !== 'juliet') ctx.fillText(Math.round(HudState.ammoMax), originX + 283 * r.scale, originY + 224 * r.scale);
   }
   if (HudState.hero === 'collier') {
     var pipImg = AssetLoader.images.abilityPip;
@@ -754,7 +754,7 @@ function drawCenterStatus(layout) {
     var tracksCooldown = HudState.hero === 'vagrant' || HudState.hero === 'archstiletto' || HudState.hero === 'archstiletto_boss';
     var coolingDown = tracksCooldown && HudState.abilityCooldown > 0;
     // Juliet's node shows her banked charge: grayed out while nothing is stored.
-    var julietStored = HudState.hero === 'juliet' ? Math.round(HudState.abilityStored * 100) : -1;
+    var julietStored = HudState.hero === 'juliet' ? Math.floor(HudState.abilityStored * 100) : -1;
     ctx.save();
     // Match Collier's available/spent pip transparency.
     if (tracksCooldown) ctx.globalAlpha = 0.34 * (coolingDown ? 0.2 : 0.7);
@@ -770,7 +770,7 @@ function drawCenterStatus(layout) {
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = julietStored > 0 ? '#fff' : 'rgba(255,255,255,0.25)';
-      ctx.fillText(String(julietStored), originX + 120 * r.scale, originY + 235.2 * r.scale);
+      ctx.fillText(julietStored + '%', originX + 120 * r.scale, originY + 235.2 * r.scale);
     }
   }
   if (HudState.reloadSeconds > 0) {
@@ -1081,7 +1081,7 @@ function render() {
       hpShakeFlashRed, hpShakeTimer > 0, HudState.healthVisualState === 'low' ? hpLowPulse : -1,
       HudState.hero, HudState.ammoCurrent, HudState.ammoMax,
       HudState.abilityCharges, HudState.abilityChargeMax, HudState.abilityCooldown, HudState.reloadSeconds.toFixed(1),
-      Math.round(HudState.abilityStored * 100)],
+      Math.floor(HudState.abilityStored * 100)],
     function () { drawCenterStatus(HUD_LAYOUT.centerStatus); });
   drawHudLayer('crosshair', layoutBounds('crosshair', 4 + 50 * Math.max(0, HudSettings.crosshairScale - 1)),
     [], function () { drawCrosshair(HUD_LAYOUT.crosshair); });
@@ -1182,6 +1182,8 @@ function applyArenaHudData(arena) {
     if (typeof arena.local.abilityCooldown === 'number') {
       HudState.abilityCooldown = Math.max(0, arena.local.abilityCooldown);
     }
+    if (HudState.hero === 'juliet' && typeof arena.local.shotPercent === 'number')
+      HudState.ammoCurrent = arena.local.shotPercent;
     HudState.abilityStored = Math.max(0, Math.min(1, Number(arena.local.abilityStored) || 0));
   }
   // The native plugin exposes getarena, not arbitrary cvar reads.

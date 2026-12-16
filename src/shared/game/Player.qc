@@ -3395,7 +3395,10 @@ ncPlayer::EvaluateEntity(void)
 	/* Use the same cooldown gates as the signature tool actions. */
 	hudStatAbilityCooldown = 0;
 	string hudTool = GetDefString("hero_tool");
-	if (hudTool == "warpknife") {
+	if (hudTool == "juliet") {
+		hudStatClip = Juliet_ChargePercent(m_julietChargeLevel);
+		hudStatCharges = Juliet_StoredStage(m_julietStoredCharge);
+	} else if (hudTool == "warpknife") {
 		float warpReady = m_heroWarpNextTime;
 		if (!m_heroWarpKnife || wasfreed(m_heroWarpKnife)
 			|| ((ncProjectile)m_heroWarpKnife).removed) {

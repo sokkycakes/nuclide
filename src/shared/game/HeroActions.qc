@@ -1384,6 +1384,22 @@ HeroActions_RequestSlot(entity player, int slot, string context)
 #endif
 }
 
+/* Use the same thresholds for banked melee and native ability pips. */
+int
+Juliet_StoredStage(float charge)
+{
+	if (charge >= 0.85f) return 3i;
+	if (charge >= 0.55f) return 2i;
+	if (charge >= 0.25f) return 1i;
+	return 0i;
+}
+
+int
+Juliet_ChargePercent(float charge)
+{
+	return (int)floor(bound(0, charge, 1) * 100);
+}
+
 #ifdef CLIENT
 void
 HeroActions_PublishHud(entity player)
@@ -1400,8 +1416,14 @@ HeroActions_PublishHud(entity player)
 	/* Horizontal Quake units/sec (same scale as classic speedometers). */
 	speed = floor(sqrt(pl.velocity[0] * pl.velocity[0] + pl.velocity[1] * pl.velocity[1]));
 	cvar_set("webcore_hud_speed", itos(speed));
-	cvar_set("webcore_hud_charges", itos(pl.m_stilettoGrappleCharges));
-	if (pl.m_activeWeapon && pl.m_activeWeapon._isWeapon) {
+	bool juliet = pl.declclass == "hero_juliet";
+	cvar_set("webcore_hud_charges", itos(juliet ? Juliet_StoredStage(pl.m_julietStoredCharge) : pl.m_stilettoGrappleCharges));
+	/* Juliet uses the ammo readout for charge. Native HUDs without an
+	 * ability percentage show the bank in the smaller reserve slot. */
+	if (juliet) {
+		cvar_set("webcore_hud_clip", itos(Juliet_ChargePercent(pl.m_julietChargeLevel)));
+		cvar_set("webcore_hud_ammo_max", itos(Juliet_ChargePercent(pl.m_julietStoredCharge)));
+	} else if (pl.m_activeWeapon && pl.m_activeWeapon._isWeapon) {
 		cvar_set("webcore_hud_clip", itos(pl.m_activeWeapon.GetClip()));
 		cvar_set("webcore_hud_ammo_max", itos(pl.m_activeWeapon.GetClipSize()));
 	} else {

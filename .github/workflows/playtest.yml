@@ -134,6 +134,12 @@ jobs:
           CXX: g++-13
         run: Tools/playtest-launcher/tools/build_bulwark.sh .bulwark-src bulwark
 
+      - name: Match the Linux Panorama ammo display to the Stiletto HUD
+        # Always start from the engine checkout, even when reusing a published binary.
+        run: |
+          git -C .bulwark-src apply --unidiff-zero ../Tools/playtest-launcher/games/stiletto/hud.patch
+          cp .bulwark-src/data/panorama/scripts/web/hud.js bulwark/data/panorama/scripts/web/
+
       - name: Take the progs compiled from source
         # compiled by the progs job above (see its comment for why)
         uses: actions/download-artifact@v4

@@ -166,6 +166,25 @@ WebCoreArena_HudPlayerJSON(int side, string playerName)
 	return (result);
 }
 
+static string
+WebCoreArena_AppendHud(string snapshot)
+{
+	/* The menu hero is a queued choice. HUD layout must follow the replicated
+	 * spawned class, including the forced Archstiletto boss class. Omit this
+	 * field during entity gaps so partial snapshots preserve the current HUD. */
+	ncPlayer hudPlayer = (ncPlayer)findfloat(world, ::entnum, player_localnum + 1);
+	if (hudPlayer && hudPlayer._isPlayer && STRING_SET(hudPlayer.declclass)) {
+		snapshot = strcat(snapshot, ",\"spawnedHero\":", WebCoreArena_JSONString(hudPlayer.declclass));
+		snapshot = strcat(snapshot, ",\"abilityCooldown\":", ftos(max(0, getstatf(STAT_USER + 4))));
+		/* Native pushes can arrive outside the gethud query window. */
+		if (hudPlayer.declclass == "hero_juliet") {
+			snapshot = strcat(snapshot, ",\"shotPercent\":", itos(Juliet_ChargePercent(hudPlayer.m_julietChargeLevel)),
+				",\"abilityStored\":", ftos(hudPlayer.m_julietStoredCharge));
+		}
+	}
+	return snapshot;
+}
+
 static void
 WebCoreArenaUI_PublishNow(void)
 {
@@ -180,13 +199,26 @@ WebCoreArenaUI_PublishNow(void)
 	bool joining;
 	bool needsHero;
 
-	if (numclientseats != 1.0f || !STRING_SET(ArenaInfo_String("arena_state"))) {
+	if (numclientseats != 1.0f) {
 		/* Don't close a menu that is mid-open on a one-frame availability blip. */
 		WebCoreArenaUI_SetInactive();
 		return;
 	}
 
 	arenaState = ArenaInfo_String("arena_state");
+	if (!STRING_SET(arenaState)) {
+		/* The personal HUD also runs in practice and Hub sparring. */
+		if (g_webcoreArenaSelectorOpen)
+			return;
+		g_webcoreArenaChoosingHero = false;
+		snapshot = strcat(WebCoreArena_AppendHud("{\"active\":false,\"local\":{\"state\":0"), "}}");
+		if (snapshot != g_webcoreArenaSnapshot) {
+			g_webcoreArenaSnapshot = snapshot;
+			cvar_set("webcore_arena_snapshot", snapshot);
+			cvar_set("webcore_arena_hero_ids", "");
+		}
+		return;
+	}
 	/* Userinfo survives visibility gaps while moving between arenas. The viewed
 	 * entity may be a chase target; menu actions always belong to our own seat. */
 	localHero = getplayerkeyvalue(player_localnum, "*hero");
@@ -275,16 +307,7 @@ WebCoreArenaUI_PublishNow(void)
 		WebCoreArena_HudPlayerJSON(2i, ArenaViewInfo_String("arena_name2")), "]");
 	snapshot = strcat(snapshot, ",\"local\":{\"state\":", ftos(localArenaState),
 		",\"hero\":", WebCoreArena_JSONString(localHero));
-	/* The menu hero is a queued choice. HUD layout must follow the replicated
-	 * spawned class, including the forced Archstiletto boss class. Omit this
-	 * field during entity gaps so partial snapshots preserve the current HUD. */
-	ncPlayer hudPlayer = (ncPlayer)findfloat(world, ::entnum, player_localnum + 1);
-	if (hudPlayer && hudPlayer._isPlayer && STRING_SET(hudPlayer.declclass)) {
-		snapshot = strcat(snapshot, ",\"spawnedHero\":", WebCoreArena_JSONString(hudPlayer.declclass));
-		snapshot = strcat(snapshot, ",\"abilityCooldown\":", ftos(max(0, getstatf(STAT_USER + 4))));
-		/* Juliet's banked gun charge (0..1), networked on the player itself. */
-		snapshot = strcat(snapshot, ",\"abilityStored\":", ftos(max(0, hudPlayer.m_julietStoredCharge)));
-	}
+	snapshot = WebCoreArena_AppendHud(snapshot);
 	snapshot = strcat(snapshot, ",\"frozen\":", getplayerkeyfloat(player_localnum, "*ft_frozen") ? "true" : "false");
 	snapshot = strcat(snapshot, ",\"thawPercent\":", ftos(getplayerkeyfloat(player_localnum, "*ft_thaw")));
 	snapshot = strcat(snapshot, ",\"needsHero\":", needsHero ? "true" : "false",

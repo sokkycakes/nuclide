@@ -1,0 +1,16 @@
+--- a/data/panorama/scripts/web/hud.js
++++ b/data/panorama/scripts/web/hud.js
+@@ -324 +324 @@
+-		var hideAmmo = s.hero === 'archstiletto' || s.hero === 'archstiletto_boss' || s.hero === 'juliet';
++		var hideAmmo = s.hero === 'archstiletto' || s.hero === 'archstiletto_boss';
+@@ -329,2 +329,2 @@
+-		setText('Clip', Math.round(s.ammoCurrent) + '|');
+-		setText('Reserve', String(Math.round(s.ammoMax)));
++		setText('Clip', Math.round(s.ammoCurrent) + (s.hero === 'juliet' ? '%' : '|'));
++		setText('Reserve', s.hero === 'juliet' ? '' : String(Math.round(s.ammoMax)));
+@@ -336 +336 @@
+-		var julietPct = s.hero === 'juliet' ? Math.round(s.abilityStored * 100) : -1;
++		var julietPct = s.hero === 'juliet' ? Math.floor(s.abilityStored * 100) : -1;
+@@ -343 +343 @@
+-			setText('JulietStored', String(julietPct));
++			setText('JulietStored', julietPct + '%');

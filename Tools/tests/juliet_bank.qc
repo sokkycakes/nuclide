@@ -32,6 +32,10 @@ void BankChecks(void) {
     SetMove(pl, '0 0 0');
     BankExpect(pl.GetDefString("hero_tool") == "juliet", "hero_juliet routes the ability to her tool");
 
+    BankExpect(Juliet_ChargePercent(0) == 0 && Juliet_ChargePercent(0.999) == 99
+        && Juliet_ChargePercent(1) == 100, "only a full shot displays 100 percent");
+    BankExpect(Juliet_StoredStage(0) == 0 && Juliet_StoredStage(.25) == 1
+        && Juliet_StoredStage(.55) == 2 && Juliet_StoredStage(.85) == 3, "ability pips match the bank tiers");
     /* ---- Bank ---- */
     pl.m_julietCharging = 1;
     pl.m_julietChargeLevel = 0.6;

@@ -1,6 +1,7 @@
-"""Build a positional mono charge loop with an FTE cue at 1.85 seconds."""
+"""Build the positional charge loop and full-charge chime."""
 from pathlib import Path
 import io
+import math
 import struct
 import wave
 from array import array
@@ -47,3 +48,23 @@ with wave.open(str(OUTPUT), 'rb') as output:
     assert output.readframes(params.nframes) == data
 assert struct.unpack_from('<I', result, len(result) - 4)[0] == 59211
 print(f'{OUTPUT}: mono forward loop {loop_start / params.framerate:.6f}s to {params.nframes / params.framerate:.6f}s')
+
+# A rising fifth signals full charge over the sustained cannon loop.
+rate = 44100
+frames = array('h')
+for i in range(int(rate * 0.42)):
+    t = i / rate
+    sample = 0.0
+    for start, frequency in ((0, 880), (0.075, 1320)):
+        age = t - start
+        if age < 0:
+            continue
+        phase = math.tau * frequency * age
+        envelope = min(1, age / 0.004) * math.exp(-age * 12)
+        sample += envelope * (math.sin(phase) + 0.2 * math.sin(2 * phase))
+    frames.append(round(15500 * sample * min(1, (0.42 - t) / 0.03)))
+if sys.byteorder != 'little':
+    frames.byteswap()
+with wave.open(str(SOURCE.with_name('juliet_charge_max.wav')), 'wb') as chime:
+    chime.setparams((1, 2, rate, 0, 'NONE', 'not compressed'))
+    chime.writeframes(frames.tobytes())

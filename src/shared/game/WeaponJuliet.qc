@@ -40,11 +40,12 @@ string
 Juliet_MeleeDef(entity player)
 {
 	ncPlayer pl = (ncPlayer)player;
-	if (pl.m_julietStoredCharge >= 0.85f)
+	int stage = Juliet_StoredStage(pl.m_julietStoredCharge);
+	if (stage == 3i)
 		return pl.GetDefString("hero_melee_weapon_stage3");
-	if (pl.m_julietStoredCharge >= 0.55f)
+	if (stage == 2i)
 		return pl.GetDefString("hero_melee_weapon");
-	if (pl.m_julietStoredCharge >= JULIET_BANK_MIN)
+	if (stage == 1i)
 		return pl.GetDefString("hero_melee_weapon_stage1");
 	return pl.GetDefString("hero_melee_weapon_unarmed");
 }
