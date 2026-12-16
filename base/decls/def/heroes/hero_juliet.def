@@ -16,6 +16,12 @@ entityDef hero_juliet
 	 * Names survive adding/removing other clips; indices would shift.
 	 * Do not use empty "" overrides — they break entityDef key pairing and/or
 	 * fall through to activities.decl frameforaction (wrong on IQM). */
+	"animgraph_face_move"	"1"
+	"model_ground_crouch"	"1"
+	"spine"					"Waist"
+	"torsoStart"			"Waist"
+	"torsoEnd"				"Head"
+
 	"act_idle"				"a00wait1.nuanmb.001"
 	"act_walk"				"a01walkslow.nuanmb"
 	"act_run"				"a02run.nuanmb"
@@ -41,6 +47,8 @@ entityDef hero_juliet
 	"stiletto_double_jump_height"	"300"
 
 	"hero_tool"				"juliet"
+	"hero_melee_weapon_unarmed" "hero_juliet_strike"
+	"hero_melee_weapon_stage1" "hero_juliet_strike_charged"
 	"hero_melee_weapon"		"hero_juliet_psycho_knife"
 	"hero_melee_weapon_stage3" "hero_juliet_psycho_blade"
 	"fullBodyGestures"		"1"

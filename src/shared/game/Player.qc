@@ -853,8 +853,7 @@ ncPlayer::UpdatePlayerAnimation(float timelength)
 		}
 	}
 
-	/* Juliet charge is QC, not Event_FireWeapon â€” full-body IQM has no torso
-	 * gesture path, so override gait while charging. Air clip in air; ground
+	/* Keep the native charge pose for fallback rendering. Air clip in air; ground
 	 * clip on ground. Landing snaps to the ground clip's last frame. */
 	if (m_julietCharging) {
 		float chargeAct;
@@ -1040,6 +1039,9 @@ ncPlayer::MeleeGestureSpeed(float gestureAnim)
 	if (GetDefString("hero_tool") == "juliet" && frameforname(modelindex, "pd_psycho_blade") == gestureAnim) {
 		weaponDef = GetDefString("hero_melee_weapon_stage3");
 		clip = EntityDef_GetKeyValue(weaponDef, "act_attack");
+	} else if (GetDefString("hero_tool") == "juliet" && frameforname(modelindex, "Attack_Hand_1R") == gestureAnim) {
+		weaponDef = GetDefString("hero_melee_weapon_unarmed");
+		clip = EntityDef_GetKeyValue(weaponDef, "act_attack");
 	}
 	if (!STRING_SET(clip) || frameforname(modelindex, clip) != gestureAnim)
 		return clock;
@@ -1161,7 +1163,14 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	 * direction while moving and layer torso/head/throw aim twist toward camera. */
 	bool faceMove = GetDefBool("animgraph_face_move");
 	float yawDelta = AG_WrapAngle180(lookYaw - m_agBodyYaw);
-	if (health > 0) {
+	bool juliet = GetDefString("hero_tool") == "juliet";
+	bool strike = juliet && anim_top_delay > 0 && anim_top == frameforname(modelindex, "Attack_Hand_1R");
+	bool psycho = juliet && anim_top_delay > 0 && (anim_top == frameforname(modelindex, "pd_psycho_knife")
+		|| anim_top == frameforname(modelindex, "pd_psycho_blade"));
+	if (health > 0 && (strike || psycho || (juliet && m_julietDashRecovery > 0))) {
+		m_agBodyYaw = lookYaw;
+		yawDelta = 0;
+	} else if (health > 0) {
 		if (faceMove) {
 			if (onWall) {
 				float targetYaw = lookYaw;
@@ -1262,7 +1271,7 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	}
 
 	bool sprinting = ((IsSprinting() && CanSprint() && horizSpeed > 290.0f) || horizSpeed > 330.0f);
-	float aimPitch = bound(-1.0f, lookPitch / 85.0f, 1.0f);
+	float aimPitch = strike ? 0.0f : bound(-1.0f, lookPitch / 85.0f, 1.0f);
 	float aimYaw = bound(-1.0f, yawDelta / 85.0f, 1.0f);
 	if (faceMove) {
 		if (horizSpeed > 15.0f || !onGround) {
@@ -1293,6 +1302,8 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	animgraph_setparam(skeletonindex, "wall_side", wallSide);
 	animgraph_setparam(skeletonindex, "air_stall", (m_stilettoAirStallTime > 0.0f) ? 1.0f : 0.0f);
 	animgraph_setparam(skeletonindex, "dead", (health <= 0) ? 1.0f : 0.0f);
+	if (juliet)
+		animgraph_setparam(skeletonindex, "charging", (health > 0 && m_julietCharging) ? 1.0f : 0.0f);
 
 	if (m_agInit) {
 		if (!onGround && m_agPrevOnGround && velocity[2] > 50.0f) {
@@ -1376,7 +1387,11 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 		}
 
 		bool meleeFired = (m_heroMeleeHolster > m_agPrevMeleeHolster + 0.01f);
-		if (meleeFired) {
+		if (juliet && (strike || psycho || meleeFired)) {
+			/* A bank is spent before render. Identify the swing by its replicated clip. */
+			if (strike && (m_agPrevTopDelay <= 0 || anim_top != m_agPrevTop || anim_top_time < m_agPrevTopTime - 0.01f))
+				animgraph_trigger(skeletonindex, "melee");
+		} else if (meleeFired) {
 			animgraph_trigger(skeletonindex, "melee");
 		} else if (anim_top_delay > 0.0f
 		    && (anim_top_delay > m_agPrevTopDelay + 0.01f
@@ -1409,6 +1424,14 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	m_agPrevAirStallTime = m_stilettoAirStallTime;
 
 	animgraph_update(skeletonindex, dt);
+
+	/* Preserve exact socket timing, eased recovery and dodge poses.
+	 * Keep locomotion advancing underneath so it resumes at the current state. */
+	if (juliet && health > 0 && (psycho || m_julietDashRecovery > 0)) {
+		frame = psycho ? anim_top : anim_bottom;
+		frame1time = psycho ? MeleeGestureTime(anim_top, anim_top_time) : anim_bottom_time;
+		skel_build(skeletonindex, this, modelindex, 0, 0, 0, 1);
+	}
 }
 
 #include "PlayerPoseBlend.qc"

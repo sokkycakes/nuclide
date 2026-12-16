@@ -1,19 +1,45 @@
 ---
-title: Juliet offloaded charge powers Psycho Knife and Psycho Blade
+title: Juliet melee and stored charge tiers
 date: 2026-10-03
 category: gameplay
 tags: [juliet, melee, phantom-dust, animation]
 ---
 
-Juliet's melee button spends her stored/offloaded charge. The tool button keeps
-its bank/grounded-neutral quick-reload behavior. Charge still in the gun cannot
-power melee; a separate ongoing gun charge pauses without losing its level.
+Juliet can always use melee when free to attack. An accepted swing spends
+the offloaded bank, even on a miss. Gun charge pauses and keeps its level.
+The tool button still banks charge or quick-reloads from grounded neutral.
 
-| Stored charge | Move | Damage | Active window | Recovery |
-| --- | --- | --- | --- | --- |
-| Below 55% | None; retain bank | — | — | — |
-| Stage 2: 55% to below 85% | Psycho Knife | 2 | 0.200–0.400 s | 0.717 s |
-| Stage 3: 85% and above | Psycho Blade | 3 | 0.500–0.792 s | 1.125 s |
+| Stored charge | Move | Damage | Active window | Recovery | Sweep length |
+| --- | --- | --- | --- | --- | --- |
+| Below 25% | Cannon Strike | 1 | 0.167–0.250 s | 0.600 s | 18 |
+| 25% to below 55% | Extended Cannon Strike | 1 | 0.167–0.317 s | 0.600 s | 36 |
+| 55% to below 85% | Psycho Knife | 2 | 0.200–0.400 s | 0.717 s | 48 |
+| 85% and above | Psycho Blade | 3 | 0.500–0.792 s | 1.125 s | 64 |
+
+Cannon Strike uses Clazy's right-hand attack (`Attack_Hand_1R`) at double
+speed. The sweep starts at HandR and extends along the forearm. Movement
+remains available. Knife and Blade begin at the cannon muzzle and use their
+own root movement. Each move has fixed damage with no charge multiplier.
+
+Juliet's `damus.animgraph` uses movement-facing locomotion, independent aim,
+upper-body charge and guard, and additive hit and landing reactions. The
+replicated gesture selects the attack after the bank is spent. Dodge and
+Psycho moves sample the gameplay clock over the graph to preserve timing.
+To append the shared clips to a fresh native IQM, run
+`python3 Tools/retarget_iqm.py --profile damus --src base/models/player/clazy_runner.iqm --dst base/models/player/damus.iqm --out base/models/player/damus.iqm --verify`.
+The profile rotates the bind reference by 90 degrees to align the two rigs.
+Use a fresh native export when changing the retarget settings because the
+tool skips existing clip names. The original 38 sequences keep their indices.
+
+The graph's `ag_*` clips share a pelvis orientation. Hip rotation is baked
+into Waist and LegC so swapping the upper body preserves the charge pose
+while the feet follow locomotion. Crouch walking is blended before foot
+placement. The slide raises the right shoulder to clear the longer cannon.
+Cannon Strike fades back to locomotion after the active window, before the
+source clip's second weight shift. Its gameplay recovery stays at 0.6 s.
+
+Run `python3 Tools/test_juliet_retarget.py` to check graph bindings, layer
+alignment, limb directions against the Clazy source and ground contacts.
 
 Blade plays at 0.8x speed, including its root travel and impact timing. Knife
 eases its final 0.2 seconds of source motion over
@@ -75,7 +101,7 @@ the existing combat and root-motion checks.
 
 ## Animated sword and cannon hit volumes (2026-10-04)
 
-Both moves sweep a 48-unit sword segment with 4-unit hull half-extents, starting
+Knife and Blade sweep 48- and 64-unit sword segments respectively with 4-unit hull half-extents, starting
 18 units past HandR along ArmR -> HandR, matching the world cannon muzzle.
 The cannon sour segment runs from ArmR to that muzzle with 7-unit half-extents.
 Sword damage stays 2/3 for Knife/Blade; cannon damage is 1 with half push.

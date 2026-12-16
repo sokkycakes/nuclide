@@ -647,7 +647,7 @@ HeroActions_EnsureMeleeWeapon(entity player)
 #ifdef SERVER
 	meleeDef = pl.GetDefString("hero_tool") == "juliet"
 		? Juliet_MeleeDef(pl) : pl.GetDefString("hero_melee_weapon");
-	/* An empty bank does not destroy a weapon whose delayed hit is pending. */
+	/* Keep the pending swing alive after spending the bank changes meleeDef. */
 	if (!STRING_SET(meleeDef)) return;
 	if (pl.m_heroMeleeWeapon && !wasfreed(pl.m_heroMeleeWeapon)) {
 		if (pl.m_heroMeleeWeapon.declclass == meleeDef || pl.m_heroMeleeHolster > 0.0f) return;

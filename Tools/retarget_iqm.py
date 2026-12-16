@@ -524,6 +524,11 @@ PROFILES = {
     },
 }
 
+# Juliet shares Joker's limb hierarchy, but her bind pose faces -Y.
+PROFILES['damus'] = dict(PROFILES['joker'], rest_anim='a00wait1.nuanmb.001',
+                         keep_bind=PROFILES['joker']['keep_bind'] + ['HaveL', 'HaveR'],
+                         bind_yaw=90.0)
+
 DEFAULT_VAGRANT_CLIPS = [
     # Throw / Combat / Ready
     'WpAttack_Hand_1R',
@@ -566,6 +571,13 @@ DEFAULT_VAGRANT_CLIPS = [
 def build_retarget_tables(src_iqm, dst_iqm, profile):
     src_bind_wp, src_bind_wq, _ = src_iqm.fk(src_iqm.bind_local())
     dst_bind_wp, dst_bind_wq, _ = dst_iqm.fk(dst_iqm.bind_local())
+
+    # Align the reference axes only. Keep the mesh and native clips untouched.
+    if profile.get('bind_yaw'):
+        half = math.radians(profile['bind_yaw']) / 2
+        yaw = (0, 0, math.sin(half), math.cos(half))
+        dst_bind_wp = [qrot(yaw, p) for p in dst_bind_wp]
+        dst_bind_wq = [qmul(yaw, q) for q in dst_bind_wq]
 
     src_pelvis_i = src_iqm.jmap[profile['src_pelvis']]
     dst_pelvis_i = dst_iqm.jmap[profile['dst_pelvis']]
@@ -626,12 +638,110 @@ def build_retarget_tables(src_iqm, dst_iqm, profile):
         'src_pelvis_bind_wp': src_bind_wp[src_pelvis_i],
         'dst_bind_local': dst_iqm.bind_local(),
         'hip_scale': hip_scale,
+        'contacts': damus_contacts(dst_iqm) if profile is PROFILES['damus'] else None,
+        'layer_hip': dst_bind_wq[dst_pelvis_i] if profile is PROFILES['damus'] else None,
         'mappings': mappings,
         'base_trs': base_trs,
     }
 
 
+# Only graph clips that participate in masked blending need a common pelvis.
+# Keep the original sequences and indices for fallback rendering and gameplay.
+DAMUS_GRAPH_CLIPS = {
+    'ag_idle': 'a00wait1.nuanmb.001',
+    'ag_walk': 'a01walkslow.nuanmb',
+    'ag_run': 'a02run.nuanmb',
+    'ag_crouch': 'a05squat.nuanmb',
+    'ag_jump': 'a03jumpf.nuanmb.001',
+    'ag_rise': 'a03jumpaerialf.nuanmb.001',
+    'ag_fall': 'a04fall.nuanmb',
+    'ag_land': 'a05landinglight.nuanmb',
+    'ag_charge': 'd00specialnstart.nuanmb',
+    'ag_charge_air': 'd00specialairnstart.nuanmb',
+}
+
+
+def damus_layer_pose(model, frame, hip_rotation):
+    """Bake hip swing into both child branches so a Waist mask is aim-stable."""
+    jm = model.jmap
+    hip = jm['Hip']
+    _, rot, _ = model.fk(frame)
+    result = list(frame)
+    parent = model.joints[hip]['parent']
+    t, q, s = frame[hip]
+    local = qmul(qconj(rot[parent]), hip_rotation)
+    result[hip] = t, qhemi(local, q), s
+    delta = qmul(qconj(hip_rotation), rot[hip])
+    for bone in ('Waist', 'LegC'):
+        i = jm[bone]
+        t, q, s = frame[i]
+        result[i] = qrot(delta, t), qhemi(qmul(delta, q), q), s
+    return result
+
+
+def damus_contacts(model):
+    """Bind-space contact samples for Juliet's IQM float positions and byte weights."""
+    arrays = {}
+    for i in range(model.num_va):
+        kind, _, fmt, size, offset = struct.unpack_from('<5I', model.data, model.ofs_va + 20*i)
+        if kind in (0, 4, 5):
+            layout = {0: (7, 3, '<3f'), 4: (1, 4, '<4B'), 5: (1, 4, '<4B')}[kind]
+            if (fmt, size) != layout[:2]:
+                raise ValueError('Unexpected Damus vertex format')
+            arrays[kind] = struct.iter_unpack(layout[2], model.data[offset:offset+model.num_v*struct.calcsize(layout[2])])
+    pos, rot, _ = model.fk(model.bind_local())
+    samples = []
+    for v, joints, weights in zip(arrays[0], arrays[4], arrays[5]):
+        if not model.joints[joints[0]]['name'].startswith(('Toe', 'Foot', 'Knee', 'Leg', 'Hip')):
+            continue
+        samples.append([(j, w/255, qrot(qconj(rot[j]), vsub(v, pos[j])))
+                        for j, w in zip(joints, weights) if w])
+    return samples
+
+
+def damus_ground(model, frame, samples):
+    """Place the lowest skinned leg or foot at standing mins, before render crouch lift."""
+    pos, rot, _ = model.fk(frame)
+    up = [qrot(qconj(q), (0, 0, 1)) for q in rot]
+    floor = min(sum(w * (pos[j][2] + vdot(up[j], v)) for j, w, v in sample)
+                for sample in samples)
+    t, q, s = frame[0]
+    frame[0] = vadd(t, (0, 0, -36 - floor)), q, s
+
+
+def damus_crouch_walk(frame, crouch):
+    # Bake the crouch blend before solving foot contact. Blending grounded
+    # endpoints at runtime otherwise puts the toes through the floor.
+    for i, ((t, q, s), (ct, cq, _)) in enumerate(zip(frame, crouch)):
+        weight = 0.52
+        t = vadd(vscale(t, 1-weight), vscale(ct, weight))
+        q = qnorm(tuple(a*(1-weight)+b*weight for a,b in zip(q, qhemi(cq, q))))
+        frame[i] = t, q, s
+
+
+def damus_slide_pose(model, frame):
+    """Raise the swinging arm about its shoulder to clear the ground."""
+    pos, rot, _ = model.fk(frame)
+    shoulder, arm, hand = (model.jmap[k] for k in ('ShoulderR', 'ArmR', 'HandR'))
+    # The rigid barrel extends 30 units from the elbow, with a 6-unit radius.
+    muzzle = vadd(pos[arm], vscale(vnorm(vsub(pos[hand], pos[arm])), 30))
+    reach = vsub(muzzle, pos[shoulder])
+    clearance = -36 + 6 - pos[shoulder][2]
+    if reach[2] >= clearance:
+        return
+    length = vlen(reach)
+    angle = math.asin(clearance / length) - math.asin(reach[2] / length)
+    axis = vnorm(vcross(reach, (0, 0, 1)))
+    correction = (*vscale(axis, math.sin(angle/2)), math.cos(angle/2))
+    parent = model.joints[shoulder]['parent']
+    t, q, s = frame[shoulder]
+    frame[shoulder] = t, qhemi(qmul(qconj(rot[parent]), qmul(correction, rot[shoulder])), q), s
+
+
 def retarget_clip(src_iqm, dst_iqm, tables, clip_name, existing_ref_quats):
+    crouch_walk = tables['layer_hip'] and clip_name == 'ag_crouch_walk'
+    if crouch_walk:
+        clip_name = 'Mvm_Walk_Front'
     if clip_name not in src_iqm.amap:
         raise KeyError(f"Clip '{clip_name}' not found in source IQM")
     anim = src_iqm.amap[clip_name]
@@ -652,6 +762,11 @@ def retarget_clip(src_iqm, dst_iqm, tables, clip_name, existing_ref_quats):
     pelvis_parent_wq = base_wq[dst_pelvis_parent] if dst_pelvis_parent >= 0 else (0.0, 0.0, 0.0, 1.0)
     pelvis_parent_wq_inv = qconj(pelvis_parent_wq)
     pelvis_parent_ws = base_ws[dst_pelvis_parent] if dst_pelvis_parent >= 0 else (1.0, 1.0, 1.0)
+
+    if crouch_walk:
+        squat = dst_iqm.amap['a05squat.nuanmb']
+        ref = dst_iqm.decode_frame(squat['first_frame'] + round(0.15 * squat['framerate']))
+        crouch = damus_layer_pose(dst_iqm, ref, tables['layer_hip'])
 
     # Check if clip has horizontal pelvis translation drift (zero mean X/Y only
     # if desired; Clazy in-place clips already keep pelvis X/Y near bind).
@@ -708,6 +823,19 @@ def retarget_clip(src_iqm, dst_iqm, tables, clip_name, existing_ref_quats):
                 t, q, s = dst_trs[ji]
                 dst_trs[ji] = (t, qhemi(q, existing_ref_quats[ji]), s)
 
+        if tables['layer_hip']:
+            if clip_name.startswith('Esc_Slide_'):
+                damus_ground(dst_iqm, dst_trs, tables['contacts'])
+                damus_slide_pose(dst_iqm, dst_trs)
+            elif clip_name == 'Attack_Hand_1R':
+                damus_ground(dst_iqm, dst_trs, tables['contacts'])
+            elif clip_name.startswith('Mvm_Walk_') or clip_name in ('Attack_Hand_Ready', 'Dam_Stand_Stumble'):
+                dst_trs = damus_layer_pose(dst_iqm, dst_trs, tables['layer_hip'])
+                if crouch_walk:
+                    damus_crouch_walk(dst_trs, crouch)
+                if clip_name.startswith('Mvm_Walk_'):
+                    damus_ground(dst_iqm, dst_trs, tables['contacts'])
+
         # Compute generous frame bounds from FK joint positions
         fwp, _, _ = dst_iqm.fk(dst_trs)
         minx = min(p[0] for p in fwp) - 14.0
@@ -724,7 +852,7 @@ def retarget_clip(src_iqm, dst_iqm, tables, clip_name, existing_ref_quats):
         frames_out.append(dst_trs)
 
     return {
-        'name': clip_name,
+        'name': 'ag_crouch_walk' if crouch_walk else clip_name,
         'framerate': anim['framerate'],
         'flags': anim['flags'],
         'frames': frames_out,
@@ -750,6 +878,10 @@ def main():
             profile = json.load(f)
 
     clips = args.clips if args.clips else DEFAULT_VAGRANT_CLIPS
+
+    if args.profile == 'damus' and not args.clips:
+        clips = [c for c in clips if c not in ('Attack_Kick_A', 'WpAttack_Hand_1R')]
+        clips.extend(['Attack_Hand_1R', 'ag_crouch_walk'])
 
     src_iqm = IQMFile(args.src)
     dst_iqm = IQMFile(args.dst)
@@ -813,6 +945,26 @@ def main():
             )
         else:
             print(f"  [{idx:2d}] {out_name:28s} nf={len(res['frames']):2d} fps={res['framerate']:.0f}")
+
+    if args.profile == 'damus' and not args.clips:
+        for name, native in DAMUS_GRAPH_CLIPS.items():
+            if name in existing_names:
+                continue
+            clip = dst_iqm.amap[native]
+            start = clip['first_frame']
+            end = start + clip['num_frames']
+            all_anims.append(dict(clip, name=name, name_ofs=None, first_frame=len(all_frames)))
+            for i in range(start, end):
+                frame = damus_layer_pose(dst_iqm, all_frames[i], tables['layer_hip'])
+                all_frames.append(frame)
+                bounds = dst_iqm.bounds[i]
+                if name == 'ag_crouch':
+                    # Allow for the fingertips touching the floor in the held squat.
+                    t, q, scale = frame[0]
+                    frame[0] = vadd(t, (0, 0, 2.6)), q, scale
+                    bounds = (*bounds[:5], bounds[5]+2.6, bounds[6], bounds[7]+2.6)
+                all_bounds.append(bounds)
+            added += 1
 
     filesize, total_fc = write_iqm_with_appended_anims(
         dst_iqm, all_frames, all_anims, all_bounds, args.out

@@ -7,6 +7,7 @@ void BankExpect(bool result, string label) {
 ncPlayer BankPlayer(string hero) {
     ncPlayer pl = spawn(ncPlayer);
     pl.classname = pl.declclass = hero;
+    pl.SetMovetype(MOVETYPE_WALK);
     pl.flags |= FL_CLIENT | FL_ONGROUND;
     pl.health = pl.max_health = 4;
     setorigin(pl, '16 48 -260');

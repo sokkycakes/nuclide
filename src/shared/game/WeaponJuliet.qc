@@ -35,7 +35,7 @@ void Juliet_ToolPress(entity player, vector move);
 void Juliet_ChargePMove(entity player);
 
 /* Charged-orb stages: 1 = 25%, 2 = 55%, 3 = 85%. Only the offloaded
- * bank powers melee; a charge still in the gun does not grant a swing. */
+ * bank upgrades melee. The gun retains its independent charge. */
 string
 Juliet_MeleeDef(entity player)
 {
@@ -44,7 +44,9 @@ Juliet_MeleeDef(entity player)
 		return pl.GetDefString("hero_melee_weapon_stage3");
 	if (pl.m_julietStoredCharge >= 0.55f)
 		return pl.GetDefString("hero_melee_weapon");
-	return "";
+	if (pl.m_julietStoredCharge >= JULIET_BANK_MIN)
+		return pl.GetDefString("hero_melee_weapon_stage1");
+	return pl.GetDefString("hero_melee_weapon_unarmed");
 }
 
 void

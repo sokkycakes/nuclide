@@ -14,7 +14,7 @@ void JmExpect(bool ok,string label) {
 ncPlayer JmPlayer(vector pos,string hero) {
     ncPlayer p=spawn(JulietMeleeTarget);p.classname=p.declclass=hero;
     p.health=p.max_health=20;p.flags=FL_CLIENT|FL_ONGROUND;
-    p.MakeVulnerable();p.SetSolid(SOLID_BBOX);p.SetMovetype(MOVETYPE_NONE);
+    p.MakeVulnerable();p.SetSolid(SOLID_BBOX);p.SetMovetype(MOVETYPE_WALK);
     setsize(p,VEC_HULL_MIN,VEC_HULL_MAX);setorigin(p,pos);p.view_ofs='0 0 24';p.v_angle='0 0 0';
     return p;
 }
@@ -138,12 +138,27 @@ void JmBegin(void) {
     jmVictim=JmPlayer(JmStrikePoint(jmOwner,false,false),"hero_collier");
     setsize(jmVictim,'-1 -1 -1','1 1 1');setorigin(jmVictim,jmVictim.origin);
     JmExpect(jmOwner.GetDefBool("fullBodyGestures"),"Juliet uses full-body attack gestures");
-    jmOwner.m_julietChargeLevel=1;
-    HeroActions_MeleePress(jmOwner);
-    JmExpect(jmOwner.m_timeUntilNextAttack==0 && jmOwner.m_julietChargeLevel==1,"gun charge alone does not power melee");
-    jmOwner.m_julietStoredCharge=.3;
-    HeroActions_MeleePress(jmOwner);
-    JmExpect(jmOwner.m_julietStoredCharge==.3 && jmOwner.m_timeUntilNextAttack==0,"Stage 1 bank is retained without a melee");
+    for(int tier=0;tier<2;tier++) {
+        ncPlayer striker=JmPlayer('256 0 4096',"hero_juliet");
+        setmodel(striker,"models/player/damus.iqm");
+        striker.m_julietStoredCharge=tier?.25:0;
+        striker.m_julietChargeLevel=1;
+        HeroActions_MeleePress(striker);
+        ncWeaponBaseMelee strike=(ncWeaponBaseMelee)striker.m_heroMeleeWeapon;
+        JmExpect(strike.declclass==(tier?"hero_juliet_strike_charged":"hero_juliet_strike"),"only the bank upgrades Cannon Strike");
+        JmExpect(striker.m_timeUntilNextAttack>0 && striker.m_julietChargeLevel==1 && striker.m_julietStoredCharge==0,"strike spends only the bank");
+        JmExpect(striker.anim_top==frameforname(striker.modelindex,"Attack_Hand_1R") && striker.anim_top_delay>0,"Clazy hand strike plays");
+        JmExpect(strike.GetDefFloat("melee_sweep_length")== (tier?36:18) && fabs(strike.m_meleeSweepEnd-(tier?.3166667:.25))<.001,"bank extends reach and active frames");
+        ncPlayer target=JmPlayer(striker.origin+'50 16 16',"hero_collier");
+        setsize(target,'-2 -2 -2','2 2 2');setorigin(target,target.origin);
+        strike.m_meleeSweepStart=time-.33;
+        strike._MeleeSweepThink();
+        strike._MeleeSweepThink();
+        JmExpect(target.health==19,"both strikes deal one damage once");
+        target.Destroy();strike.Destroy();striker.Destroy();
+    }
+    jmOwner.m_julietStoredCharge=.549;
+    JmExpect(Juliet_MeleeDef(jmOwner)=="hero_juliet_strike_charged","Stage 1 upper boundary chooses extended strike");
     jmOwner.m_julietStoredCharge=.55;
     JmExpect(Juliet_MeleeDef(jmOwner)=="hero_juliet_psycho_knife","Stage 2 lower boundary chooses Knife");
     jmOwner.m_julietStoredCharge=.849;
