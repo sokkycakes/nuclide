@@ -22,10 +22,10 @@ remains available. Knife and Blade begin at the cannon muzzle and use their
 own root movement. Each move has fixed damage with no charge multiplier.
 
 Juliet's `damus.animgraph` uses movement-facing locomotion, independent aim,
-upper-body melee, charge and guard, and additive hit and landing reactions. The
-replicated gesture selects the attack after the bank is spent. Only the dodge replaces
-the full pose. The graph plays ag_strike, ag_knife and ag_blade over the
-Waist subtree. The FTE fallback uses the same subtree and gesture clock.
+upper-body Cannon Strike, charge and guard, and additive hit and landing reactions. The
+replicated gesture selects the attack after the bank is spent. Both Cannon Strike ranges
+use the Waist subtree in AnimGraph and FTE. Psycho Knife and Psycho Blade
+replace the full pose, including hips and legs, on the socket and travel clock.
 Juliet descends using the last part of her own jump and holds the final
 pose until landing. The Vagrant fall loop is unused.
 To append the shared clips to a fresh native IQM, run
@@ -83,7 +83,7 @@ consumption, gun-charge preservation, timing, damage, cache switching and death
 cancellation in native FTE. `Tools/test_juliet_bank.py` covers existing tool
 bank/reload behavior. `Tools/test_juliet_melee_remote.py` starts an isolated server
 and two clients; the owner uses `+hero_melee`, and both owner and observer verify
-the bank and upper-body clip. Screenshots are `base/jm_observer_0.png` and `_1.png`.
+the bank and full-body Psycho clip. Screenshots are `base/jm_observer_0.png` and `_1.png`.
 
 Rebuild both `base/progs.dat` and `base/csprogs.dat`, plus their
 `base/maps/ftew_framework.dat`, `ftew_client.dat`, `parallel_framework.dat`, and

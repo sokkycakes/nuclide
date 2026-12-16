@@ -68,7 +68,7 @@ try:
         print(name, checks)
         assert len(set(checks))==2 and 'JM_REMOTE FAIL' not in output, output[-4000:]
     assert all(p.returncode==0 for p in processes)
-    print('JULIET_MELEE_REMOTE_PASS: real input, server charge consumption, owner and observer upper-body clips')
+    print('JULIET_MELEE_REMOTE_PASS: real input, server charge consumption, owner and observer full-body Psycho clips')
 
 finally:
     for p in processes:

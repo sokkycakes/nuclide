@@ -659,8 +659,6 @@ DAMUS_GRAPH_CLIPS = {
     'ag_charge': 'd00specialnstart.nuanmb',
     'ag_charge_air': 'd00specialairnstart.nuanmb',
     'ag_strike': 'Attack_Hand_1R',
-    'ag_knife': 'pd_psycho_knife',
-    'ag_blade': 'pd_psycho_blade',
 }
 
 

@@ -137,7 +137,7 @@ void JmBegin(void) {
     jmOwner.m_activeWeapon.SetOwner(jmOwner);
     jmVictim=JmPlayer(JmStrikePoint(jmOwner,false,false),"hero_collier");
     setsize(jmVictim,'-1 -1 -1','1 1 1');setorigin(jmVictim,jmVictim.origin);
-    JmExpect(jmOwner.GetDefBool("upperBodyMelee") && !jmOwner.GetDefBool("fullBodyGestures"),"Juliet uses upper-body melee");
+    JmExpect(jmOwner.GetDefBool("upperBodyStrike") && !jmOwner.GetDefBool("fullBodyGestures"),"Only Cannon Strike uses the upper-body mask");
     jmOwner.anim_bottom=frameforname(jmOwner.modelindex,"ag_run");
     jmOwner.anim_bottom_time=.22;
     jmOwner.UpdatePlayerAnimation_Skeletal(0);
@@ -150,9 +150,16 @@ void JmBegin(void) {
         jmOwner.PlayGesture(frameforname(jmOwner.modelindex,clip),-1);
         jmOwner.anim_top_time=move==2?.55:.2;
         jmOwner.UpdatePlayerAnimation_Skeletal(0);
-        JmExpect(jmOwner.frame==jmOwner.anim_bottom,"melee keeps the running base");
-        JmExpect(vlen(skel_get_boneabs(jmOwner.skeletonindex,knee)-gaitKnee)<.01,"running knee unchanged");
-        JmExpect(vlen(skel_get_boneabs(jmOwner.skeletonindex,hand)-gaitHand)>1,"melee moves hand independently");
+        vector posedKnee=skel_get_boneabs(jmOwner.skeletonindex,knee);
+        if(move==0) {
+            JmExpect(jmOwner.frame==jmOwner.anim_bottom,"Cannon Strike keeps the running base");
+            JmExpect(vlen(posedKnee-gaitKnee)<.01,"Cannon Strike preserves the running knee");
+        } else {
+            JmExpect(jmOwner.frame==jmOwner.anim_top,"Psycho melee replaces the full pose");
+            JmExpect(vlen(posedKnee-gaitKnee)>1,"Psycho melee moves the knee");
+            JmExpect(fabs(jmOwner.frame1time-jmOwner.MeleeGestureTime(jmOwner.anim_top,jmOwner.anim_top_time))<.001,"Psycho pose follows the socket clock");
+        }
+        JmExpect(vlen(skel_get_boneabs(jmOwner.skeletonindex,hand)-gaitHand)>1,"melee moves the hand");
     }
     jmOwner.anim_top_delay=0;
     for(int tier=0;tier<2;tier++) {

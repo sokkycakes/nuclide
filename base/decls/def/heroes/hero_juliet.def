@@ -44,7 +44,7 @@ entityDef hero_juliet
 	"hero_melee_weapon_stage1" "hero_juliet_strike_charged"
 	"hero_melee_weapon"		"hero_juliet_psycho_knife"
 	"hero_melee_weapon_stage3" "hero_juliet_psycho_blade"
-	"upperBodyMelee"		"1"
+	"upperBodyStrike"		"1"
 
 	"pm_gravity"			"560"
 }

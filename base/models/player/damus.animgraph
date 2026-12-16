@@ -1,5 +1,5 @@
 // Juliet. Native locomotion with Clazy actions retargeted to the Damus rig.
-// Melee is layered over locomotion. Dodge uses the replicated pose clock.
+// Only Cannon Strike layers over locomotion. Player.qc samples full-body Psycho swings.
 
 animgraph
 {
@@ -24,8 +24,6 @@ animgraph
 	clip c_ref_land      ag_land                      time 0
 	clip c_death         f01deathpose.nuanmb          oneshot
 	clip c_melee         ag_strike                    oneshot
-	clip c_knife         ag_knife                     oneshot
-	clip c_blade         ag_blade                     oneshot
 	clip c_charge        ag_charge                    oneshot
 	clip c_charge_air    ag_charge_air                oneshot
 	clip c_charge_hold   ag_charge                    time 0.216667
@@ -254,12 +252,10 @@ animgraph
 		on air_drop       ad_drop              fadein 0.04 fadeout 0.12 rate 1.10
 	}
 
-	// A swing leaves the current movement action and every lower bone intact.
+	// Cannon Strike leaves the current movement action and every lower bone intact.
 	action melee_layer combat_layer
 	{
 		on strike c_melee mask upper end 1.0 fadein 0.05 fadeout 0.10 rate 2.0
-		on knife c_knife mask upper fadein 0.05 fadeout 0.12
-		on blade c_blade mask upper fadein 0.08 fadeout 0.16 rate 0.8
 	}
 
 	// --- Additive / delta layer (hit flinch on upper body + touchdown impact) ---
