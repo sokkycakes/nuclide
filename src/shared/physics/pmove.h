@@ -134,6 +134,7 @@ ncDict g_waterDecl;
 ncDict g_slimeDecl;
 ncDict g_lavaDecl;
 ncDict g_fallDamageDecl;
+var float g_punchDecayRate = 4;
 ncDict g_goombaStompDecl;
 ncDict g_waterDamageDecl;
 ncDict g_slimeDamageDecl;

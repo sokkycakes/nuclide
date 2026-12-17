@@ -614,7 +614,9 @@ ncPlayer::Physics_InputPostMove(void)
 		m_punchAngle[2] = bound( -89, m_punchAngle[2], 89 );
 	} else if (vlen( m_punchAngle ) > 0.001) {
 
-		punch = max(0, 1.0f - (input_timelength * 4));
+		/* falldamage.decl "punchDecay": how fast the landing kick recovers
+		 * (was a fixed 4; higher is faster) */
+		punch = max(0, 1.0f - (input_timelength * g_punchDecayRate));
 		m_punchAngle[0] *= punch;
 		m_punchAngle[1] *= punch;
 		m_punchAngle[2] *= punch;
