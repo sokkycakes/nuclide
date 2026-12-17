@@ -162,3 +162,11 @@ while the server rate-limits with HTTP 429.
 Pack and launcher assets are named by content, so a publish never overwrites
 a file a tester may be downloading. `manifest.json` is replaced last, and the
 previous build's packs are kept until the next publish.
+
+## Panorama front end (recovered, not built yet)
+
+`panorama/` holds the layout, styles and controller glyphs of sokky's
+Panorama-based patcher UI, extracted from its compiled binary. Its C++
+front-end code was never in git and can't be recovered as source; see
+`panorama/README.md` for what is known and where the private fonts and art
+are kept.

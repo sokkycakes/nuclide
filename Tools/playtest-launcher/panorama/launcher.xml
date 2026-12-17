@@ -1,0 +1,32 @@
+<root>
+  <styles>
+    <include src="file://{resources}/fusion.css" />
+    <include src="file://{resources}/launcher.css" />
+  </styles>
+  <Panel class="QtFusion" id="Launcher">
+    <Image id="Art" />
+    <Label id="Title" text=" updater" />
+    <Label id="Build" />
+    <Panel id="Actions">
+      <Button id="Play"><Label /></Button>
+      <Button id="Check"><Label /></Button>
+      <Button id="Verify"><Label /></Button>
+      <Button id="Folder"><Label /></Button>
+      <Button id="Quit"><Label /></Button>
+    </Panel>
+    <Panel id="News">
+      <Label id="Heading" text="WHAT'S NEW" />
+      <Panel id="Clip"><Label id="Notes" /></Panel>
+    </Panel>
+    <Label id="Status" />
+    <ProgressBar id="Progress" min="0" max="1"><Panel id="ProgressBarLeft" /></ProgressBar>
+    <Label id="Detail" />
+    <Panel id="Hints">
+      <Image id="UpGlyph"/><Image id="DownGlyph"/><Label text="Navigate"/>
+      <Image id="SelectGlyph" class="Next"/><Label text="Select"/>
+      <Image id="QuitGlyph" class="Next"/><Label text="Quit"/>
+    </Panel>
+    <Panel id="Min" class="Control"><Panel id="Dash"/></Panel>
+    <Panel id="Close" class="Control"><Panel id="Slash"/><Panel id="Backslash"/></Panel>
+  </Panel>
+</root>
