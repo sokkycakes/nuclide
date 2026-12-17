@@ -5,6 +5,9 @@
 .float grappleOwnerNum;
 .float grappleHookNum;
 .float grappleLatched;
+.vector grappleNetOrigin;
+.vector grappleNetVelocity;
+.float grappleNetTime;
 
 entity grappleRopes[128];
 int grappleRopeCount;
@@ -16,14 +19,45 @@ float GrappleRope_Queue(void)
     return PREDRAW_NEXT;
 }
 
+/* The rope entity also stands in for the hook (see Grapple_SendRope):
+ * it is drawn with the hook model at the hook's position. While flying the
+ * position is extrapolated from the last update and clipped at the world,
+ * so the hook moves smoothly between the server's 20 Hz updates. */
+float GrappleRope_Predraw(void)
+{
+    vector pos = self.grappleNetOrigin;
+    if (!self.grappleLatched && self.grappleNetVelocity != [0,0,0]) {
+        float dt = bound(0, time - self.grappleNetTime, 0.15);
+        traceline(pos, pos + self.grappleNetVelocity * dt, MOVE_NOMONSTERS, self);
+        pos = trace_endpos;
+    }
+    setorigin(self, pos);
+    GrappleRope_Queue();
+    return self.modelindex ? PREDRAW_AUTOADD : PREDRAW_NEXT;
+}
+
 void GrappleRope_Read(void)
 {
     self.classname = "stiletto_grapple_rope";
     self.grappleOwnerNum = readentitynum();
     self.grappleHookNum = readentitynum();
     self.grappleLatched = readbyte();
+    self.grappleNetOrigin[0] = readcoord();
+    self.grappleNetOrigin[1] = readcoord();
+    self.grappleNetOrigin[2] = readcoord();
+    self.grappleNetVelocity[0] = readcoord();
+    self.grappleNetVelocity[1] = readcoord();
+    self.grappleNetVelocity[2] = readcoord();
+    self.angles[0] = readangle();
+    self.angles[1] = readangle();
+    self.angles[2] = readangle();
+    float hookModel = readshort();
+    if (hookModel != self.modelindex) setmodelindex(self, hookModel);
+    self.grappleNetTime = time;
+    setorigin(self, self.grappleNetOrigin);
+    self.solid = SOLID_NOT;
     self.drawmask = MASK_ENGINE;
-    self.predraw = GrappleRope_Queue;
+    self.predraw = GrappleRope_Predraw;
 }
 
 vector GrappleRope_Start(ncPlayer pl, float ownerNumber)
@@ -59,10 +93,13 @@ void GrappleRope_Draw(entity rope)
 {
     ncPlayer pl = (ncPlayer)findfloat(world, entnum, rope.grappleOwnerNum);
     if (!pl || !is.Player(pl) || pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC)) return;
-    if (!(float)getentity(rope.grappleHookNum, GE_ACTIVE)) return;
-    vector end = getentity(rope.grappleHookNum, GE_ORIGIN);
+    /* the rope entity sits on the hook; getentity() has no engine-side
+     * entities to read in Bulwark */
+    vector end = rope.origin;
     vector start = GrappleRope_Start(pl, rope.grappleOwnerNum);
     float distance = vlen(end-start);
+    if (autocvar(cg_grappleDebug, 0))
+        printf("GRAPPLE_DRAW start %v end %v dist %d model %d latched %d\n", start, end, distance, rope.modelindex, rope.grappleLatched);
     if (distance < 64) return;
 
     vector light = getlight((start+end)*0.5) / 255;
