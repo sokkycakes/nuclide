@@ -7,8 +7,11 @@ that exists: a compiled Linux x86-64 binary named `Stiletto`
 3,701,128 bytes, GCC 14.2.0 Debian, built in `/workspace/panorama-patcher`).
 The binary itself is kept in the private assets repository (see below).
 
-Nothing in this folder is wired into `build.sh` yet. The C launcher in
-`../src/main.c` is still what CI builds.
+Since 2026-12-17 the Linux launcher draws this UI again: `../src/ui_panorama.cpp`
+is a new front end (not decompiled) that drives these files, and its
+`--capture` frames match the original build's (frames 1, 2, 4, 5 and 7
+pixel-identical; frame 3 differs in 66 pixels at the progress bar's end,
+frame 6 in 12 pixels of the "-" build number). See `../README.md`.
 
 ## How sure each part is
 

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the playtest launcher.
-#   ./build.sh linux     -> out/linux/playtest-launcher      (needs SDL2 dev files, libcurl headers)
+#   ./build.sh linux     -> out/linux/playtest-launcher      (needs libcurl headers; g++ 13+ and cmake for Panorama)
 #   ./build.sh windows   -> out/windows/playtest-launcher.exe (mingw-w64; SDL2 is linked in statically)
 # Windows needs the SDL2 mingw dev package; set SDL2_MINGW to its x86_64-w64-mingw32 folder
 # or let the script download it into .deps/.
@@ -15,6 +15,13 @@ CFLAGS="-O2 -std=gnu11 -Wall -Wno-unused-function -Wno-format-truncation -Isrc"
 VERSION=${LAUNCHER_VERSION:-dev}
 case "$TARGET" in
 linux)
+	# The Linux launcher draws the Panorama front end (panorama/, see
+	# panorama/README.md) unless PANORAMA=0. It needs PanoramaEngine and
+	# gdifont from bulwark-engine: BULWARK_SRC names a checkout, or one is
+	# fetched into .deps/ at PANORAMA_BULWARK_REF. PANORAMA_PRIVATE names a
+	# folder with the private files (panorama/art.bmp, panorama/fonts/...),
+	# e.g. bulwark-private-assets/sources/stiletto-launcher-panorama plus
+	# arial.ttf; without them the window has no art and uses DejaVu.
 	# SDL2 is built from source and linked in statically, so the launcher only
 	# needs libc; SDL itself loads X11/Wayland/PulseAudio at run time.
 	# SDL2_SYSTEM=1 links the system's libSDL2 instead.
@@ -34,9 +41,40 @@ linux)
 		SDL_CFLAGS="-I$PREFIX/include/SDL2 -D_REENTRANT"
 		SDL_LIBS="$PREFIX/lib/libSDL2.a $(PKG_CONFIG_PATH=$PREFIX/lib/pkgconfig pkg-config --static --libs-only-l sdl2 | sed 's/-lSDL2//')"
 	fi
-	cc $CFLAGS -DPL_VERSION="\"$VERSION\"" $SDL_CFLAGS $SRC src/net_curl.c \
-		-o out/linux/playtest-launcher \
-		-Wl,-rpath,'$ORIGIN/lib' $SDL_LIBS -ldl -lm -lpthread
+	if [ "${PANORAMA:-1}" = 0 ]; then
+		cc $CFLAGS -DPL_VERSION="\"$VERSION\"" $SDL_CFLAGS $SRC src/net_curl.c \
+			-o out/linux/playtest-launcher \
+			-Wl,-rpath,'$ORIGIN/lib' $SDL_LIBS -ldl -lm -lpthread
+	else
+		BW=${BULWARK_SRC:-}
+		if [ -z "$BW" ]; then
+			BW=$PWD/.deps/bulwark-panorama
+			REF=${PANORAMA_BULWARK_REF:-playtest-hub-choice}
+			if [ ! -d "$BW/.git" ]; then
+				git clone -q --filter=blob:none --sparse --branch "$REF" https://github.com/sokkycakes/bulwark-engine.git "$BW"
+				git -C "$BW" sparse-checkout set third_party/PanoramaEngine src/client
+			fi
+		fi
+		BW=$(cd "$BW" && pwd)
+		# the files the launcher carries inside it
+		ROOT=out/gen/panorama-root
+		rm -rf "$ROOT"; mkdir -p "$ROOT/licenses"
+		cp -r panorama "$ROOT/panorama"
+		mv "$ROOT/panorama/licenses/"* "$ROOT/licenses/"
+		rmdir "$ROOT/panorama/licenses"
+		[ -n "${PANORAMA_PRIVATE:-}" ] && cp -r "$PANORAMA_PRIVATE/panorama/." "$ROOT/panorama/"
+		(cd "$ROOT" && find licenses panorama -type f ! -name README.md | sort) > out/gen/panorama-files.txt
+		python3 tools/embed_resources.py out/gen/panorama_resources.c "$ROOT" $(cat out/gen/panorama-files.txt) \
+			'panorama/art.bmp?' 'panorama/fonts/arial.ttf?' \
+			'panorama/fonts/standard_07_57.ttf/standard_07_57.ttf?' \
+			'panorama/fonts/standard_07_57.ttf/hooge-0557-regular_ufonts.com.ttf?'
+		cmake -S . -B out/linux-build -DCMAKE_BUILD_TYPE=Release \
+			-DPANORAMA_ENGINE_DIR="$BW/third_party/PanoramaEngine" -DGDIFONT_DIR="$BW/src/client" \
+			-DGEN_DIR="$PWD/out/gen" -DPL_VERSION="$VERSION" \
+			-DSDL2_CFLAGS="$SDL_CFLAGS" -DSDL2_LIBS="$SDL_LIBS" >/dev/null
+		cmake --build out/linux-build -j"$(nproc)" --target playtest-launcher >/dev/null
+		cp out/linux-build/playtest-launcher out/linux/playtest-launcher
+	fi
 	strip out/linux/playtest-launcher
 	echo "built out/linux/playtest-launcher"
 	;;

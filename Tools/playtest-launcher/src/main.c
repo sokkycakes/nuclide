@@ -4,6 +4,9 @@
 #include "net.h"
 #include "platform.h"
 #include "update.h"
+#ifdef PL_PANORAMA
+#include "ui_panorama.h"
+#endif
 
 #include <SDL.h>
 #include <math.h>
@@ -236,11 +239,16 @@ typedef struct {
 	double speed, last_t;
 	uint64_t last_bytes;
 	SDL_Rect btn[B_COUNT];
+	int pano;            /* the Panorama front end draws the window */
+	int pressed;         /* button the mouse went down on (Panorama), -1 none */
+	int control_hover;   /* window control under the mouse (Panorama) */
+	Uint32 last_draw;
+	int capture, capture_busy, capture_pad; /* --capture */
 } ui;
 
 static int button_enabled(ui *u, int b)
 {
-	int busy = update_busy();
+	int busy = u->capture ? u->capture_busy : update_busy();
 	switch (b) {
 	case B_PLAY: return !busy && u->st.installed && u->st.run_exe[0];
 	case B_CHECK: return !busy;
@@ -308,9 +316,16 @@ static float draw_hint(ui *u, float right, float y, const char *glyph, const cha
 	return x - 28;
 }
 
+#ifdef PL_PANORAMA
+static void draw_frame_panorama(ui *u);
+#endif
+
 static void draw_frame(ui *u)
 {
 	SDL_Renderer *r = u->r;
+#ifdef PL_PANORAMA
+	if (u->pano) { draw_frame_panorama(u); return; }
+#endif
 	app_config *c = &u->cfg;
 	char buf[512];
 	float y;
@@ -655,13 +670,161 @@ static void remove_old_exe(const char *exe)
 	for (int i = 0; i < 20 && pl_exists(old); i++) { if (pl_remove(old) == 0) break; SDL_Delay(100); }
 }
 
+#ifdef PL_PANORAMA
+/* ---------- Panorama front end ---------- */
+
+/* the glyph set for the controller in use (panorama/glyphs/<set>/) */
+static const char *pano_glyph_set(void)
+{
+	for (int i = 0; i < 8; i++) {
+		const char *name;
+		if (!g_pads[i] || !SDL_GameControllerGetAttached(g_pads[i])) continue;
+		name = SDL_GameControllerName(g_pads[i]);
+		if (name && strstr(name, "Steam Deck")) return "steamdeck";
+		if (name && strstr(name, "Steam Controller")) return "steamcontroller";
+		switch (SDL_GameControllerGetType(g_pads[i])) {
+		case SDL_CONTROLLER_TYPE_XBOX360: return "xbox360";
+		case SDL_CONTROLLER_TYPE_PS3: case SDL_CONTROLLER_TYPE_PS4: return "ps4";
+		case SDL_CONTROLLER_TYPE_PS5: return "ps5";
+		case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO: return "switch";
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+		case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+		case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+		case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR: return "switch";
+#endif
+		default: return "xbox";
+		}
+	}
+	return "keyboard";
+}
+
+/* the status line: short messages for the normal states (as sokky's
+   Panorama patcher showed them), the updater's own words for anything else */
+static const char *pano_status(ui *u)
+{
+	update_status *s = &u->st;
+	if (u->launch_error[0]) return u->launch_error;
+	switch (s->state) {
+	case US_CHECKING: return "Connecting to update server...";
+	case US_SCANNING: return "Verifying installed files...";
+	case US_DOWNLOADING: return "Downloading the latest playtest build...";
+	case US_READY: return "Ready";
+	case US_OFFLINE: return "Update server unavailable. Your installed build is ready to play.";
+	case US_ERROR:
+		if (!strncmp(s->message, "Could not reach the update server", 33) || !strncmp(s->message, "Network is not available", 24))
+			return "Couldn't connect to the update server. Please retry.";
+		return s->message;
+	default: return s->message;
+	}
+}
+
+static void draw_frame_panorama(ui *u)
+{
+	pano_model m;
+	char labels[B_COUNT][64], detail[128];
+	Uint32 now = SDL_GetTicks();
+	update_status *s = &u->st;
+	memset(&m, 0, sizeof(m));
+	for (int b = 0; b < B_COUNT; b++) {
+		button_label(u, b, labels[b], sizeof(labels[b]));
+		m.labels[b] = labels[b];
+		m.enabled[b] = button_enabled(u, b);
+	}
+	m.focus = u->focus;
+	m.pressed = u->pressed;
+	m.control_hover = u->control_hover;
+	m.build = s->local_version[0] ? s->local_version : "-";
+	if (s->notes[0]) m.notes = s->notes;
+	else m.notes = (s->state == US_CHECKING || s->state == US_IDLE) ? "Checking for release notes..." : "No release notes available.";
+	m.status = pano_status(u);
+	m.status_error = s->state == US_ERROR || u->launch_error[0];
+	detail[0] = 0;
+	if (s->state == US_DOWNLOADING) {
+		m.show_progress = 1;
+		m.progress = s->bytes_total ? (float)((double)s->bytes_done / s->bytes_total) : 0;
+		if (u->capture) /* the original's capture frames show whole numbers */
+			snprintf(detail, sizeof(detail), "%d MB of %d MB     %d MB/s", (int)(s->bytes_done >> 20), (int)(s->bytes_total >> 20), (int)(u->speed / 1048576.0));
+		else if (u->speed > 1024)
+			snprintf(detail, sizeof(detail), "%.1f MB of %.1f MB     %.1f MB/s", s->bytes_done / 1048576.0, s->bytes_total / 1048576.0, u->speed / 1048576.0);
+		else
+			snprintf(detail, sizeof(detail), "%.1f MB of %.1f MB", s->bytes_done / 1048576.0, s->bytes_total / 1048576.0);
+	} else if (s->state == US_SCANNING) {
+		m.show_progress = 1;
+		m.progress = s->files_total ? (float)s->files_done / s->files_total : 0;
+		snprintf(detail, sizeof(detail), "Checked %d of %d files", s->files_done, s->files_total);
+	}
+	m.detail = detail;
+	m.glyphs = u->capture ? (u->capture_pad ? "xbox" : "keyboard") : pano_glyph_set();
+	u->notes_max = pano_notes_max_scroll();
+	if (u->notes_scroll > u->notes_max) u->notes_scroll = u->notes_max;
+	m.notes_scroll = u->notes_scroll;
+	SDL_SetRenderDrawColor(u->r, 0x2d, 0x2d, 0x2d, 255);
+	SDL_RenderClear(u->r);
+	pano_draw(u->r, &m, u->last_draw ? (now - u->last_draw) / 1000.0f : 0.0f);
+	u->last_draw = now;
+}
+
+/* borderless window: the empty top band moves it */
+static SDL_HitTestResult SDLCALL pano_window_hit(SDL_Window *win, const SDL_Point *p, void *data)
+{
+	ui *u = (ui *)data;
+	float x, y;
+	(void)win;
+	SDL_RenderWindowToLogical(u->r, p->x, p->y, &x, &y);
+	return (y < 170 && pano_hit(x, y) == PANO_HIT_DRAG) ? SDL_HITTEST_DRAGGABLE : SDL_HITTEST_NORMAL;
+}
+
+/* --capture: draws each launcher state once into stateN.bmp (no network,
+   no install), the way the original Panorama patcher's --capture did */
+static int pano_capture(ui *u)
+{
+	static const char notes[] = "Online Hub\nChoose Classic or 3D World from the title menu. Your selection is saved between sessions.\n\nBot matches\nStart Archstiletto or Duel from the console with the included bot presets.\n\nLeave Game returns you to the title screen.";
+	for (int i = 1; i <= 7; i++) {
+		update_status *s = &u->st;
+		char path[32];
+		int w, h;
+		SDL_Surface *surf;
+		memset(s, 0, sizeof(*s));
+		snprintf(s->notes, sizeof(s->notes), "%s", notes);
+		snprintf(s->local_version, sizeof(s->local_version), "%s", i == 4 ? "0925" : "0926");
+		snprintf(s->run_exe, sizeof(s->run_exe), "game");
+		s->installed = 1;
+		u->speed = 0;
+		u->focus = B_PLAY;
+		switch (i) {
+		case 1: case 7: s->state = US_READY; break;
+		case 2: s->state = US_CHECKING; break;
+		case 3: s->state = US_SCANNING; s->files_done = 412; s->files_total = 1250; break;
+		case 4: s->state = US_DOWNLOADING; s->bytes_done = 640ull << 20; s->bytes_total = 1000ull << 20; u->speed = 12.0 * 1048576; break;
+		case 5: s->state = US_OFFLINE; break;
+		case 6: s->state = US_ERROR; s->installed = 0; s->local_version[0] = 0; u->focus = B_CHECK;
+			snprintf(s->message, sizeof(s->message), "Could not reach the update server (capture)."); break;
+		}
+		u->capture_busy = i >= 2 && i <= 4;
+		u->capture_pad = i == 7;
+		/* twice, so layout settles before the frame that is read */
+		draw_frame(u);
+		draw_frame(u);
+		SDL_GetRendererOutputSize(u->r, &w, &h);
+		surf = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
+		SDL_RenderReadPixels(u->r, NULL, SDL_PIXELFORMAT_ARGB8888, surf->pixels, surf->pitch);
+		snprintf(path, sizeof(path), "state%d.bmp", i);
+		SDL_SaveBMP(surf, path);
+		SDL_FreeSurface(surf);
+		SDL_RenderPresent(u->r);
+		printf("wrote %s\n", path);
+	}
+	return 0;
+}
+#endif
+
 int main(int argc, char **argv)
 {
 	ui u;
 	char cfgpath[1200] = "", err[512];
 	const char *test_path = NULL;
 	SDL_Window *win;
-	int verify = 0, after_self = 0, force_steam = 0, fullscreen = 0;
+	int verify = 0, after_self = 0, force_steam = 0, fullscreen = 0, classic = 0;
 	Uint32 dir_held_since = 0, dir_last_rep = 0;
 	int dir_held = 0, axis_dir = 0;
 
@@ -673,7 +836,20 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--after-self-update")) after_self = 1;
 		else if (!strcmp(argv[i], "--steam")) force_steam = 1;
 		else if (!strcmp(argv[i], "--fullscreen")) fullscreen = 1;
+#ifdef PL_PANORAMA
+		else if (!strcmp(argv[i], "--capture")) u.capture = 1;
+		else if (!strcmp(argv[i], "--classic-ui")) classic = 1;
+#endif
 	}
+#ifdef PL_PANORAMA
+	u.pano = !classic;
+	u.pressed = -1;
+	if (u.capture) {
+		/* headless: no window system needed */
+		SDL_setenv("SDL_VIDEODRIVER", "dummy", 0);
+		SDL_SetHint(SDL_HINT_FRAMEBUFFER_ACCELERATION, "0");
+	}
+#endif
 	if (pl_exe_path(u.cfg.up.exe_path, sizeof(u.cfg.up.exe_path)) == 0) {
 		snprintf(u.cfg.exe_dir, sizeof(u.cfg.exe_dir), "%s", u.cfg.up.exe_path);
 		pl_dirname(u.cfg.exe_dir);
@@ -686,7 +862,7 @@ int main(int argc, char **argv)
 		fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
 		return 1;
 	}
-	if (load_config(&u.cfg, cfgpath, err, sizeof(err)) != 0) {
+	if (load_config(&u.cfg, cfgpath, err, sizeof(err)) != 0 && !u.capture) {
 		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Launcher", err, NULL);
 		fprintf(stderr, "%s\n", err);
 		return 1;
@@ -700,13 +876,14 @@ int main(int argc, char **argv)
 
 	u.steam = pl_under_steam() || force_steam;
 	if (u.steam) printf("steam mode%s\n", pl_is_gamescope() ? " (gamescope)" : "");
-	win = SDL_CreateWindow(u.cfg.title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, VW, VH,
+	win = SDL_CreateWindow(u.cfg.title[0] ? u.cfg.title : "Stiletto", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, VW, VH,
 	                       SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI |
+	                       (u.pano ? SDL_WINDOW_BORDERLESS : 0) |
 	                       ((u.steam || fullscreen) ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
 	if (!win) { fprintf(stderr, "window: %s\n", SDL_GetError()); return 1; }
 	u.win = win;
 	if (u.steam || fullscreen) SDL_ShowCursor(SDL_DISABLE);
-	if (!(u.steam || fullscreen)) {
+	if (!(u.steam || fullscreen || u.capture)) {
 		SDL_Rect usable;
 		if (SDL_GetDisplayUsableBounds(0, &usable) == 0 && (usable.w < VW || usable.h < VH)) {
 			float s = SDL_min(usable.w * 0.9f / VW, usable.h * 0.9f / VH);
@@ -725,6 +902,24 @@ int main(int argc, char **argv)
 		if (icon) { SDL_SetWindowIcon(win, icon); SDL_FreeSurface(icon); }
 	}
 	u.bgimg = load_png(u.r, u.cfg.background_image, NULL);
+#ifdef PL_PANORAMA
+	if (u.pano) {
+		if (pano_init(u.r, err, sizeof(err)) != 0) {
+			/* the classic UI still works */
+			fprintf(stderr, "%s; using the classic UI\n", err);
+			u.pano = 0;
+			SDL_SetWindowBordered(win, SDL_TRUE);
+		} else {
+			SDL_SetWindowHitTest(win, pano_window_hit, &u);
+		}
+	}
+	if (u.capture) {
+		int rc = u.pano ? pano_capture(&u) : 1;
+		if (u.pano) pano_shutdown();
+		SDL_Quit();
+		return rc;
+	}
+#endif
 
 	{
 		const unsigned char *reg = font_regular, *bold = font_bold;
@@ -793,6 +988,15 @@ int main(int argc, char **argv)
 			case SDL_MOUSEMOTION: {
 				SDL_Point p = { e.motion.x, e.motion.y };
 				if (!pl_is_gamescope()) SDL_ShowCursor(SDL_ENABLE);
+#ifdef PL_PANORAMA
+				if (u.pano) {
+					int h = pano_hit((float)p.x, (float)p.y);
+					if (h >= 0 && h < B_COUNT && button_enabled(&u, h)) u.focus = h;
+					u.control_hover = (h == PANO_HIT_MIN || h == PANO_HIT_CLOSE) ? h : 0;
+					u.hover_lock = 1;
+					break;
+				}
+#endif
 				for (int b = 0; b < B_COUNT; b++) if (SDL_PointInRect(&p, &u.btn[b]) && button_enabled(&u, b)) u.focus = b;
 				u.hover_lock = 1;
 				break;
@@ -800,9 +1004,30 @@ int main(int argc, char **argv)
 			case SDL_MOUSEBUTTONDOWN:
 				if (e.button.button == SDL_BUTTON_LEFT) {
 					SDL_Point p = { e.button.x, e.button.y };
+#ifdef PL_PANORAMA
+					if (u.pano) {
+						int h = pano_hit((float)p.x, (float)p.y);
+						u.pressed = (h >= 0 && h < B_COUNT) || h == PANO_HIT_MIN || h == PANO_HIT_CLOSE ? h : -1;
+						break;
+					}
+#endif
 					for (int b = 0; b < B_COUNT; b++) if (SDL_PointInRect(&p, &u.btn[b])) activate(&u, b);
 				}
 				break;
+#ifdef PL_PANORAMA
+			case SDL_MOUSEBUTTONUP:
+				/* Panorama buttons act on release, over the button they went down on */
+				if (u.pano && e.button.button == SDL_BUTTON_LEFT) {
+					int h = pano_hit((float)e.button.x, (float)e.button.y);
+					if (h == u.pressed) {
+						if (h == PANO_HIT_MIN) SDL_MinimizeWindow(win);
+						else if (h == PANO_HIT_CLOSE) u.quit = 1;
+						else if (h >= 0 && h < B_COUNT) activate(&u, h);
+					}
+					u.pressed = -1;
+				}
+				break;
+#endif
 			case SDL_MOUSEWHEEL: u.notes_scroll -= e.wheel.y * 60; break;
 			}
 		}
@@ -870,6 +1095,9 @@ int main(int argc, char **argv)
 		render(&u);
 		if (!(SDL_GetWindowFlags(win) & SDL_WINDOW_SHOWN)) SDL_Delay(16);
 	}
+#ifdef PL_PANORAMA
+	if (u.pano) pano_shutdown();
+#endif
 	if (update_busy()) {
 		update_cancel();
 		for (int i = 0; i < 30 && update_busy(); i++) SDL_Delay(100);

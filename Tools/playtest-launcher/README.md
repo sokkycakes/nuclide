@@ -145,6 +145,8 @@ while the server rate-limits with HTTP 429.
 | `--steam` | Behave as if started by Steam (fullscreen, game keeps the launcher's process). |
 | `--fullscreen` | Start fullscreen. |
 | `--test-script FILE` | Drive the UI from a script with a virtual controller (tests). |
+| `--capture` | Linux: write each UI state to `stateN.bmp` and exit. |
+| `--classic-ui` | Linux: draw the classic UI instead of Panorama. |
 
 ## Manifest format
 
@@ -163,10 +165,22 @@ Pack and launcher assets are named by content, so a publish never overwrites
 a file a tester may be downloading. `manifest.json` is replaced last, and the
 previous build's packs are kept until the next publish.
 
-## Panorama front end (recovered, not built yet)
+## Panorama front end (Linux)
 
-`panorama/` holds the layout, styles and controller glyphs of sokky's
-Panorama-based patcher UI, extracted from its compiled binary. Its C++
-front-end code was never in git and can't be recovered as source; see
-`panorama/README.md` for what is known and where the private fonts and art
-are kept.
+The Linux launcher draws sokky's Panorama patcher UI: `panorama/launcher.xml`
+and `launcher.css`, recovered from the compiled build whose source was lost
+(see `panorama/README.md`). `src/ui_panorama.cpp` was written new to drive
+that layout with PanoramaEngine and gdifont from bulwark-engine; `main.c`
+still owns all the logic, so updating, Steam mode and the tests are shared
+with the classic UI. Windows keeps the classic UI for now (its mingw is too
+old for PanoramaEngine's C++20).
+
+- `./build.sh linux` builds it (`PANORAMA=0` for the classic UI). It needs
+  g++ 13 and cmake, and takes PanoramaEngine from `BULWARK_SRC` or fetches
+  bulwark-engine into `.deps/`.
+- The art and the three fonts are private (bulwark-private-assets). Point
+  `PANORAMA_PRIVATE` at a folder holding `panorama/art.bmp` and
+  `panorama/fonts/...` to embed them. Without them (CI, public releases) the
+  launcher has no art and uses DejaVu.
+- `--capture` writes the seven UI states to `state1.bmp`..`state7.bmp`
+  without a window or network; `--classic-ui` draws the old UI.
