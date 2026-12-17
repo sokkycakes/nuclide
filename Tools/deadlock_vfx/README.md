@@ -5,7 +5,9 @@ Deadlock weapon/tracer/projectile effects and the wall-jump burst + trail, rebui
 In the game:
 - `base/particles/deadlock.cfg` — tracer, muzzle, impact, bullet/Kelvin/Thumper trails and impacts
 - `base/particles/deadlock_move.cfg` — `wall_jump` burst and `wall_jump_trail`
-- `base/textures/particles/deadlock/` — textures converted from Deadlock's particle materials
+- `base/textures/particles/deadlock/` — textures converted from Deadlock's particle materials.
+  **Not in git** (Valve assets, gitignored): generate them from your own Deadlock install, see below.
+  Without them the Deadlock effects and the wall-jump ring/trail draw untextured or not at all.
 - `base/decls/def/weapons/deadlock.def` — `weapon_dl_pistol` (hitscan), `_rifle` (simulated 16000 u/s bullets),
   `_kelvin`, `_thumper`; numbers from Deadlock `scripts/abilities.vdata`
 - `src/shared/game/Player.qc` `ncPlayer::UpdateDeadlockMoveFX` — client-side wall jump: a pulse ring drawn
@@ -28,4 +30,4 @@ Re-extracting from Deadlock (needs ValveResourceFormat's Source2Viewer-CLI, set 
     python3 -I Tools/deadlock_vfx/pull_particles.py /tmp/dl particles/generic/wall_jump.vpcf ...
     python3 -I Tools/deadlock_vfx/build_textures.py /tmp/dl base
 
-The textures and numbers are Valve's: test material only, not for a public build.
+The textures are Valve's: keep them out of the repo and out of public builds.

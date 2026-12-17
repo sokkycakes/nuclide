@@ -137,3 +137,6 @@ zp/
 /base/parallel_*.cfg
 /base/parallel_*.png
 
+
+# Deadlock particle textures: Valve assets, generated locally (Tools/deadlock_vfx/README.md)
+/base/textures/particles/deadlock/
