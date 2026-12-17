@@ -1151,6 +1151,126 @@ AG_WrapAngle180(float a)
 	return a;
 }
 
+/* Wall-jump trail: a camera-facing ribbon through the torso's recent
+ * positions, drawn in QC so every point can fade on its own. Points are
+ * sampled while the trail runs (cg_dlWallJumpTrailTime); each fades over
+ * cg_dlWallJumpTrailFade seconds, and new points spawn dimmer over the last
+ * 40% of the run, so the trail thins and fades out instead of stopping.
+ * Drawn from a renderscene wrap, where the view origin is valid. */
+#define DLTRAIL_SLOTS 64
+#define DLTRAIL_POINTS 32
+vector g_dlTrailPos[2048];
+float g_dlTrailTime[2048];
+float g_dlTrailAmt[2048];
+float g_dlTrailCount[64];
+
+static void
+DeadlockTrail_Add(int slot, vector pos, float amount)
+{
+	int base = slot * DLTRAIL_POINTS;
+	int n = (int)g_dlTrailCount[slot];
+	if (n >= DLTRAIL_POINTS) {
+		for (int i = 1; i < n; i++) {
+			g_dlTrailPos[base + i - 1] = g_dlTrailPos[base + i];
+			g_dlTrailTime[base + i - 1] = g_dlTrailTime[base + i];
+			g_dlTrailAmt[base + i - 1] = g_dlTrailAmt[base + i];
+		}
+		n = DLTRAIL_POINTS - 1;
+	}
+	g_dlTrailPos[base + n] = pos;
+	g_dlTrailTime[base + n] = time;
+	g_dlTrailAmt[base + n] = amount;
+	g_dlTrailCount[slot] = n + 1;
+}
+
+static void
+DeadlockTrail_Ribbon(int slot, string material, float width, vector colHead, vector colTail, float alphaScale)
+{
+	int base = slot * DLTRAIL_POINTS;
+	int n = (int)g_dlTrailCount[slot];
+	float life = max(0.05f, autocvar(cg_dlWallJumpTrailFade, 0.45));
+	vector eye = getproperty(VF_ORIGIN);
+	vector prevA = g_vec_null, prevB = g_vec_null;
+	vector prevCol = g_vec_null;
+	float prevAlpha = 0.0f, prevS = 0.0f;
+
+	for (int i = 0; i < n; i++) {
+		vector p = g_dlTrailPos[base + i];
+		vector dir;
+		if (i + 1 < n) {
+			dir = g_dlTrailPos[base + i + 1] - p;
+		} else {
+			dir = p - g_dlTrailPos[base + i - 1];
+		}
+		if (i > 0 && i + 1 < n) {
+			dir = g_dlTrailPos[base + i + 1] - g_dlTrailPos[base + i - 1];
+		}
+
+		float k = bound(0.0f, (time - g_dlTrailTime[base + i]) / life, 1.0f);
+		float fade = pow(1.0f - k, 1.5f) * g_dlTrailAmt[base + i];
+		vector side = crossproduct(dir, eye - p);
+		if (vlen(side) < 0.001f) {
+			side = [0, 0, 1];
+		}
+		side = normalize(side) * (width * 0.5f * (0.35f + 0.65f * (1.0f - k)));
+		vector col = colHead * (1.0f - k) + colTail * k;
+		float alpha = alphaScale * fade;
+		float sCoord = (n > 1) ? ((float)i / (float)(n - 1)) : 0.0f;
+
+		if (i > 0) {
+			R_BeginPolygon(material, 0, 0);
+			R_PolygonVertex(prevA, [prevS, 1], prevCol, prevAlpha);
+			R_PolygonVertex(prevB, [prevS, 0], prevCol, prevAlpha);
+			R_PolygonVertex(p + side, [sCoord, 0], col, alpha);
+			R_PolygonVertex(p - side, [sCoord, 1], col, alpha);
+			R_EndPolygon();
+		}
+		prevA = p - side;
+		prevB = p + side;
+		prevCol = col;
+		prevAlpha = alpha;
+		prevS = sCoord;
+	}
+}
+
+void
+DeadlockTrail_Render(void)
+{
+	float life = max(0.05f, autocvar(cg_dlWallJumpTrailFade, 0.45));
+	for (int slot = 0; slot < DLTRAIL_SLOTS; slot++) {
+		int n = (int)g_dlTrailCount[slot];
+		if (n <= 0) {
+			continue;
+		}
+		/* drop expired points from the tail */
+		int base = slot * DLTRAIL_POINTS;
+		int dead = 0;
+		while (dead < n && time - g_dlTrailTime[base + dead] >= life) {
+			dead++;
+		}
+		if (dead > 0) {
+			for (int i = dead; i < n; i++) {
+				g_dlTrailPos[base + i - dead] = g_dlTrailPos[base + i];
+				g_dlTrailTime[base + i - dead] = g_dlTrailTime[base + i];
+				g_dlTrailAmt[base + i - dead] = g_dlTrailAmt[base + i];
+			}
+			n -= dead;
+			g_dlTrailCount[slot] = n;
+		}
+		if (n < 2) {
+			continue;
+		}
+		float width = autocvar(cg_dlWallJumpTrailWidth, 14);
+		/* soft outer glow, then the bright core (air_jump_trail colours) */
+		DeadlockTrail_Ribbon(slot, "textures/particles/deadlock/walljump_trail_soft", width * 2.2f,
+			[0.52, 0.68, 0.94], [0.22, 0.46, 0.72], 0.22f);
+		DeadlockTrail_Ribbon(slot, "textures/particles/deadlock/walljump_trail", width,
+			[0.82, 0.88, 1.0], [0.25, 0.47, 0.78], 0.75f);
+	}
+}
+
+__wrap void renderscene(void) { if (autocvar(cg_dlWallJumpTrail, 1)) DeadlockTrail_Render(); prior(); }
+
 /* Wall-jump pulse ring: a quad lying on the wall (Bulwark particles always
  * face the camera, so this is drawn as a polygon). Grows with an ease-out and
  * fades like Deadlock's wall_jump dust ring. Tunables: cg_dlWallJumpRingSize
@@ -1202,7 +1322,11 @@ ncPlayer::UpdateDeadlockMoveFX(void)
 {
 	vector wallNorm = [m_stilettoWallNorm[0], m_stilettoWallNorm[1], 0.0f];
 	vector away;
-	vector trailPos = origin + [0.0f, 0.0f, -12.0f];
+	/* torso: cg_dlWallJumpTrailHeight of the way up the hull from the feet */
+	vector trailPos = origin + [0.0f, 0.0f, mins[2] + (maxs[2] - mins[2]) * autocvar(cg_dlWallJumpTrailHeight, 0.72)];
+	if (maxs[2] - mins[2] < 8.0f) {
+		trailPos = origin + [0.0f, 0.0f, 8.0f];
+	}
 
 	if (vlen(wallNorm) > 0.1f) {
 		m_dlLastWallNorm = normalize(wallNorm);
@@ -1254,9 +1378,25 @@ ncPlayer::UpdateDeadlockMoveFX(void)
 	}
 	m_dlPrevWallJumpCd = m_stilettoWallJumpCooldown;
 
-	if (time < m_dlTrailEnd && autocvar(cg_dlWallJumpTrail, 1)) {
-		if (m_dlTrailPrev != trailPos && vlen(trailPos - m_dlTrailPrev) < 256.0f) {
-			trailparticles(particleeffectnum("deadlock_move.wall_jump_trail"), this, m_dlTrailPrev, trailPos);
+	/* tuning aid: cg_dlWallJumpTrailPreview 1 restarts the local player's
+	 * trail every second, so its shape and fade can be watched while moving */
+	if (autocvar(cg_dlWallJumpTrailPreview, 0) && entnum == player_localnum + 1
+		&& time > m_dlTrailEnd + 0.4f) {
+		m_dlTrailEnd = time + autocvar(cg_dlWallJumpTrailTime, 0.6);
+	}
+
+	if (time < m_dlTrailEnd && autocvar(cg_dlWallJumpTrail, 1) && entnum >= 1 && entnum <= DLTRAIL_SLOTS) {
+		int slot = (int)entnum - 1;
+		float runTime = max(0.05f, autocvar(cg_dlWallJumpTrailTime, 0.6));
+		float left = (m_dlTrailEnd - time) / runTime;
+		/* full strength for the first 60% of the run, then ease to nothing */
+		float amount = bound(0.0f, left / 0.4f, 1.0f);
+		/* teleports/respawns: start a fresh trail instead of a long streak */
+		if (vlen(trailPos - m_dlTrailPrev) > 256.0f) {
+			g_dlTrailCount[slot] = 0;
+		}
+		if (g_dlTrailCount[slot] == 0 || vlen(trailPos - m_dlTrailPrev) > 3.0f) {
+			DeadlockTrail_Add(slot, trailPos, amount);
 		}
 	}
 	m_dlTrailPrev = trailPos;

@@ -12,7 +12,11 @@ In the game:
   flat on the wall (`DeadlockWallRing_Draw`, material in `base/scripts/deadlock_fx.shader`), a small light, and the trail.
   Cvars: `cg_dlWallJumpFX`, `cg_dlWallJumpRingSize` (radius, 96), `cg_dlWallJumpRingTime` (0.6),
   `cg_dlWallJumpRingAlpha` (0.85), `cg_dlWallJumpRingPreview 1` (pulses a ring on the wall you look at, for tuning),
-  `cg_dlWallJumpTrail`, `cg_dlWallJumpTrailTime`, `cg_dlWallJumpFX_debug`
+  `cg_dlWallJumpTrail`, `cg_dlWallJumpFX_debug`.
+  Trail (QC ribbon, `DeadlockTrail_Render`): `cg_dlWallJumpTrailTime` (how long it emits, 0.6),
+  `cg_dlWallJumpTrailFade` (each point's fade, 0.45), `cg_dlWallJumpTrailWidth` (14),
+  `cg_dlWallJumpTrailHeight` (fraction of the hull up from the feet, 0.72),
+  `cg_dlWallJumpTrailPreview 1` (restarts your own trail every second, for tuning while moving)
 - `base/deadlock_test.cfg` — exec in a running game to get the four test guns
 
 Iterating: edit the .cfg, then `r_partreload` in the console (no restart). `r_effect deadlock.impact 96`

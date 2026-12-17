@@ -12,3 +12,31 @@ textures/particles/deadlock/walljump_ring
         blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
     }
 }
+
+// Wall-jump trail ribbons (ncPlayer::UpdateDeadlockMoveFX / DeadlockTrail_Render).
+// Textures run S along the trail. Deadlock air_jump_trail: beam_generic_2.
+textures/particles/deadlock/walljump_trail
+{
+    cull disable
+    sort additive
+    surfaceParm nolightmap
+    {
+        map textures/particles/deadlock/dl_beam.png
+        rgbGen vertex
+        alphaGen vertex
+        blendFunc GL_SRC_ALPHA GL_ONE
+    }
+}
+
+textures/particles/deadlock/walljump_trail_soft
+{
+    cull disable
+    sort additive
+    surfaceParm nolightmap
+    {
+        map textures/particles/deadlock/dl_beam_soft.png
+        rgbGen vertex
+        alphaGen vertex
+        blendFunc GL_SRC_ALPHA GL_ONE
+    }
+}
