@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rebuild base/models/player/collier.iqm (and collier_body.png, its skin): Collier's CSO jennifer2.mdl (+ .seq
+# Rebuild base/models/player/collier.iqm: Collier's CSO jennifer2.mdl (+ .seq
 # banks) converted to IQM with the native clips her animgraph and the act_*
 # fallbacks use, then the Clazy shared base clips retargeted onto it.
 #   Tools/build_collier_iqm.sh            (run from the nuclide root)
@@ -13,8 +13,7 @@ trap 'rm -rf "$TMP"' EXIT
 python3 Tools/mdl_to_iqm.py --mdl $J/jennifer2.mdl \
 	--seq $J/jennifer21.seq $J/jennifer22.seq $J/jennifer23.seq \
 	      $J/jennifer24.seq $J/jennifer25.seq $J/jennifer26.seq \
-	--material 0=models/player/collier_body \
-	--texture-png 0=$P/collier_body.png \
+	--material 0=models/player/hero_colors/collier \
 	--lower crouch=18 \
 	--out "$TMP/collier_native.iqm" \
 	--sequences idle1 crouch_idle walk run crouchrun jump longjump \

@@ -1064,17 +1064,3 @@ models/player/hero_colors/collier_accessories
         depthWrite
     }
 }
-
-// Collier's IQM (Tools/build_collier_iqm.sh): her CSO skin exported as-is, so
-// she looks as the jennifer2.mdl did in Bulwark. No player-color layers yet.
-models/player/collier_body
-{
-    cull disable
-    diffusemap models/player/collier_body.png
-    {
-        map $diffuse
-        rgbGen lightingDiffuse
-        alphaFunc GE128
-        depthWrite
-    }
-}

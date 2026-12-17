@@ -11,6 +11,8 @@ entityDef hero_collier
 	"snd_death"				"Player.CollierDeath"
 
 	"model"					"models/player/collier.iqm"
+	/* Mesh material is models/player/hero_colors/collier: baked gradient +
+	 * player-color layers (docs/workflows/hero-player-gradients.md). */
 
 	/* Face travel direction; the graph twists spine and head toward the aim. */
 	"animgraph_face_move"	"1"
