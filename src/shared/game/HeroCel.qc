@@ -17,6 +17,7 @@ HeroCel_HasPlayerColorLayers(entity actor)
         modelName = modelnameforindex(actor.modelindex);
     switch (modelName) {
     case "models/player/jennifer2/jennifer2.mdl":
+    case "models/player/collier.iqm":
     case "models/player/joker.iqm":
     case "models/player/mhp3_hunter.iqm":
     case "models/player/archstiletto_boss.iqm":
@@ -50,6 +51,8 @@ HeroCel_AddEntity(entity actor)
          * Keep the CHALLENGER grading materials on disk for future reuse. */
         switch (modelName) {
         case "models/player/jennifer2/jennifer2.mdl":
+        case "models/player/collier.iqm":
+    case "models/player/collier.iqm":
         case "models/player/joker.iqm":
         case "models/player/mhp3_hunter.iqm":
         case "models/player/archstiletto_boss.iqm":
@@ -73,6 +76,8 @@ HeroCel_AddEntity(entity actor)
             actor.forceshader = g_jokerGradientShader;
         } else if (autocvar_cg_killer7Cel) switch (modelName) {
         case "models/player/jennifer2/jennifer2.mdl":
+        case "models/player/collier.iqm":
+    case "models/player/collier.iqm":
         case "models/player/joker.iqm":
         case "models/player/mhp3_hunter.iqm":
         case "models/player/damus.iqm":

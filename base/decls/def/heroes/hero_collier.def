@@ -1,12 +1,22 @@
 // Collier -- revolver duelist. Roster baseline: 4 HP, shared movement kit and
 // shared speeds (inherited from player). Single primary weapon (v1 scope).
-// Placeholder model (jennifer2) + inherited alice2-family animations.
+// Third-person: CSO jennifer2 converted to IQM (Tools/build_collier_iqm.sh) with
+// her own CSO clips plus the retargeted Clazy shared base clips, driven by
+// models/player/collier.animgraph in Bulwark. The clip names are the CSO
+// sequence names, so the inherited player act_* keys still resolve for the
+// non-animgraph fallback.
 entityDef hero_collier
 {
 	"inherit"				"hero_base"
 	"snd_death"				"Player.CollierDeath"
 
-	"model"					"models/player/jennifer2/jennifer2.mdl"
+	"model"					"models/player/collier.iqm"
+
+	/* Face travel direction; the graph twists spine and head toward the aim. */
+	"animgraph_face_move"	"1"
+	/* Every clip keeps the feet at standing mins (-36); the converter lowers
+	 * the CSO crouch clips by 18 to match, so lift the render origin on crouch. */
+	"model_ground_crouch"	"1"
 
 	"health"				"4"
 	"max_health"			"4"
