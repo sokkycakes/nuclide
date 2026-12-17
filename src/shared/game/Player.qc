@@ -1151,6 +1151,46 @@ AG_WrapAngle180(float a)
 	return a;
 }
 
+/* Wall-jump pulse ring: a quad lying on the wall (Bulwark particles always
+ * face the camera, so this is drawn as a polygon). Grows with an ease-out and
+ * fades like Deadlock's wall_jump dust ring. Tunables: cg_dlWallJumpRingSize
+ * (final radius), cg_dlWallJumpRingTime (life), cg_dlWallJumpRingAlpha. */
+static void
+DeadlockWallRing_Draw(vector org, vector norm, float roll, float age)
+{
+	float life = max(0.05f, autocvar(cg_dlWallJumpRingTime, 0.6));
+	float t = age / life;
+	if (t < 0.0f || t >= 1.0f) {
+		return;
+	}
+
+	float grow = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+	float radius = autocvar(cg_dlWallJumpRingSize, 96) * (0.12f + 0.88f * grow);
+	float fade = (t < 0.06f) ? (t / 0.06f) : pow(1.0f - (t - 0.06f) / 0.94f, 1.6f);
+	float alpha = autocvar(cg_dlWallJumpRingAlpha, 0.85) * fade;
+
+	/* Deadlock wall_jump_dust_ring: 142 131 118 fading to 80 65 51 */
+	vector col = [0.78, 0.73, 0.66] * (1.0f - t) + [0.42, 0.35, 0.28] * t;
+
+	vector u = crossproduct(norm, [0, 0, 1]);
+	if (vlen(u) < 0.01f) {
+		u = crossproduct(norm, [1, 0, 0]);
+	}
+	u = normalize(u);
+	vector v = crossproduct(u, norm);
+	float c = cos(roll) * radius;
+	float sn = sin(roll) * radius;
+	vector a = u * c + v * sn;
+	vector b = v * c - u * sn;
+
+	R_BeginPolygon("textures/particles/deadlock/walljump_ring", 0, 0);
+	R_PolygonVertex(org - a - b, [0, 1], col, alpha);
+	R_PolygonVertex(org - a + b, [0, 0], col, alpha);
+	R_PolygonVertex(org + a + b, [1, 0], col, alpha);
+	R_PolygonVertex(org + a - b, [1, 1], col, alpha);
+	R_EndPolygon();
+}
+
 /* Deadlock's wall-jump burst (particles/generic/wall_jump.vpcf) and an
  * air-jump style trail, from particles/deadlock_move.cfg. Client-side, keyed
  * on the networked wall-jump cooldown jumping up (as the animgraph's
@@ -1183,7 +1223,26 @@ ncPlayer::UpdateDeadlockMoveFX(void)
 		}
 
 		if (autocvar(cg_dlWallJumpFX, 1)) {
-			pointparticles(particleeffectnum("deadlock_move.wall_jump"), origin - (away * 16.0f), away, 1);
+			/* find the wall surface itself: the player can be up to
+			 * STILETTO_WALL_CONTACT_DIST away from it */
+			vector ringOrg = origin - (away * 16.0f);
+			vector ringNorm = away;
+			traceline(origin, origin - (away * 64.0f), MOVE_NOMONSTERS, this);
+			if (trace_fraction < 1.0f && fabs(trace_plane_normal[2]) < 0.7f) {
+				ringNorm = trace_plane_normal;
+				ringOrg = trace_endpos + ringNorm * 0.75f;
+			}
+
+			if (m_dlRingSlot == 0) {
+				m_dlRingTime0 = time; m_dlRingOrg0 = ringOrg; m_dlRingNorm0 = ringNorm;
+				m_dlRingRoll0 = random() * 6.2832f;
+			} else {
+				m_dlRingTime1 = time; m_dlRingOrg1 = ringOrg; m_dlRingNorm1 = ringNorm;
+				m_dlRingRoll1 = random() * 6.2832f;
+			}
+			m_dlRingSlot = 1 - m_dlRingSlot;
+
+			pointparticles(particleeffectnum("deadlock_move.wall_jump"), ringOrg, ringNorm, 1);
 		}
 
 		if (autocvar(cg_dlWallJumpFX_debug, 0)) {
@@ -1201,6 +1260,28 @@ ncPlayer::UpdateDeadlockMoveFX(void)
 		}
 	}
 	m_dlTrailPrev = trailPos;
+
+	/* tuning aid: cg_dlWallJumpRingPreview 1 pulses a ring on whatever wall
+	 * the local player is looking at, every ring lifetime */
+	if (autocvar(cg_dlWallJumpRingPreview, 0) && entnum == player_localnum + 1
+		&& time - m_dlRingTime0 > autocvar(cg_dlWallJumpRingTime, 0.6) + 0.15f) {
+		/* VF_ORIGIN is not set yet during predraw: use the player's own eye */
+		vector viewOrg = GetEyePos();
+		traceline(viewOrg, viewOrg + anglesToForward(v_angle) * 512.0f, MOVE_NOMONSTERS, this);
+		if (trace_fraction < 1.0f) {
+			m_dlRingTime0 = time;
+			m_dlRingNorm0 = trace_plane_normal;
+			m_dlRingOrg0 = trace_endpos + trace_plane_normal * 0.75f;
+			m_dlRingRoll0 = random() * 6.2832f;
+		}
+	}
+
+	if (m_dlRingTime0 > 0.0f) {
+		DeadlockWallRing_Draw(m_dlRingOrg0, m_dlRingNorm0, m_dlRingRoll0, time - m_dlRingTime0);
+	}
+	if (m_dlRingTime1 > 0.0f) {
+		DeadlockWallRing_Draw(m_dlRingOrg1, m_dlRingNorm1, m_dlRingRoll1, time - m_dlRingTime1);
+	}
 }
 
 void

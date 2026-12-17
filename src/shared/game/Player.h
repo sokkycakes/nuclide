@@ -533,6 +533,15 @@ private:
 	vector m_dlLastWallNorm;
 	float m_dlTrailEnd;
 	vector m_dlTrailPrev;
+	float m_dlRingTime0;
+	float m_dlRingTime1;
+	vector m_dlRingOrg0;
+	vector m_dlRingOrg1;
+	vector m_dlRingNorm0;
+	vector m_dlRingNorm1;
+	float m_dlRingRoll0;
+	float m_dlRingRoll1;
+	float m_dlRingSlot;
 	float m_agPrevAirStallTime;
 	bool m_agStallFlip;
 	float m_agPrevHealth;
