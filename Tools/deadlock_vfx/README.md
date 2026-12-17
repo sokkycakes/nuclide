@@ -15,7 +15,7 @@ In the game:
   `cg_dlWallJumpTrail`, `cg_dlWallJumpFX_debug`.
   Trail (QC ribbon, `DeadlockTrail_Render`): `cg_dlWallJumpTrailTime` (how long it emits, 0.6),
   `cg_dlWallJumpTrailFade` (each point's fade, 0.45), `cg_dlWallJumpTrailWidth` (14),
-  `cg_dlWallJumpTrailHeight` (fraction of the hull up from the feet, 0.72),
+  `cg_dlWallJumpTrailHeight` (fraction of the hull up from the feet, 0.72), `cg_dlWallJumpTrailSpacing` (units between points, 6),
   `cg_dlWallJumpTrailPreview 1` (restarts your own trail every second, for tuning while moving)
 - `base/deadlock_test.cfg` — exec in a running game to get the four test guns
 

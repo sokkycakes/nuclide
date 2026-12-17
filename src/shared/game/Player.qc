@@ -1158,10 +1158,10 @@ AG_WrapAngle180(float a)
  * 40% of the run, so the trail thins and fades out instead of stopping.
  * Drawn from a renderscene wrap, where the view origin is valid. */
 #define DLTRAIL_SLOTS 64
-#define DLTRAIL_POINTS 32
-vector g_dlTrailPos[2048];
-float g_dlTrailTime[2048];
-float g_dlTrailAmt[2048];
+#define DLTRAIL_POINTS 64
+vector g_dlTrailPos[4096];
+float g_dlTrailTime[4096];
+float g_dlTrailAmt[4096];
 float g_dlTrailCount[64];
 
 static void
@@ -1181,6 +1181,34 @@ DeadlockTrail_Add(int slot, vector pos, float amount)
 	g_dlTrailTime[base + n] = time;
 	g_dlTrailAmt[base + n] = amount;
 	g_dlTrailCount[slot] = n + 1;
+}
+
+/* The newest point is a live head that follows the body every frame; it is
+ * committed (and a new head started) once it is cg_dlWallJumpTrailSpacing
+ * units from the last committed point. Spacing is measured against the
+ * committed points, never per frame, so the trail is frame-rate independent. */
+static void
+DeadlockTrail_Sample(int slot, vector pos, float amount)
+{
+	int base = slot * DLTRAIL_POINTS;
+	int n = (int)g_dlTrailCount[slot];
+	float spacing = max(1.0f, autocvar(cg_dlWallJumpTrailSpacing, 6));
+
+	if (n < 2) {
+		/* need a tail point plus a head before anything can be drawn */
+		if (n == 0 || vlen(pos - g_dlTrailPos[base]) > 0.5f) {
+			DeadlockTrail_Add(slot, pos, amount);
+		}
+		return;
+	}
+
+	if (vlen(g_dlTrailPos[base + n - 1] - g_dlTrailPos[base + n - 2]) >= spacing) {
+		DeadlockTrail_Add(slot, pos, amount);
+	} else {
+		g_dlTrailPos[base + n - 1] = pos;
+		g_dlTrailTime[base + n - 1] = time;
+		g_dlTrailAmt[base + n - 1] = amount;
+	}
 }
 
 static void
@@ -1242,8 +1270,11 @@ DeadlockTrail_Render(void)
 		if (n <= 0) {
 			continue;
 		}
-		/* drop expired points from the tail */
 		int base = slot * DLTRAIL_POINTS;
+		if (autocvar(cg_dlWallJumpFX_debug, 0) >= 3) {
+			printf("DL_TRAIL slot %i points %i rtime %f ptime %f cltime %f\n", slot, n, time, g_dlTrailTime[base + n - 1], cltime);
+		}
+		/* drop expired points from the tail */
 		int dead = 0;
 		while (dead < n && time - g_dlTrailTime[base + dead] >= life) {
 			dead++;
@@ -1395,9 +1426,7 @@ ncPlayer::UpdateDeadlockMoveFX(void)
 		if (vlen(trailPos - m_dlTrailPrev) > 256.0f) {
 			g_dlTrailCount[slot] = 0;
 		}
-		if (g_dlTrailCount[slot] == 0 || vlen(trailPos - m_dlTrailPrev) > 3.0f) {
-			DeadlockTrail_Add(slot, trailPos, amount);
-		}
+		DeadlockTrail_Sample(slot, trailPos, amount);
 	}
 	m_dlTrailPrev = trailPos;
 
