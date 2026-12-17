@@ -527,6 +527,12 @@ private:
 	float m_agPeakTimer;
 	float m_agLastWallSide;
 	float m_agPrevWallJumpCd;
+	/* Deadlock wall-jump burst/trail (UpdateDeadlockMoveFX) */
+	float m_dlPrevWallJumpCd;
+	float m_dlLastWallTime;
+	vector m_dlLastWallNorm;
+	float m_dlTrailEnd;
+	vector m_dlTrailPrev;
 	float m_agPrevAirStallTime;
 	bool m_agStallFlip;
 	float m_agPrevHealth;
@@ -552,6 +558,7 @@ private:
 	nonvirtual void UpdatePlayerAnimation_Valve(float timelength);
 #ifdef CLIENT
 	nonvirtual void UpdatePlayerAnimGraph(float dt);
+	nonvirtual void UpdateDeadlockMoveFX(void);
 #endif
 };
 

@@ -1,0 +1,208 @@
+// Deadlock weapon behaviours for testing in Stiletto.
+// Numbers come from Deadlock scripts/abilities.vdata (citadel_weapon_*_set m_WeaponInfo).
+// Damage is scaled to Stiletto's 4-HP roster (1 per hit); everything else is Deadlock's.
+// Give one with:  giveInventoryItem weapon_dl_pistol   (or _rifle, _kelvin, _thumper)
+// or exec deadlock_test.cfg in a running game to get all four.
+// Effects: particles/deadlock.cfg.
+
+// ---------------------------------------------------------------------------
+// Shared bits
+// ---------------------------------------------------------------------------
+entityDef damage_dl_bullet
+{
+	"damage"		"1"
+}
+
+entityDef weapon_dl_base
+{
+	"editor_usage"		"Deadlock test weapon (base)"
+	"spawnclass"		"ncWeapon"
+	"model"				"progs/g_nail.mdl"
+	"model_view"		"models/v_kingcobra.mdl"
+	"snd_acquire"		"weapon.pickup"
+	"snd_respawn"		"item.respawn"
+	"spin"				"1"
+	"pickupFlash"		"1"
+	"animPrefix"		"nailgun"
+	"ammoType"			"ammo_nails"
+	"infiniteReserve"	"1"
+	"ammoRequired"		"1"
+	"ammoPerShot"		"1"
+	"act_fire"			"0"
+	"act_idle"			"0"
+	"act_draw"			"-1"
+	"snd_fire"			"weapon_collier_sidearm.shoot"
+	"snd_empty"			"weapon.empty"
+	"snd_reload"		"weapon.pickup"
+	"hudSlot"			"4"
+	"weight"			"1"
+	"crosshair"			"none"
+}
+
+// ---------------------------------------------------------------------------
+// 1) Hitscan pistol with Deadlock's default tracer (citadel_weapon_gunslinger_set)
+//    m_flCycleTime 0.1, clip 22, m_flBulletSpeed 16000 (drawn by the tracer slug)
+// ---------------------------------------------------------------------------
+// Projectiles here are self-contained (no inherit) so tuning one never moves another weapon.
+entityDef projectile_dl_hitscan
+{
+	"spawnclass"		"ncProjectile"
+	"is_bullet"			"1"
+	"def_damage"		"damage_dl_bullet"
+	"damage"			"1"
+	"hitscans"			"1"
+	"range"				"8192"
+	"spread"			"0.008 0.008"
+	"offset"			"24 -4 -7"
+	"fx_path"			"deadlock.tracer"
+	"model_detonate"	"deadlock.impact"
+	// Stiletto's own surface impact would sit on top of Deadlock's; keep only the decal.
+	"detonate_on_world"	"0"
+	"decal_detonate"	"Impact.BigShot"
+}
+
+entityDef fireInfo_dl_pistol
+{
+	"def_onFire"		"projectile_dl_hitscan"
+	"fireRate"			"0.1"
+	"reloadTime"		"1.6"
+	"semiAuto"			"0"
+	"punchSpring"		"-0.4 0.15 0"
+	"act_reload"		"0"
+	"act_reloadEmpty"	"0"
+}
+
+entityDef weapon_dl_pistol
+{
+	"inherit"			"weapon_dl_base"
+	"editor_usage"		"Deadlock default gun, hitscan + tracer"
+	"def_fireInfo"		"fireInfo_dl_pistol"
+	"inv_name"			"DL Pistol (hitscan)"
+	"clipSize"			"22"
+	"clipSizeDefault"	"22"
+	"hudSlotPos"		"0"
+}
+
+// ---------------------------------------------------------------------------
+// 2) Same gun, simulated like Deadlock does it: a real projectile at
+//    16000 u/s with m_flBulletGravityScale 0.8 and a 3-unit radius.
+// ---------------------------------------------------------------------------
+entityDef projectile_dl_bullet
+{
+	"spawnclass"		"ncProjectile"
+	"guardParry"		"1"
+	"detonate_on_fuse"	"0"
+	"detonate_on_death"	"0"
+	"detonate_on_world"	"1"
+	"detonate_on_actor"	"1"
+	"def_damage"		"damage_dl_bullet"
+	"velocity"			"16000"
+	"gravity"			"0.8"
+	"fuse"				"2"
+	"mins"				"-3 -3 -3"
+	"maxs"				"3 3 3"
+	"offset"			"24 -4 -7"
+	"fx_path"			"deadlock.muzzle"
+	"smoke_fly"			"deadlock.bullet_trail"
+	"model_detonate"	"deadlock.impact"
+	"decal_detonate"	"Impact.BigShot"
+	"snd_explode"		""
+	"debris_count"		"0"
+}
+
+entityDef fireInfo_dl_rifle
+{
+	"inherit"			"fireInfo_dl_pistol"
+	"def_onFire"		"projectile_dl_bullet"
+}
+
+entityDef weapon_dl_rifle
+{
+	"inherit"			"weapon_dl_base"
+	"editor_usage"		"Deadlock default gun, simulated bullets"
+	"def_fireInfo"		"fireInfo_dl_rifle"
+	"inv_name"			"DL Rifle (simulated)"
+	"clipSize"			"22"
+	"clipSizeDefault"	"22"
+	"hudSlotPos"		"1"
+}
+
+// ---------------------------------------------------------------------------
+// 3) Kelvin (citadel_weapon_kelvin_set): 6300 u/s, gravity 0.3, radius 6,
+//    cycle 0.2625, clip 14. Visible ice slug with plasma/vapour trail.
+// ---------------------------------------------------------------------------
+entityDef projectile_dl_kelvin
+{
+	"inherit"			"projectile_dl_bullet"
+	"velocity"			"6300"
+	"gravity"			"0.3"
+	"mins"				"-6 -6 -6"
+	"maxs"				"6 6 6"
+	"fx_path"			"deadlock.kelvin_muzzle"
+	"smoke_fly"			"deadlock.kelvin_trail"
+	"model_detonate"	"deadlock.kelvin_impact"
+	"light_color"		"0.35 0.6 1"
+	"light_radius"		"90"
+	"light_offset"		"0 0 0"
+}
+
+entityDef fireInfo_dl_kelvin
+{
+	"def_onFire"		"projectile_dl_kelvin"
+	"fireRate"			"0.2625"
+	"reloadTime"		"2.0"
+	"punchSpring"		"-0.8 0.2 0"
+	"act_reload"		"0"
+	"act_reloadEmpty"	"0"
+}
+
+entityDef weapon_dl_kelvin
+{
+	"inherit"			"weapon_dl_base"
+	"editor_usage"		"Deadlock Kelvin, ice projectile"
+	"def_fireInfo"		"fireInfo_dl_kelvin"
+	"inv_name"			"DL Kelvin"
+	"clipSize"			"14"
+	"clipSizeDefault"	"14"
+	"hudSlotPos"		"2"
+}
+
+// ---------------------------------------------------------------------------
+// 4) Warden / Thumper (citadel_weapon_thumper_set): 4900 u/s, gravity 0.25,
+//    radius 8, cycle 0.6, clip 6, demoman_tracer_explode on impact.
+// ---------------------------------------------------------------------------
+entityDef projectile_dl_thumper
+{
+	"inherit"			"projectile_dl_bullet"
+	"velocity"			"4900"
+	"gravity"			"0.25"
+	"mins"				"-8 -8 -8"
+	"maxs"				"8 8 8"
+	"fx_path"			"deadlock.warden_muzzle"
+	"smoke_fly"			"deadlock.warden_trail"
+	"model_detonate"	"deadlock.warden_impact"
+	"light_color"		"1 0.6 0.25"
+	"light_radius"		"70"
+	"light_offset"		"0 0 0"
+}
+
+entityDef fireInfo_dl_thumper
+{
+	"def_onFire"		"projectile_dl_thumper"
+	"fireRate"			"0.6"
+	"reloadTime"		"2.2"
+	"punchSpring"		"-2 0.4 0"
+	"act_reload"		"0"
+	"act_reloadEmpty"	"0"
+}
+
+entityDef weapon_dl_thumper
+{
+	"inherit"			"weapon_dl_base"
+	"editor_usage"		"Deadlock Warden/Thumper slug"
+	"def_fireInfo"		"fireInfo_dl_thumper"
+	"inv_name"			"DL Thumper"
+	"clipSize"			"6"
+	"clipSizeDefault"	"6"
+	"hudSlotPos"		"3"
+}

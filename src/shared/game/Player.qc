@@ -1151,6 +1151,58 @@ AG_WrapAngle180(float a)
 	return a;
 }
 
+/* Deadlock's wall-jump burst (particles/generic/wall_jump.vpcf) and an
+ * air-jump style trail, from particles/deadlock_move.cfg. Client-side, keyed
+ * on the networked wall-jump cooldown jumping up (as the animgraph's
+ * wall_jump trigger is), so the local player sees it without waiting for the
+ * server and remote players see it too. Stiletto_WallJump clears the wall
+ * normal in the same frame it jumps, so the last normal seen is kept. */
+void
+ncPlayer::UpdateDeadlockMoveFX(void)
+{
+	vector wallNorm = [m_stilettoWallNorm[0], m_stilettoWallNorm[1], 0.0f];
+	vector away;
+	vector trailPos = origin + [0.0f, 0.0f, -12.0f];
+
+	if (vlen(wallNorm) > 0.1f) {
+		m_dlLastWallNorm = normalize(wallNorm);
+		m_dlLastWallTime = time;
+	}
+
+	if (m_stilettoWallJumpCooldown > m_dlPrevWallJumpCd + 0.05f) {
+		away = m_dlLastWallNorm;
+
+		if (time - m_dlLastWallTime > 0.5f || vlen(away) < 0.1f) {
+			away = [velocity[0], velocity[1], 0.0f];
+
+			if (vlen(away) > 1.0f) {
+				away = normalize(away);
+			} else {
+				away = anglesToForward([0.0f, angles[1], 0.0f]) * -1.0f;
+			}
+		}
+
+		if (autocvar(cg_dlWallJumpFX, 1)) {
+			pointparticles(particleeffectnum("deadlock_move.wall_jump"), origin - (away * 16.0f), away, 1);
+		}
+
+		if (autocvar(cg_dlWallJumpFX_debug, 0)) {
+			printf("DL_WALLJUMP ent %d at %v away %v\n", entnum, origin, away);
+		}
+
+		m_dlTrailEnd = time + autocvar(cg_dlWallJumpTrailTime, 0.6);
+		m_dlTrailPrev = trailPos;
+	}
+	m_dlPrevWallJumpCd = m_stilettoWallJumpCooldown;
+
+	if (time < m_dlTrailEnd && autocvar(cg_dlWallJumpTrail, 1)) {
+		if (m_dlTrailPrev != trailPos && vlen(trailPos - m_dlTrailPrev) < 256.0f) {
+			trailparticles(particleeffectnum("deadlock_move.wall_jump_trail"), this, m_dlTrailPrev, trailPos);
+		}
+	}
+	m_dlTrailPrev = trailPos;
+}
+
 void
 ncPlayer::UpdatePlayerAnimGraph(float dt)
 {
@@ -1795,6 +1847,7 @@ ncPlayer::predraw(void)
 	/* Advance pose blending / runtime .animgraph once per render frame for both local and remote players. */
 	RenderPoseBlend();
 	UpdatePlayerAnimGraph(clframetime);
+	UpdateDeadlockMoveFX();
 
 	/* Models whose clips keep feet at standing mins.z (-36) sink by
 	 * (crouchMins.z - standMins.z) (+18) when pm_boxcenter=1 drops origin.z on

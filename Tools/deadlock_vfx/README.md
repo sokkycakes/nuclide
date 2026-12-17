@@ -1,0 +1,24 @@
+# Deadlock VFX port
+
+Deadlock weapon/tracer/projectile effects and the wall-jump burst + trail, rebuilt for Bulwark.
+
+In the game:
+- `base/particles/deadlock.cfg` — tracer, muzzle, impact, bullet/Kelvin/Thumper trails and impacts
+- `base/particles/deadlock_move.cfg` — `wall_jump` burst and `wall_jump_trail`
+- `base/textures/particles/deadlock/` — textures converted from Deadlock's particle materials
+- `base/decls/def/weapons/deadlock.def` — `weapon_dl_pistol` (hitscan), `_rifle` (simulated 16000 u/s bullets),
+  `_kelvin`, `_thumper`; numbers from Deadlock `scripts/abilities.vdata`
+- `src/shared/game/Player.qc` `ncPlayer::UpdateDeadlockMoveFX` — client-side wall-jump burst/trail
+  (cvars `cg_dlWallJumpFX`, `cg_dlWallJumpTrail`, `cg_dlWallJumpTrailTime`, `cg_dlWallJumpFX_debug`)
+- `base/deadlock_test.cfg` — exec in a running game to get the four test guns
+
+Iterating: edit the .cfg, then `r_partreload` in the console (no restart). `r_effect deadlock.impact 96`
+or `r_effect deadlock_move.wall_jump 160` spawns an effect on the wall you look at; `r_trail deadlock.tracer 800`
+draws a trail along the view. Def changes need a map restart; Player.qc changes need a csprogs rebuild.
+
+Re-extracting from Deadlock (needs ValveResourceFormat's Source2Viewer-CLI, set `VRF_CLI`):
+
+    python3 -I Tools/deadlock_vfx/pull_particles.py /tmp/dl particles/generic/wall_jump.vpcf ...
+    python3 -I Tools/deadlock_vfx/build_textures.py /tmp/dl base
+
+The textures and numbers are Valve's: test material only, not for a public build.
