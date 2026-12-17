@@ -26,27 +26,29 @@ strings or code, not checked by running it.
 | `fusion.css` | source-confirmed. Identical to bulwark-engine `data/panorama/styles/qt/fusion.css` (branches ltlxcx and upkyrb). |
 | `glyphs/**` | source-confirmed. Xelu controller prompts, CC0 (`licenses/Xelu.txt`). |
 | `licenses/*.txt` | source-confirmed. Shown by `Stiletto --licenses`. |
+| `art.bmp`, `fonts/**` | source-confirmed |
 
 There was **no JavaScript** in the binary's resource table. The launcher has
 no Panorama script file. All behaviour (button labels, state changes, glyph
 choice, progress text) lives in compiled C++, which is not recoverable as
 source. See "Behaviour" below for what was observed instead.
 
-## Files kept private
+## Fonts and art
 
-These were embedded too, but they can't go in this public repository. They
-are in `sokkycakes/bulwark-private-assets`, branch
-`claude/project-thread-34737d`, under `sources/stiletto-launcher-panorama/`:
+Also extracted byte for byte, and committed here on 2026-12-17 because
+sokky chose to ship them in the launcher:
 
-- `panorama/art.bmp`: the 1280x720 background with the "stiletto" logo.
-  Its origin isn't known, so it's kept private until sokky says otherwise.
-- `panorama/fonts/standard_07_57.ttf/standard_07_57.ttf` (family "standard")
-  and `.../hooge-0557-regular_ufonts.com.ttf` (family "hooge"): pixel fonts
-  with no licence text in the binary. The odd folder name is the real
-  embedded path.
-- `panorama/fonts/arial.ttf` (family "Arial"): Microsoft Arial, the same file
-  as the `ms-fonts` pack (sha256 starts `35c0f3559d8d`). Not copied again.
-- `Stiletto`: the original binary.
+- `art.bmp`: the 1280x720 background with the "stiletto" logo, made in
+  sokky's ChatGPT session.
+- `fonts/standard_07_57.ttf/standard_07_57.ttf` (family "standard") and
+  `fonts/standard_07_57.ttf/hooge-0557-regular_ufonts.com.ttf` (family
+  "hooge"): pixel fonts. No licence text came with them. The odd folder name
+  is the real embedded path.
+- `fonts/arial.ttf` (family "Arial"): Microsoft Arial, the same file as the
+  `ms-fonts` pack in bulwark-private-assets.
+
+The original binary is kept in `sokkycakes/bulwark-private-assets`, branch
+`claude/project-thread-34737d`, `sources/stiletto-launcher-panorama/`.
 
 ## Behaviour (observed and inferred)
 

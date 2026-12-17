@@ -18,10 +18,9 @@ linux)
 	# The Linux launcher draws the Panorama front end (panorama/, see
 	# panorama/README.md) unless PANORAMA=0. It needs PanoramaEngine and
 	# gdifont from bulwark-engine: BULWARK_SRC names a checkout, or one is
-	# fetched into .deps/ at PANORAMA_BULWARK_REF. PANORAMA_PRIVATE names a
-	# folder with the private files (panorama/art.bmp, panorama/fonts/...),
-	# e.g. bulwark-private-assets/sources/stiletto-launcher-panorama plus
-	# arial.ttf; without them the window has no art and uses DejaVu.
+	# fetched into .deps/ at PANORAMA_BULWARK_REF. Everything in panorama/
+	# is embedded; PANORAMA_PRIVATE can name a folder whose panorama/ files
+	# replace them. A missing font or art falls back to DejaVu and no art.
 	# SDL2 is built from source and linked in statically, so the launcher only
 	# needs libc; SDL itself loads X11/Wayland/PulseAudio at run time.
 	# SDL2_SYSTEM=1 links the system's libSDL2 instead.

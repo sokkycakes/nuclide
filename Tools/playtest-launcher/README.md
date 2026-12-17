@@ -178,9 +178,8 @@ old for PanoramaEngine's C++20).
 - `./build.sh linux` builds it (`PANORAMA=0` for the classic UI). It needs
   g++ 13 and cmake, and takes PanoramaEngine from `BULWARK_SRC` or fetches
   bulwark-engine into `.deps/`.
-- The art and the three fonts are private (bulwark-private-assets). Point
-  `PANORAMA_PRIVATE` at a folder holding `panorama/art.bmp` and
-  `panorama/fonts/...` to embed them. Without them (CI, public releases) the
-  launcher has no art and uses DejaVu.
+- The art and the three fonts (Arial and two pixel fonts) are in
+  `panorama/` and ship in every build (sokky, 2026-12-17). If one is
+  missing, the launcher falls back to DejaVu and no art.
 - `--capture` writes the seven UI states to `state1.bmp`..`state7.bmp`
   without a window or network; `--classic-ui` draws the old UI.

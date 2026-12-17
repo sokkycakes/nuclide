@@ -125,8 +125,7 @@ jobs:
         run: |
           Tools/playtest-launcher/build.sh windows
           # Linux draws the Panorama front end with PanoramaEngine and gdifont
-          # from the Bulwark checkout. The private fonts and art stay out of
-          # this public release, so it falls back to DejaVu and no art.
+          # from the Bulwark checkout, with the fonts and art in panorama/.
           BULWARK_SRC="$GITHUB_WORKSPACE/.bulwark-src" CC=gcc-13 CXX=g++-13 Tools/playtest-launcher/build.sh linux
 
       - name: Build Bulwark (the Linux build runs Stiletto on it)
