@@ -420,18 +420,47 @@ static void start_update(ui *u, int verify)
 	update_start(&up);
 }
 
+#define PL_MAX_ARGV 40
 static char g_exec_exe[1200];
-static const char *g_exec_argv[20];
+static const char *g_exec_argv[PL_MAX_ARGV];
+
+/* Extra launch arguments from launch-local.txt in the install folder: one or
+ * more per line, whitespace separated, # starts a comment. The file is never
+ * published, so updates and Repair leave it alone; it is how one PC adds
+ * private game dirs (-game <dir>) on top of the published build. */
+static int local_args(const char *install_dir, const char **argv, int n, int max)
+{
+	static char buf[4096];
+	char path[1200], *text, *line, *save = NULL;
+	size_t used = 0;
+	pl_join(path, sizeof(path), install_dir, "launch-local.txt");
+	if (!(text = read_text_file(path, NULL))) return n;
+	for (line = strtok_r(text, "\r\n", &save); line; line = strtok_r(NULL, "\r\n", &save)) {
+		char *tok, *s2 = NULL, *hash = strchr(line, '#');
+		if (hash) *hash = 0;
+		for (tok = strtok_r(line, " \t", &s2); tok && n < max; tok = strtok_r(NULL, " \t", &s2)) {
+			size_t len = strlen(tok) + 1;
+			if (used + len > sizeof(buf)) break;
+			memcpy(buf + used, tok, len);
+			argv[n++] = buf + used;
+			used += len;
+			printf("launch-local.txt: %s\n", tok);
+		}
+	}
+	free(text);
+	return n;
+}
 
 static void play(ui *u)
 {
 	static char exe[1200];
-	const char *argv[20];
+	const char *argv[PL_MAX_ARGV];
 	int n = 0;
 	update_snapshot(&u->st);
 	pl_join(exe, sizeof(exe), u->cfg.up.install_dir, u->st.run_exe);
 	argv[n++] = exe;
-	for (int i = 0; i < u->st.run_argc && n < 19; i++) argv[n++] = u->st.run_args[i];
+	for (int i = 0; i < u->st.run_argc && n < PL_MAX_ARGV - 1; i++) argv[n++] = u->st.run_args[i];
+	n = local_args(u->cfg.up.install_dir, argv, n, PL_MAX_ARGV - 1);
 	argv[n] = NULL;
 	if (!pl_exists(exe)) {
 		snprintf(u->launch_error, sizeof(u->launch_error), "Could not find %s. Try Repair Game Files.", u->st.run_exe);

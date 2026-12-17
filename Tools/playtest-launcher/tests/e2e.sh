@@ -132,6 +132,22 @@ check "changed file updated" "cmp -s src/base/progs.dat client/game/base/progs.d
 check "new file added" "cmp -s src/base/maps/new.txt client/game/base/maps/new.txt"
 check "removed file deleted" "[ ! -e client/game/base/maps/m5.txt ]"
 check "user config kept" "grep -q jump client/game/base/cfg/default.cfg"
+
+# ---- 2b. launch-local.txt adds this PC's own args; its private game dir survives updates
+mkdir -p client/game/private_overlay
+echo "local only" > client/game/private_overlay/note.txt
+printf '# private overlay on this PC only\n-game private_overlay  # stacked on base\n\n+set dev 1\n' > client/game/launch-local.txt
+rm -f client/game/launched.txt
+cat > s2b.txt <<'EOF2'
+wait ready 120
+press a
+sleep 1500
+expect_launched
+EOF2
+run_launcher --test-script s2b.txt > s2b.log
+check "launch-local.txt args appended" "grep -q 'launched: -game base +map start -game private_overlay +set dev 1' client/game/launched.txt"
+check "private game dir kept after update and launch" "[ -f client/game/private_overlay/note.txt ] && [ -f client/game/launch-local.txt ]"
+rm -rf client/game/private_overlay client/game/launch-local.txt
 B=$(stats)
 check "delta download is small ($B bytes, full build is 60 MB)" "[ $B -lt 1000000 ]"
 
