@@ -16,6 +16,13 @@
 
 noref .vector v_angle;
 
+/* Bullet limb hits (game/LimbHits.qc). Shared so client prediction matches. */
+#define LIMB_SLOW_STRENGTH 0.5f /* speed lost at the moment of the hit; fades to 0 */
+#define LIMB_DISARM_HAND 2.0f
+#define LIMB_DISARM_ARM 1.0f
+#define LIMB_SLOW_FOOT 1.0f
+#define LIMB_SLOW_LEG 0.5f
+
 /** This entity class represents every player client.
 
 When clients connect via the connect command, they will findthemselves
@@ -335,6 +342,11 @@ private:
 	int m_stilettoGrappleActionHeld;
 	NETWORKED_VECTOR(m_stilettoWallNorm)
 	NETWORKED_FLOAT(m_stilettoWallJumpCooldown)
+	/* bullet limb hits (LimbHits.qc): weapon lockout, fading slow.
+	 * Owner-predicted like the other PLAYER_STILETTO timers. */
+	NETWORKED_FLOAT(m_limbDisarmTime)
+	NETWORKED_FLOAT(m_limbSlowTime)
+	NETWORKED_FLOAT(m_limbSlowTotal)
 	NETWORKED_FLOAT(m_stilettoAirDodgeCharges)
 	NETWORKED_FLOAT(m_stilettoAirStallCharges)
 	NETWORKED_FLOAT(m_stilettoDoubleJumpCharges)

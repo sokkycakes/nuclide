@@ -207,3 +207,8 @@ WriteEntityEvent(float to, entity targetEntity, float eventType)
  *  @ingroup entities
  *  Entity classes that run entirely on the server.
  */
+
+/* shared/game/LimbHits.qc */
+void Limb_Probe(entity pl);
+bool Limb_ApplyBulletHit(entity victim, vector hitPos, vector rayDir);
+void Limb_Test(entity pl, string part);

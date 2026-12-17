@@ -1059,7 +1059,23 @@ ncProjectile::_ApplyDamage(void)
 	damageDecl.AddKey("push", ftos(pushForce));
 	damageDecl.AddKey("location", vtos(m_hitLocation));
 	vector dmgDir = anglesToForward(angles);
-	m_eMultiTarget.Damage(this, owner, damageDecl, m_flDmgMultiplier, vectorNormalize(angles), m_hitLocation);
+	float dmgMultiplier = m_flDmgMultiplier;
+
+	/* bullet limb hits (LimbHits.qc): 1 damage plus a debuff. Bullets are
+	 * is_bullet projectiles or ones that set "limbHits" "1"; "limbHits" "0"
+	 * opts a bullet out. */
+	string limbKey = GetDefString("limbHits");
+	bool limbBullet = STRING_SET(limbKey) ? stof(limbKey) != 0 : GetDefBool("is_bullet");
+	if (limbBullet && m_eMultiTarget.takedamage != DAMAGE_NO) {
+		vector rayDir = (vlen(velocity) > 1.0f) ? velocity
+			: (m_hitLocation - (owner.origin + owner.view_ofs));
+		if (Limb_ApplyBulletHit(m_eMultiTarget, m_hitLocation, rayDir)) {
+			damageDecl.AddKey("damage", "1");
+			dmgMultiplier = 1.0f;
+		}
+	}
+
+	m_eMultiTarget.Damage(this, owner, damageDecl, dmgMultiplier, vectorNormalize(angles), m_hitLocation);
 	remove(damageDecl);
 
 	m_eMultiTarget = __NULL__;

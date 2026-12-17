@@ -89,6 +89,7 @@ entityDef weapon_dl_pistol
 // ---------------------------------------------------------------------------
 entityDef projectile_dl_bullet
 {
+	"limbHits"		"1"
 	"spawnclass"		"ncProjectile"
 	"guardParry"		"1"
 	"detonate_on_fuse"	"0"
@@ -173,6 +174,7 @@ entityDef weapon_dl_kelvin
 // ---------------------------------------------------------------------------
 entityDef projectile_dl_thumper
 {
+	"limbHits"		"0"
 	"inherit"			"projectile_dl_bullet"
 	"velocity"			"4900"
 	"gravity"			"0.25"

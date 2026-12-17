@@ -18,6 +18,7 @@ physics/pmove.qc
 physics/Vehicle.qc
 game/Attack.qc
 game/Actor.qc
+game/LimbHits.qc
 ai/Monster.qc
 ai/SquadMonster.qc
 ai/TalkMonster.qc

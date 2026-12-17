@@ -474,7 +474,12 @@ ncPlayer::Physics_MaxSpeed(void)
 	}
 
 	/* Rage Install (arch_install.qc) raises the boss's ground speed. */
-	return wishSpeed * speedMod * ArchInstall_MoveScale(this) * (m_stilettoBackstabSlowTime > 0.0f ? 0.3f : (m_julietOrbInside > 0.0f ? 0.75f : 1.0f));
+	/* bullet to the foot/leg (LimbHits.qc): slow that fades out linearly */
+	float limbSlow = 1.0f;
+	if (m_limbSlowTime > 0.0f && m_limbSlowTotal > 0.0f) {
+		limbSlow = 1.0f - LIMB_SLOW_STRENGTH * (m_limbSlowTime / m_limbSlowTotal);
+	}
+	return limbSlow * wishSpeed * speedMod * ArchInstall_MoveScale(this) * (m_stilettoBackstabSlowTime > 0.0f ? 0.3f : (m_julietOrbInside > 0.0f ? 0.75f : 1.0f));
 }
 
 void

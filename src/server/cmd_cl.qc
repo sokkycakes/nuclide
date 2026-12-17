@@ -292,6 +292,12 @@ Cmd_ParseClientCommand(ncClient sender, string cmd, int commandArguments)
 	case "joinTeam":
 		g_grMode.PlayerRequestTeam((ncPlayer)sender, (int)stoi(argv(1)));
 		break;
+	case "limbProbe":
+		Limb_Probe(self);
+		break;
+	case "limbTest":
+		Limb_Test(self, argv(1));
+		break;
 	case "nuclide_abi_grapple":
 		/* Compatibility shim: old cmd callers still work; route via hero actions. */
 		if (is.Player(sender)) {

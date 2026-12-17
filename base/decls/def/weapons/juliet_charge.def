@@ -73,6 +73,7 @@ entityDef damage_julietFull
 
 entityDef projectile_juliet_min
 {
+	"limbHits"		"1"
 	"inherit"		"projectile_nail"
 	"model"			"models/projectiles/collier_bullet.iqm"
 	"smoke_fly"		"weapon_hltrail.trail"
