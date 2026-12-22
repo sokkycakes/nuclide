@@ -1,4 +1,4 @@
-"""Restore the released Linux engine for a game-only playtest update."""
+"""Restore the released Linux and Windows engine for a game-only playtest update."""
 import hashlib
 import json
 from pathlib import Path
@@ -27,9 +27,12 @@ def restore(url, revision, destination):
     subprocess.run(["git", "merge-base", "--is-ancestor", previous, "HEAD"], check=True)
     subprocess.run(["git", "diff", "--quiet", previous, "HEAD", "--",
                     "Tools/playtest-launcher/build.sh",
-                    "Tools/playtest-launcher/tools/build_bulwark.sh"], check=True)
+                    "Tools/playtest-launcher/tools/build_bulwark.sh",
+                    "Tools/playtest-launcher/tools/build_bulwark_windows.sh",
+                    "Tools/playtest-launcher/tools/llvm-mingw.sh"], check=True)
     files = {f["path"]: f for f in manifest["files"] if f["path"].startswith("bulwark/")}
-    for required in ("bulwark/bulwark", "bulwark/bulwark-ded", "bulwark/VERSION.txt"):
+    for required in ("bulwark/bulwark", "bulwark/bulwark-ded", "bulwark/bulwark.exe",
+                     "bulwark/bulwark-ded.exe", "bulwark/VERSION.txt"):
         if required not in files:
             raise ValueError(f"missing {required}")
     check((revision + "\n").encode(), files["bulwark/VERSION.txt"]["sha256"])

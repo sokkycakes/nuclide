@@ -76,7 +76,7 @@ jobs:
     needs: progs
     runs-on: ubuntu-22.04   # older glibc, so the Linux launcher runs on more distros
     env:
-      # Linux engine with FTE bot presets, title return and the Online Hub selector.
+      # Linux and Windows engine with FTE bot presets, title return and the Online Hub selector.
       BULWARK_REF: playtest-hub-choice
     timeout-minutes: 60
     steps:
@@ -118,7 +118,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: Tools/playtest-launcher/.deps
-          key: playtest-launcher-deps-${{ hashFiles('Tools/playtest-launcher/build.sh') }}
+          key: playtest-launcher-deps-${{ hashFiles('Tools/playtest-launcher/build.sh', 'Tools/playtest-launcher/tools/llvm-mingw.sh', 'Tools/playtest-launcher/tools/build_bulwark_windows.sh') }}
 
       - name: Build the launcher
         env:
@@ -127,12 +127,16 @@ jobs:
           Tools/playtest-launcher/build.sh windows
           Tools/playtest-launcher/build.sh linux
 
-      - name: Build Bulwark (the Linux build runs Stiletto on it)
+      - name: Build Bulwark for Linux
         if: steps.engine.outputs.reused != 'true'
         env:
           CC: gcc-13
           CXX: g++-13
         run: Tools/playtest-launcher/tools/build_bulwark.sh .bulwark-src bulwark
+
+      - name: Build Bulwark for Windows (the Windows build runs Stiletto on it too)
+        if: steps.engine.outputs.reused != 'true'
+        run: Tools/playtest-launcher/tools/build_bulwark_windows.sh .bulwark-src bulwark
 
       - name: Match the Linux Panorama ammo display to the Stiletto HUD
         # Always start from the engine checkout, even when reusing a published binary.

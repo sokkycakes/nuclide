@@ -35,7 +35,7 @@ Dedicated server (no window, others connect to it). Open the "game"
 folder next to the launcher, then:
 
   Windows:  double-click host-server.cmd
-            (or run: fteqw64.exe -dedicated -basedir . -manifest base.fmf)
+            (or run: bulwark\bulwark-ded.exe -basedir . -game base)
   Linux:    ./host-server.sh   in a terminal
             (or run: bulwark/bulwark-ded -basedir . -game base
              or:     bulwark/bulwark -dedicated -basedir . -game base)
