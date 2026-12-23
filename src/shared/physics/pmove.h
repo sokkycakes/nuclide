@@ -238,6 +238,7 @@ bool Juliet_ChargePress(entity player);
 void Juliet_ChargePMove(entity player);
 void Juliet_ChargeReset(entity player);
 void Juliet_ChargeStore(entity player);
+bool Juliet_OrbCapReached(entity player);
 bool Juliet_ChargeBank(entity player);
 void Juliet_ToolPress(entity player, vector move);
 string Juliet_MeleeDef(entity player);
