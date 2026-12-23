@@ -7,7 +7,7 @@
 //   R:                    no function
 //
 // Backstab: Q from behind is lethal; Archstiletto bosses take 12 damage + 2s slow.
-// Warpknife: sticky projectile, 1s–10s cooldown by distance, 1.5s wall cling
+// Warpknife: sticky projectile, 1s–10s cooldown by distance, 2.5s wall cling
 // on vertical teleports (0.6s windup on jump/right click), 1.3s freeze on
 // long-range (≥512u) teleports that don't land on a wall.
 entityDef weapon_vagrant_knife
