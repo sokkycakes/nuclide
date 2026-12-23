@@ -1311,6 +1311,11 @@ static void Projectile_DestroyVolumeTimer(ncTimer timer)
 void
 ncProjectile::OnRemoveEntity(void)
 {
+	/* A looping snd_fly keeps playing on the freed entity number unless
+	 * we cut its channel here (impact, fuse, parry, any Destroy path). */
+	if (STRING_SET(m_sndFly)) {
+		SoundDef_Stop(this, CHAN_BODY);
+	}
 	if (m_damageVolumeTimer) {
 		Projectile_DestroyVolumeTimer(m_damageVolumeTimer);
 		m_damageVolumeTimer = __NULL__;

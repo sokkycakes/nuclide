@@ -26,6 +26,9 @@
 #define JULIET_CHARGE_FIRE_SND		"weapon_juliet.charge_fire"
 #define JULIET_READY_SND		"weapon_juliet.ready"
 #define JULIET_CHARGE_CHAN		CHAN_WEAPON
+/* snd_fly of the charged orbs (projectile_juliet_orb). Projectile defs are
+ * not precached through the weapon def, so precache before spawning. */
+#define JULIET_ORB_HUM_SND		"weapon_juliet.orb_hum"
 
 void Juliet_ChargeStore(entity player);
 void Juliet_ChargeReset(entity player);
@@ -345,6 +348,7 @@ Juliet_ChargePress(entity player)
 			pl.StartSoundDef(JULIET_SHOT_SND, JULIET_CHARGE_CHAN, true);
 		} else {
 			Juliet_PlayChargeFire(pl, level);
+			precache.Sound(JULIET_ORB_HUM_SND);
 		}
 		ncProjectile_SpawnDef(proj, (ncActor)pl);
 		Juliet_Dirty(pl);
