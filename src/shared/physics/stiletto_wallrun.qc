@@ -39,6 +39,8 @@
 #define STILETTO_CLING_WINDUP			0.6f
 #define STILETTO_CLING_ACT_KICK			1
 #define STILETTO_CLING_ACT_DASH			2
+/* set by the warp: the tool must be let go before it can dash */
+#define STILETTO_CLING_ACT_TOOLHELD		-1
 
 #define STILETTO_CLING_DASH_SPEED		900.0f
 #define STILETTO_CLING_DASH_TIME		0.22f
@@ -514,7 +516,14 @@ Stiletto_WallMoves_PreMove(entity e, int curButtons, vector moveWish)
 		pl.m_stilettoClingWindup = 0.0f;
 		pl.m_stilettoClingWindupAct = 0;
 	} else if (!(pl.m_nuclideFlags & VFL_FROZEN)) {
-		if (pl.m_stilettoClingWindupAct != 0) {
+		/* The right click that warped here may still be down, and its
+		 * button bit can reach this code a frame after the warp. Only a
+		 * fresh press after letting go of it starts the dash. */
+		if (pl.m_stilettoClingWindupAct == STILETTO_CLING_ACT_TOOLHELD
+		    && !(curButtons & INPUT_HERO_TOOL)) {
+			pl.m_stilettoClingWindupAct = 0;
+		}
+		if (pl.m_stilettoClingWindupAct > 0) {
 			if (Stiletto_WallMoves_Pressed(pl, curButtons, INPUT_CROUCH)) {
 				pl.m_stilettoClingWindup = 0.0f;
 				pl.m_stilettoClingWindupAct = 0;
@@ -538,7 +547,8 @@ Stiletto_WallMoves_PreMove(entity e, int curButtons, vector moveWish)
 		} else if (Stiletto_WallMoves_Pressed(pl, curButtons, INPUT_JUMP)) {
 			Stiletto_Cling_StartWindup(pl, STILETTO_CLING_ACT_KICK);
 			return true;
-		} else if (Stiletto_WallMoves_Pressed(pl, curButtons, INPUT_HERO_TOOL)) {
+		} else if (pl.m_stilettoClingWindupAct == 0
+		    && Stiletto_WallMoves_Pressed(pl, curButtons, INPUT_HERO_TOOL)) {
 			Stiletto_Cling_StartWindup(pl, STILETTO_CLING_ACT_DASH);
 		} else if (Stiletto_WallMoves_Pressed(pl, curButtons, INPUT_CROUCH)) {
 			Stiletto_Cling_Release(pl);

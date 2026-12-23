@@ -76,8 +76,9 @@ Scaled by teleport distance:
 ### Wall Cling (vertical surfaces)
 
 Teleporting to a knife on a wall puts you in a Smash-style **wall cling**
-for **1.5 seconds**: flush against the wall with no drift, free to look
-around. After 1.5s you drop into the normal wall slide. There is no stun:
+for **2.5 seconds**: flush against the wall with no drift, free to look
+around. After 2.5s you drop into the normal wall slide. The right click
+that warped you there never counts: the dash needs a new right click. There is no stun:
 jump and right click work at once, but each starts a **0.6s windup** on the
 wall before the kick or dash fires (the cling lasts until it does). Crouch
 during the windup lets go without the action.

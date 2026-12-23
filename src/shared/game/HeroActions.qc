@@ -231,8 +231,11 @@ HeroActions_WarpknifeTeleport(entity player, float dist)
 	o.SetAngles(o.v_angle);
 
 	if (verticalWall) {
-		o.m_stilettoAirStallTime = 1.5f;
+		/* 2.5s to act on the wall before letting go (sokky, 2026-12-23) */
+		o.m_stilettoAirStallTime = 2.5f;
 		o.AddVFlags(VFL_STILETTO_WALL | VFL_WARP_CLING);
+		o.m_stilettoClingWindup = 0.0f;
+		o.m_stilettoClingWindupAct = -1;	/* STILETTO_CLING_ACT_TOOLHELD */
 		o.m_stilettoWallNorm = wk.m_lastPlaneNormal;
 	} else {
 		o.RemoveVFlags(VFL_WARP_CLING);

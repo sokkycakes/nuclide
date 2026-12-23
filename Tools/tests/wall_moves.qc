@@ -223,8 +223,32 @@ void WallTests(void) {
     WallExpect(pl.HasVFlags(VFL_WARP_CLING) && trace_fraction * 8 < 0.25,
         sprintf("warp cling touches the wall (gap %f)", trace_fraction * 8));
     WallExpect(!pl.HasVFlags(VFL_FROZEN), "a long warp onto a wall does not freeze Vagrant");
+    WallExpect(fabs(pl.m_stilettoAirStallTime - 2.5) < 0.01, "the warp cling lasts 2.5s");
+    /* the warp's own right click reaches pmove a frame late, still held */
+    for (i = 0; i < 60; i++) WallCmd(pl, '0 0 0', INPUT_HERO_TOOL, alongAng);
+    WallExpect(pl.HasVFlags(VFL_WARP_CLING) && pl.m_stilettoClingWindup == 0 && pl.m_stilettoClingDashTime == 0,
+        "the right click that warped does not start a dash");
+    WallCmd(pl, '0 0 0', 0, alongAng);
+    WallCmd(pl, '0 0 0', INPUT_HERO_TOOL, alongAng);
+    WallExpect(pl.m_stilettoClingWindup > 0 && pl.m_stilettoClingWindupAct == 2, "a new right click on the wall starts the dash windup");
+    WallReset(pl, '0 0 0');
+    wk = (ncProjectile)ncProjectile_SpawnDef("projectile_vagrant_warpknife", pl);
+    setorigin(wk, g_wallSpot - g_wallNorm * 14 + g_wallAlong * 40);
+    wk.m_lastPlaneNormal = g_wallNorm;
+    pl.m_heroWarpKnife = wk;
+    HeroActions_WarpknifeTeleport(pl, 900);
     WallCmd(pl, '0 0 0', INPUT_JUMP, alongAng);
     WallExpect(pl.m_stilettoClingWindup > 0, "jump works right after a long warp onto a wall");
+    WallReset(pl, '0 0 0');
+    wk = (ncProjectile)ncProjectile_SpawnDef("projectile_vagrant_warpknife", pl);
+    setorigin(wk, g_wallSpot - g_wallNorm * 14 + g_wallAlong * 40);
+    wk.m_lastPlaneNormal = g_wallNorm;
+    pl.m_heroWarpKnife = wk;
+    HeroActions_WarpknifeTeleport(pl, 900);
+    for (i = 0; i < 150; i++) WallCmd(pl, '0 0 0', 0, alongAng);
+    WallExpect(pl.HasVFlags(VFL_WARP_CLING) && vlen(pl.velocity) == 0, "with no input Vagrant stays on the wall (2.25s)");
+    for (i = 0; i < 30; i++) WallCmd(pl, '0 0 0', 0, alongAng);
+    WallExpect(!pl.HasVFlags(VFL_WARP_CLING) && pl.m_stilettoClingDashTime == 0, "and lets go after 2.5s without dashing");
 
     /* 10. cling dash: windup, then linear, then fast along the wall */
     WallClingSetup(pl);
