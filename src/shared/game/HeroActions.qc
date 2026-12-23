@@ -810,6 +810,16 @@ HeroActions_InputFrame(entity player, int currentButtons, int previousButtons)
 
 /* ===================== Phase 4+: Guard ===================== */
 
+/* Guard can't go up during a movement ability or while stunned (tool punish
+ * or Guard Break). */
+bool
+HeroActions_GuardLocked(entity player)
+{
+	if (!player) return (false);
+	if (((ncPlayer)player).m_stilettoPunishState) return (true);
+	return HeroActions_InMovementAbility(player);
+}
+
 /* Guard can't be raised, and drops, while a movement ability or tool is
  * running (sokky, 2026-12-23). Shared so the client stops predicting it. */
 bool
@@ -862,7 +872,7 @@ HeroActions_UpdateGuard(entity player)
         HeroActions_ClearGuard(pl);
     }
     /* A movement ability drops guard at once, with no release linger. */
-    if (pl.m_heroGuardState != HERO_GUARD_OFF && HeroActions_InMovementAbility(pl)) {
+    if (pl.m_heroGuardState != HERO_GUARD_OFF && HeroActions_GuardLocked(pl)) {
         HeroActions_ClearGuard(pl);
     }
 #endif
@@ -877,7 +887,7 @@ HeroActions_SetGuardHeld(entity player, bool held)
 	HeroActions_UpdateGuard(pl);
 	if (held && pl.m_exLaserCastEnd > 0) return;
 	if (held && pl.m_julietDashRecovery > 0.0f) return;
-	if (held && HeroActions_InMovementAbility(pl)) return;
+	if (held && HeroActions_GuardLocked(pl)) return;
 
     if (held) {
         if (pl.m_heroGuardState == HERO_GUARD_OFF) {
@@ -925,7 +935,7 @@ HeroActions_IsGuardActive(entity player)
     if (pSeat && pl == pSeat->m_ePlayer) {
         if (pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC) || pl.m_julietDashRecovery > 0.0f)
             return (false);
-        if (HeroActions_InMovementAbility(pl))
+        if (HeroActions_GuardLocked(pl))
             return (false);
         if (pSeat->m_iInputHeroGuard) return (true);
         /* A confirmed perfect parry can release locally at once. Normal
@@ -1034,6 +1044,10 @@ HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage, 
 	if (absorb > 0) {
 		pl.m_heroGuardHP -= absorb;
 		damage = 0;
+		/* Guard Break: that was the last Guard HP. */
+		if (pl.m_heroGuardHP <= 0) {
+			Stiletto_Combat_GuardBreak(pl);
+		}
 
 		if (autocvar_hero_actions_debug) {
 			print(sprintf("[hero_actions] guard absorbed=%i remaining=%i damage=%g\n",

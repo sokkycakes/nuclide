@@ -36,6 +36,7 @@ void HeroActions_UpdateGuard(entity player);
 void HeroActions_SetGuardHeld(entity player, bool held);
 bool HeroActions_IsGuardActive(entity player);
 bool HeroActions_InMovementAbility(entity player);
+bool HeroActions_GuardLocked(entity player);
 bool HeroActions_CanAttack(entity player);
 float HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage, bool parryable);
 void HeroActions_InitResources(entity player);
