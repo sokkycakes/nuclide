@@ -1672,9 +1672,11 @@ Arena_TickSelect(int match)
 
 	for (i = 0i; i < g_arena[match].SlotCount; i++) {
 		c = g_arena[match].Competitor[i];
-		/* bots pick through arena_bots.qc and lock as soon as they have one */
-		if (c && is.Bot(c) && g_arena[match].SetLock[i] == 0i
-			&& STRING_SET(userinfo.GetString(c, "*hero"))) {
+		/* bots keep the hero arena_bots.qc gave them (or get one) and lock at once */
+		if (c && clienttype(c) == CLIENTTYPE_BOT && g_arena[match].SetLock[i] == 0i) {
+			if (STRING_SET(userinfo.GetString(c, "*hero")) == false) {
+				Hero_TrySelectEx(c, Arena_RandomHero(), false);
+			}
 			g_arena[match].SetLock[i] = 1i;
 			Arena_BroadcastState(match);
 		}
@@ -1880,7 +1882,7 @@ Arena_TickSetEnd(int match)
 	for (i = 0i; i < g_arena[match].SlotCount; i++) {
 		c = g_arena[match].Competitor[i];
 		/* a bot always takes the runback */
-		if (c && is.Bot(c) && g_arena[match].SetVote[i] == SETVOTE_NONE) {
+		if (c && clienttype(c) == CLIENTTYPE_BOT && g_arena[match].SetVote[i] == SETVOTE_NONE) {
 			g_arena[match].SetVote[i] = SETVOTE_REMATCH;
 		}
 		if (!c || g_arena[match].SetVote[i] == SETVOTE_LEAVE) {
