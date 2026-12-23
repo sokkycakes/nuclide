@@ -34,6 +34,7 @@
 #define STILETTO_PUNISH_STANDARD	1	/* straight-down crash, then stun */
 #define STILETTO_PUNISH_GUARDBREAK	2	/* guard HP ran out: same lock, longer stun */
 #define STILETTO_GUARDBREAK_STUN	3.0f	/* sokky, 2026-12-23; no HP lost */
+#define STILETTO_GUARDBREAK_SND	"stiletto/guardbreak.ogg"	/* base/sound/stiletto/ */
 
 #ifdef SERVER
 /** Archstiletto-mode boss (arena R-HP3 / R-HP5 / R-STUN3). The rules progs
@@ -348,6 +349,11 @@ Stiletto_Combat_GuardBreak(entity e)
 		return;
 	}
 	HeroActions_ClearGuard(pl);
+	/* One plain file sokky can swap out; skipped if it isn't installed. */
+	if (whichpack(strcat("sound/", STILETTO_GUARDBREAK_SND))) {
+		precache_sound(STILETTO_GUARDBREAK_SND);
+		sound(pl, CHAN_AUTO, STILETTO_GUARDBREAK_SND, 1.0f, ATTN_NORM);
+	}
 	pl.m_stilettoPunishState = STILETTO_PUNISH_GUARDBREAK;
 	pl.m_stilettoAirStallTime = 0;
 	pl.m_stilettoDashAddVel = g_vec_null;
