@@ -343,6 +343,8 @@ private:
 	NETWORKED_FLOAT(m_julietStoredCharge)
 	/* Bumped per Quick Reload; clients flash the body when it rises. */
 	NETWORKED_INT(m_julietReloadSequence)
+	/* Her charged orbs still in the world (server counts; caps new charges). */
+	NETWORKED_INT(m_julietOrbsOut)
 #ifdef SERVER
 	/* Paused audio clock, including the full-charge A-B loop phase. */
 	float m_julietChargeSoundTime;

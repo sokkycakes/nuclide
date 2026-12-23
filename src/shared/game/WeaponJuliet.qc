@@ -8,6 +8,9 @@
 #define JULIET_CHARGE_TIME		2.5f
 /* Weakest bankable level: the first charged-orb tier (below it is a pea shot). */
 #define JULIET_BANK_MIN			0.25f
+/* Most charged orbs (mid/near/full) one Juliet may have in the world. While
+ * this many are out she can't start or resume a charge. Pea shots don't count. */
+#define JULIET_MAX_ORBS			2i
 #define JULIET_DASH_RECOVERY		0.5f
 #define JULIET_FIRE_INTERVAL		1.7f
 #define JULIET_GROUND_DASH_SPEED	660.0f
@@ -33,6 +36,7 @@ bool Juliet_ChargePress(entity player);
 bool Juliet_ChargeBank(entity player);
 void Juliet_ToolPress(entity player, vector move);
 void Juliet_ChargePMove(entity player);
+bool Juliet_OrbCapReached(entity player);
 
 /* Charged-orb stages: 1 = 25%, 2 = 55%, 3 = 85%. Only the offloaded
  * bank upgrades melee. The gun retains its independent charge. */
@@ -163,7 +167,49 @@ Juliet_ReadyCue(ncPlayer pl)
 	precache.Sound(JULIET_READY_SND);
 	pl.StartSoundDef(JULIET_READY_SND, CHAN_ITEM, true);
 }
+
+/* Server owns the count; it reaches CSQC prediction as m_julietOrbsOut. A
+ * parried orb keeps its owner, so it still counts until it is removed. */
+static void
+Juliet_CountOrbs(ncPlayer pl)
+{
+	int count = 0i;
+	entity shot;
+
+	if (pl.declclass == "hero_juliet" || pl.classname == "hero_juliet") {
+		for (shot = world; (shot = find(shot, ::classname, "projectile_juliet_mid"));) {
+			if (shot.owner == pl) count++;
+		}
+		for (shot = world; (shot = find(shot, ::classname, "projectile_juliet_near"));) {
+			if (shot.owner == pl) count++;
+		}
+		for (shot = world; (shot = find(shot, ::classname, "projectile_juliet_full"));) {
+			if (shot.owner == pl) count++;
+		}
+	}
+
+	if (pl.m_julietOrbsOut != count) {
+		pl.m_julietOrbsOut = count;
+		Juliet_Dirty(pl);
+	}
+}
 #endif
+
+/* True while JULIET_MAX_ORBS of her charged orbs are still in the world. */
+bool
+Juliet_OrbCapReached(entity player)
+{
+	ncPlayer pl = (ncPlayer)player;
+
+	if (!pl) {
+		return (false);
+	}
+
+#ifdef SERVER
+	Juliet_CountOrbs(pl);
+#endif
+	return (pl.m_julietOrbsOut >= JULIET_MAX_ORBS) ? true : false;
+}
 
 void
 Juliet_ChargeStore(entity player)
@@ -289,6 +335,11 @@ Juliet_ToolPress(entity player, vector move)
 		return;
 	}
 
+	/* Reload restarts a charge, so the orb cap blocks it; the bank stays. */
+	if (Juliet_OrbCapReached(pl)) {
+		return;
+	}
+
 	horiz = sqrt(move[0] * move[0] + move[1] * move[1]);
 	/* TODO: ground movement mode. */
 	if (horiz > STILETTO_AIR_MOVE_INPUT_THRESH) {
@@ -347,9 +398,16 @@ Juliet_ChargePress(entity player)
 			Juliet_PlayChargeFire(pl, level);
 		}
 		ncProjectile_SpawnDef(proj, (ncActor)pl);
+		Juliet_CountOrbs(pl);
 		Juliet_Dirty(pl);
 #endif
 		return (true);
+	}
+
+	/* Two charged orbs out: no new or resumed charge. A stored level
+	 * (guard, jump, dodge) is kept for when an orb is gone. */
+	if (Juliet_OrbCapReached(pl)) {
+		return (false);
 	}
 
 	pl.m_julietCharging = 1;
@@ -378,6 +436,7 @@ Juliet_ChargePMove(entity player)
 #ifdef SERVER
 	/* Runs even while not charging — cue when shot lock expires. */
 	Juliet_ReadyCue(pl);
+	Juliet_CountOrbs(pl);
 #endif
 
 	if (pl.m_julietDashRecovery > 0.0f) {
