@@ -4,8 +4,9 @@
  * every field it touches is networked in PLAYER_STILETTO and rolled back.
  *
  * Warpknife wall cling (Smash-style). Warping onto a vertical wall pins
- * Vagrant there (VFL_WARP_CLING, timer in m_stilettoAirStallTime) with free
- * look. While clinging and not frozen by a long warp:
+ * Vagrant flush against it (VFL_WARP_CLING, timer in m_stilettoAirStallTime)
+ * with free look. No stun: jump and tool each start a 0.6s windup on the wall
+ * (sokky, 2026-12-23), then:
  *   jump        wall kick: stronger than a normal wall jump, aimed where you
  *               look but never into the wall;
  *   hero tool   linear dash along the look vector (never into the wall).
@@ -33,6 +34,11 @@
 #define STILETTO_CLING_KICK_UP			300.0f
 /* how much the kick follows the look direction vs straight out of the wall */
 #define STILETTO_CLING_KICK_LOOK_BLEND		0.65f
+
+/* jump/tool on the cling wind up this long before the kick/dash fires */
+#define STILETTO_CLING_WINDUP			0.6f
+#define STILETTO_CLING_ACT_KICK			1
+#define STILETTO_CLING_ACT_DASH			2
 
 #define STILETTO_CLING_DASH_SPEED		900.0f
 #define STILETTO_CLING_DASH_TIME		0.22f
@@ -131,6 +137,8 @@ Stiletto_WallMoves_Clear(entity e)
 	pl.m_stilettoClingDashTime = 0.0f;
 	pl.m_stilettoClingDashDir = g_vec_null;
 	pl.m_stilettoWallTapTime = 0.0f;
+	pl.m_stilettoClingWindup = 0.0f;
+	pl.m_stilettoClingWindupAct = 0;
 }
 
 bool
@@ -232,6 +240,16 @@ Stiletto_Cling_Dash(ncPlayer pl)
 #ifdef SERVER
 	pl.StartSoundDef("Player.AirDash", CHAN_AUTO, true);
 #endif
+}
+
+/* Jump or tool on the cling: wind up for STILETTO_CLING_WINDUP, still
+ * pinned, and keep the cling alive until the action fires. */
+static void
+Stiletto_Cling_StartWindup(ncPlayer pl, float act)
+{
+	pl.m_stilettoClingWindup = STILETTO_CLING_WINDUP;
+	pl.m_stilettoClingWindupAct = act;
+	pl.m_stilettoAirStallTime = max(pl.m_stilettoAirStallTime, STILETTO_CLING_WINDUP + 0.1f);
 }
 
 static bool
@@ -489,14 +507,39 @@ Stiletto_WallMoves_PreMove(entity e, int curButtons, vector moveWish)
 
 	onWall = ((pl.m_nuclideFlags & VFL_STILETTO_WALL) && !(pl.flags & FL_ONGROUND)) ? true : false;
 
-	/* Warpknife cling actions (not while frozen by a long warp). */
-	if (Stiletto_Cling_Active(pl) && !(pl.m_nuclideFlags & VFL_FROZEN)) {
-		if (Stiletto_WallMoves_Pressed(pl, curButtons, INPUT_JUMP)) {
-			Stiletto_Cling_Kick(pl);
+	/* Warpknife cling actions. Jump or tool starts a windup on the wall
+	 * (look stays free); the kick or dash fires when it runs out. Crouch
+	 * lets go at once, and cancels a windup. */
+	if (!Stiletto_Cling_Active(pl)) {
+		pl.m_stilettoClingWindup = 0.0f;
+		pl.m_stilettoClingWindupAct = 0;
+	} else if (!(pl.m_nuclideFlags & VFL_FROZEN)) {
+		if (pl.m_stilettoClingWindupAct != 0) {
+			if (Stiletto_WallMoves_Pressed(pl, curButtons, INPUT_CROUCH)) {
+				pl.m_stilettoClingWindup = 0.0f;
+				pl.m_stilettoClingWindupAct = 0;
+				Stiletto_Cling_Release(pl);
+			} else {
+				pl.m_stilettoClingWindup -= input_timelength;
+				if (pl.m_stilettoClingWindup <= 0.0f) {
+					float act = pl.m_stilettoClingWindupAct;
+					pl.m_stilettoClingWindup = 0.0f;
+					pl.m_stilettoClingWindupAct = 0;
+					if (act == STILETTO_CLING_ACT_KICK) {
+						Stiletto_Cling_Kick(pl);
+						return true;
+					}
+					Stiletto_Cling_Dash(pl);
+				} else {
+					/* still winding up: a jump press here does nothing else */
+					return Stiletto_WallMoves_Pressed(pl, curButtons, INPUT_JUMP);
+				}
+			}
+		} else if (Stiletto_WallMoves_Pressed(pl, curButtons, INPUT_JUMP)) {
+			Stiletto_Cling_StartWindup(pl, STILETTO_CLING_ACT_KICK);
 			return true;
-		}
-		if (Stiletto_WallMoves_Pressed(pl, curButtons, INPUT_HERO_TOOL)) {
-			Stiletto_Cling_Dash(pl);
+		} else if (Stiletto_WallMoves_Pressed(pl, curButtons, INPUT_HERO_TOOL)) {
+			Stiletto_Cling_StartWindup(pl, STILETTO_CLING_ACT_DASH);
 		} else if (Stiletto_WallMoves_Pressed(pl, curButtons, INPUT_CROUCH)) {
 			Stiletto_Cling_Release(pl);
 		}
