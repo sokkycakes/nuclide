@@ -128,6 +128,7 @@ ncPlayer::ncPlayer(void)
 	m_stilettoLungeFlight = 0i;
 	m_stilettoLungeCooldown = 0.0f;
 	m_stilettoLungeLaunch = 0i;
+	m_stilettoLungeQuickTime = 0.0f;
 	m_archSlam = 0i;
 	m_archInstallMode = 0i;
 	m_archInstall = 0i;
@@ -2329,6 +2330,7 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_INT(m_stilettoLungeFlight, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoLungeCooldown, PLAYER_STILETTO)
 	READENTITY_INT(m_stilettoLungeLaunch, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoLungeQuickTime, PLAYER_STILETTO)
 	READENTITY_INT(m_archSlam, PLAYER_STILETTO)
 	READENTITY_INT(m_archInstallMode, PLAYER_HERO_ACTIONS)
 	READENTITY_INT(m_archInstall, PLAYER_HERO_ACTIONS)
@@ -2553,6 +2555,7 @@ ncPlayer::PredictPreFrame(void)
 	SAVE_STATE(m_stilettoLungeFlight)
 	SAVE_STATE(m_stilettoLungeCooldown)
 	SAVE_STATE(m_stilettoLungeLaunch)
+	SAVE_STATE(m_stilettoLungeQuickTime)
 	SAVE_STATE(m_archSlam)
 	SAVE_STATE(m_stilettoPrevButtons)
 	SAVE_STATE(m_stilettoDoubleJumpCharges)
@@ -2657,6 +2660,7 @@ ncPlayer::PredictPostFrame(void)
 	ROLL_BACK(m_stilettoLungeFlight)
 	ROLL_BACK(m_stilettoLungeCooldown)
 	ROLL_BACK(m_stilettoLungeLaunch)
+	ROLL_BACK(m_stilettoLungeQuickTime)
 	ROLL_BACK(m_archSlam)
 	ROLL_BACK(m_stilettoPrevButtons)
 	ROLL_BACK(m_stilettoDoubleJumpCharges)
@@ -2787,6 +2791,7 @@ ncPlayer::Save(float handle)
 	SaveInt(handle, "m_stilettoLungeFlight", m_stilettoLungeFlight);
 	SaveFloat(handle, "m_stilettoLungeCooldown", m_stilettoLungeCooldown);
 	SaveInt(handle, "m_stilettoLungeLaunch", m_stilettoLungeLaunch);
+	SaveFloat(handle, "m_stilettoLungeQuickTime", m_stilettoLungeQuickTime);
 	SaveInt(handle, "m_archSlam", m_archSlam);
 	SaveInt(handle, "m_archInstallMode", m_archInstallMode);
 	SaveInt(handle, "m_archInstall", m_archInstall);
@@ -2998,6 +3003,9 @@ ncPlayer::Restore(string keyName, string setValue)
 		break;
 	case "m_stilettoLungeLaunch":
 		m_stilettoLungeLaunch = ReadInt(setValue);
+		break;
+	case "m_stilettoLungeQuickTime":
+		m_stilettoLungeQuickTime = ReadFloat(setValue);
 		break;
 	case "m_archSlam":
 		m_archSlam = ReadInt(setValue);
@@ -3564,6 +3572,7 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_FIELD(m_stilettoLungeFlight, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoLungeCooldown, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoLungeLaunch, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoLungeQuickTime, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_archSlam, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_archInstallMode, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_archInstall, PLAYER_HERO_ACTIONS)
@@ -3748,6 +3757,7 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_INT(m_stilettoLungeFlight, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoLungeCooldown, PLAYER_STILETTO)
 	SENDENTITY_INT(m_stilettoLungeLaunch, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoLungeQuickTime, PLAYER_STILETTO)
 	SENDENTITY_INT(m_archSlam, PLAYER_STILETTO)
 	SENDENTITY_INT(m_archInstallMode, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_archInstall, PLAYER_HERO_ACTIONS)

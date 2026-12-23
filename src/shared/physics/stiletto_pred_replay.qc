@@ -92,6 +92,7 @@ Stiletto_PredReplayCheck(entity e)
 	float snapStallCh;
 	float snapDouble;
 	float snapSeq;
+	float snapQuick;
 	float snapJulietLevel;
 	int snapJulietCharging;
 	float snapJulietDash;
@@ -171,6 +172,7 @@ Stiletto_PredReplayCheck(entity e)
 	snapStallCh = pl.m_stilettoAirStallCharges;
 	snapDouble = pl.m_stilettoDoubleJumpCharges;
 	snapSeq = pl.m_stilettoLungeSeqStrength;
+	snapQuick = pl.m_stilettoLungeQuickTime;
 	snapJulietLevel = pl.m_julietChargeLevel;
 	snapJulietCharging = pl.m_julietCharging;
 	snapJulietDash = pl.m_julietDashRecovery;
@@ -240,6 +242,7 @@ Stiletto_PredReplayCheck(entity e)
 		pl.m_stilettoAirStallCharges = snapStallCh;
 		pl.m_stilettoDoubleJumpCharges = snapDouble;
 		pl.m_stilettoLungeSeqStrength = snapSeq;
+		pl.m_stilettoLungeQuickTime = snapQuick;
 		pl.m_julietChargeLevel = snapJulietLevel;
 		pl.m_julietCharging = snapJulietCharging;
 		pl.m_julietDashRecovery = snapJulietDash;
@@ -336,6 +339,7 @@ Stiletto_PredReplayCheck(entity e)
 	pl.m_stilettoAirStallCharges = snapStallCh;
 	pl.m_stilettoDoubleJumpCharges = snapDouble;
 	pl.m_stilettoLungeSeqStrength = snapSeq;
+	pl.m_stilettoLungeQuickTime = snapQuick;
 	pl.m_julietChargeLevel = snapJulietLevel;
 	pl.m_julietCharging = snapJulietCharging;
 	pl.m_julietDashRecovery = snapJulietDash;

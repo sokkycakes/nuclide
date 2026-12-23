@@ -814,6 +814,8 @@ Stiletto_EndPhysicsFrame(entity e, int curButtons)
 		pl.RemoveVFlags(VFL_WARP_CLING);
 	}
 	pl.m_stilettoLungeCooldown = max(0.0f, pl.m_stilettoLungeCooldown - input_timelength);
+	/* Archstiletto: crouch starts the lunge charge, standing up cancels it. */
+	Archstiletto_CrouchChargeFrame(pl);
 	if (pl.m_stilettoLungeCharging) {
 		/* Vanish Install (arch_install.qc) charges the lunge faster. */
 		pl.m_stilettoLungeCharge = min(STILETTO_LUNGE_CHARGE_TIME,
@@ -833,6 +835,7 @@ Stiletto_Lunge_Clear(entity e)
 	pl.m_stilettoLungeSeqStrength = 0.0f;
 	pl.m_stilettoLungeFlight = 0;
 	pl.m_stilettoLungeLaunch = 0;
+	pl.m_stilettoLungeQuickTime = 0.0f;
 }
 
 void
@@ -867,11 +870,33 @@ Stiletto_Lunge_PreMove(entity e)
 		return;
 	}
 
-	float powerScale = pl.m_stilettoLungeLaunch == STILETTO_LUNGE_LAUNCH_AIR ? 0.5f : 1.0f;
-	pl.m_stilettoLungeLaunch = 0;
-
 	makevectors(pl.v_angle);
 	dir = v_forward;
+
+	/* Quick lunge: fixed speed along the look direction, pitch limited so it
+	 * stays a lunge rather than a launch, plus lift so it arcs. The fast part
+	 * only lasts STILETTO_LUNGE_QUICK_TIME (see PostMove). */
+	if (pl.m_stilettoLungeLaunch == STILETTO_LUNGE_LAUNCH_QUICK) {
+		vector vel = dir * STILETTO_LUNGE_QUICK_SPEED;
+
+		pl.m_stilettoLungeLaunch = 0;
+		vel[2] = bound(-STILETTO_LUNGE_QUICK_SPEED * 0.5f, vel[2],
+			STILETTO_LUNGE_QUICK_SPEED * 0.5f);
+		if (pl.flags & FL_ONGROUND) {
+			vel[2] = max(vel[2], 0.0f);
+		}
+		vel[2] += STILETTO_LUNGE_QUICK_LIFT;
+		pl.velocity = vel;
+		pl.m_stilettoLungeFlight = STILETTO_LUNGE_FLIGHT_QUICK;
+		pl.m_stilettoLungeQuickTime = STILETTO_LUNGE_QUICK_TIME;
+		pl.RemoveFlags(FL_ONGROUND);
+		Stiletto_Combat_MarkTool(pl);
+		return;
+	}
+
+	float powerScale = pl.m_stilettoLungeLaunch == STILETTO_LUNGE_LAUNCH_AIR ? 0.5f : 1.0f;
+	pl.m_stilettoLungeLaunch = 0;
+	pl.m_stilettoLungeQuickTime = 0.0f;
 	speed = STILETTO_LUNGE_IMPULSE_MIN
 	    + (STILETTO_LUNGE_IMPULSE_MAX - STILETTO_LUNGE_IMPULSE_MIN)
 	    * pl.m_stilettoLungeSeqStrength;
@@ -891,10 +916,28 @@ Stiletto_Lunge_PostMove(entity e)
 		return;
 	}
 
+	/* Quick lunge: once the burst runs out, bleed horizontal speed down to
+	 * the carry speed so the arc stays mid range. */
+	if (pl.m_stilettoLungeQuickTime > 0.0f) {
+		pl.m_stilettoLungeQuickTime -= input_timelength;
+		if (pl.m_stilettoLungeQuickTime <= 0.0f) {
+			vector flat = [pl.velocity[0], pl.velocity[1], 0];
+			float flatSpeed = vlen(flat);
+
+			pl.m_stilettoLungeQuickTime = 0.0f;
+			if (flatSpeed > STILETTO_LUNGE_QUICK_CARRY) {
+				flat = flat * (STILETTO_LUNGE_QUICK_CARRY / flatSpeed);
+				pl.velocity[0] = flat[0];
+				pl.velocity[1] = flat[1];
+			}
+		}
+	}
+
 	/* Grounded: leave flight (no longer tool-punishable). Keep sequence
 	 * strength only while wall-touching so wall re-lunge still works. */
 	if (pl.flags & FL_ONGROUND) {
 		pl.m_stilettoLungeFlight = 0;
+		pl.m_stilettoLungeQuickTime = 0.0f;
 		if (!(pl.m_nuclideFlags & VFL_STILETTO_WALL)) {
 			pl.m_stilettoLungeSeqStrength = 0.0f;
 		}
