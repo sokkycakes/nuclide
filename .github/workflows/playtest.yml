@@ -77,7 +77,7 @@ jobs:
     runs-on: ubuntu-22.04   # older glibc, so the Linux launcher runs on more distros
     env:
       # Linux and Windows engine with FTE bot presets, title return and the Online Hub selector.
-      BULWARK_REF: playtest-hub-choice
+      BULWARK_REF: claude/project-thread-ofvnyx
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
