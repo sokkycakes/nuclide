@@ -205,6 +205,18 @@ void ArchInstall_ServerFrame(entity pl);
 #define STILETTO_LUNGE_IMPULSE_MIN		380.0f
 #define STILETTO_LUNGE_IMPULSE_MAX		920.0f
 
+/* Quick lunge (right click while standing): a fixed, fast hop with some lift
+ * that runs out of speed early, so it covers mid range only. On flat ground
+ * it travels about 300u (0.2s at 860u/s, then the rest of a ~0.6s arc at
+ * 300u/s). Crouching charges the full lunge instead (see WeaponArchstiletto). */
+#define STILETTO_LUNGE_LAUNCH_QUICK		3
+#define STILETTO_LUNGE_FLIGHT_QUICK		2
+#define STILETTO_LUNGE_QUICK_SPEED		860.0f
+#define STILETTO_LUNGE_QUICK_LIFT		240.0f
+#define STILETTO_LUNGE_QUICK_TIME		0.2f
+#define STILETTO_LUNGE_QUICK_CARRY		300.0f
+#define STILETTO_LUNGE_QUICK_COOLDOWN	1.5f
+
 /* Fixed damage the boss takes from Vagrant backstabs and goomba stomps. */
 #define STILETTO_BOSS_BACKSTAB_DAMAGE	12
 
@@ -239,6 +251,7 @@ void Stiletto_Lunge_Clear(entity pl);
 void Stiletto_Combat_MarkTool(entity pl);
 void Archstiletto_AbilityPress(entity pl);
 void Archstiletto_AbilityRelease(entity pl);
+void Archstiletto_CrouchChargeFrame(entity pl);
 #ifdef SERVER
 void ArchSlam_Release(entity pl);
 void Stiletto_FireGrapple(entity pl);
