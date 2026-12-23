@@ -217,6 +217,12 @@ HeroActions_WarpknifeTeleport(entity player, float dist)
 		if (trace_startsolid) {
 			dst = wk.origin + wk.m_lastPlaneNormal * 24.0f;
 		}
+		/* The knife's own box holds its origin off the wall, so the hull
+		 * landed a few units out. Slide it back until it touches. */
+		tracebox(dst, o.mins, o.maxs, dst - wk.m_lastPlaneNormal * 32.0f, MOVE_NORMAL, o);
+		if (!trace_startsolid && trace_fraction < 1.0f) {
+			dst = trace_endpos;
+		}
 	}
 	setorigin(o, dst);
 	o.flags &= ~FL_ONGROUND;
@@ -241,13 +247,17 @@ HeroActions_WarpknifeTeleport(entity player, float dist)
 	} else {
 		float n = bound(0, (dist - HERO_WARP_COOLDOWN_FLAT) / (HERO_WARP_COOLDOWN_DIST - HERO_WARP_COOLDOWN_FLAT), 1.0);
 		cd = HERO_WARP_COOLDOWN_MIN + n * (HERO_WARP_COOLDOWN_MAX - HERO_WARP_COOLDOWN_MIN);
-		o.m_stilettoAirStallTime = max(o.m_stilettoAirStallTime, 1.3f);
-		o.AddVFlags(VFL_FROZEN);
-		freezer = spawn();
-		if (freezer) {
-			freezer.owner = o;
-			freezer.nextthink = time + 1.3;
-			freezer.think = HeroActions_WarpknifeFreezeEnd;
+		/* Long warps freeze Vagrant, except onto a wall: the cling's
+		 * windup is the cost there (sokky, 2026-12-23). */
+		if (!verticalWall) {
+			o.m_stilettoAirStallTime = max(o.m_stilettoAirStallTime, 1.3f);
+			o.AddVFlags(VFL_FROZEN);
+			freezer = spawn();
+			if (freezer) {
+				freezer.owner = o;
+				freezer.nextthink = time + 1.3;
+				freezer.think = HeroActions_WarpknifeFreezeEnd;
+			}
 		}
 	}
 	o.m_heroWarpNextTime = time + cd;

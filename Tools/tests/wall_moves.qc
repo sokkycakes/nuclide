@@ -91,10 +91,28 @@ void WallReset(WallPlayer pl, vector vel) {
     pl.m_stilettoPrevButtons = 0;
 }
 
+void WallClingSetup(WallPlayer pl) {
+    WallReset(pl, '0 0 0');
+    pl.m_stilettoAirStallTime = 1.5;
+    pl.AddVFlags(VFL_STILETTO_WALL | VFL_WARP_CLING);
+    pl.m_stilettoWallNorm = g_wallNorm;
+}
+/* idle on the cling until the windup fires; returns the idle commands run */
+float WallClingWait(WallPlayer pl, vector ang) {
+    float k;
+    for (k = 0; k < 80 && pl.m_stilettoClingWindupAct != 0; k++) {
+        if (vlen(pl.velocity) != 0 || !pl.HasVFlags(VFL_WARP_CLING)) break;
+        WallCmd(pl, '0 0 0', 0, ang);
+    }
+    return k;
+}
+
 void WallTests(void) {
     vector alongAng;
     vector v;
     float zStart;
+    float n;
+    ncProjectile wk;
     int i;
     float savedStep = input_timelength;
     WallPlayer pl = spawn(WallPlayer);
@@ -169,58 +187,68 @@ void WallTests(void) {
     WallCmd(pl, '400 0 0', INPUT_CROUCH, alongAng);
     WallExpect(!pl.HasVFlags(VFL_WALLDROP), "taps further apart than 0.3s do not drop");
 
-    /* 8. warpknife cling: pinned, free look, jump = boosted kick */
-    WallReset(pl, '0 0 0');
-    pl.m_stilettoAirStallTime = 1.5;
-    pl.AddVFlags(VFL_STILETTO_WALL | VFL_WARP_CLING);
-    pl.m_stilettoWallNorm = g_wallNorm;
+    /* 8. warpknife cling: pinned, free look; jump winds up 0.6s, then a boosted kick */
+    WallClingSetup(pl);
     WallCmd(pl, '400 0 0', 0, vectoangles(-g_wallNorm));
     WallExpect(vlen(pl.velocity) == 0 && pl.HasVFlags(VFL_WARP_CLING), "cling stays pinned with movement held");
     WallCmd(pl, '0 0 0', INPUT_JUMP, alongAng);
+    WallExpect(pl.HasVFlags(VFL_WARP_CLING) && vlen(pl.velocity) == 0 && pl.m_stilettoClingWindup > 0,
+        "jump on the cling starts a windup, still on the wall");
+    n = WallClingWait(pl, alongAng);
+    WallExpect(fabs(n * 0.015 - 0.6) < 0.02, sprintf("kick fires after the 0.6s windup (%f s)", n * 0.015 + 0.015));
     v = pl.velocity; v[2] = 0;
     WallExpect(!pl.HasVFlags(VFL_WARP_CLING) && vlen(v) > 330 && pl.velocity[2] > 280
         && v * g_wallNorm > 50 && v * g_wallAlong > 150, "cling jump is a boosted kick toward the look direction");
     WallExpect(pl.m_stilettoAirDodgeCharges == 1 && pl.m_stilettoDashAddVel == g_vec_null, "cling kick is not also an air dash");
-    WallReset(pl, '0 0 0');
-    pl.m_stilettoAirStallTime = 1.5;
-    pl.AddVFlags(VFL_STILETTO_WALL | VFL_WARP_CLING);
-    pl.m_stilettoWallNorm = g_wallNorm;
+    WallClingSetup(pl);
+    pl.m_stilettoAirStallTime = 0.2;
     WallCmd(pl, '0 0 0', INPUT_JUMP, vectoangles(-g_wallNorm));
-    WallExpect(pl.velocity * g_wallNorm > 300, "looking into the wall still kicks out of it");
-
-    /* 9. frozen after a long warp: cling actions wait */
-    WallReset(pl, '0 0 0');
-    pl.m_stilettoAirStallTime = 1.3;
-    pl.AddVFlags(VFL_STILETTO_WALL | VFL_WARP_CLING | VFL_FROZEN);
-    pl.m_stilettoWallNorm = g_wallNorm;
+    WallClingWait(pl, vectoangles(-g_wallNorm));
+    WallExpect(pl.velocity * g_wallNorm > 300, "windup keeps the cling alive past its timer; looking into the wall still kicks out of it");
+    WallClingSetup(pl);
     WallCmd(pl, '0 0 0', INPUT_JUMP, alongAng);
-    WallExpect(pl.HasVFlags(VFL_WARP_CLING) && vlen(pl.velocity) == 0, "frozen cling ignores jump");
+    for (i = 0; i < 10; i++) WallCmd(pl, '0 0 0', 0, alongAng);
+    WallCmd(pl, '0 0 0', INPUT_CROUCH, alongAng);
+    WallExpect(!pl.HasVFlags(VFL_WARP_CLING) && pl.m_stilettoClingWindup == 0 && pl.velocity[2] <= 0,
+        "crouch during the windup lets go without kicking");
 
-    /* 10. cling dash: linear, then a wall run at speed */
+    /* 9. warping onto a wall: flush against it, no long-warp freeze */
     WallReset(pl, '0 0 0');
-    pl.m_stilettoAirStallTime = 1.5;
-    pl.AddVFlags(VFL_STILETTO_WALL | VFL_WARP_CLING);
-    pl.m_stilettoWallNorm = g_wallNorm;
+    wk = (ncProjectile)ncProjectile_SpawnDef("projectile_vagrant_warpknife", pl);
+    setorigin(wk, g_wallSpot - g_wallNorm * 14 + g_wallAlong * 40);
+    wk.m_lastPlaneNormal = g_wallNorm;
+    pl.m_heroWarpKnife = wk;
+    HeroActions_WarpknifeTeleport(pl, 900);
+    tracebox(pl.origin, pl.mins, pl.maxs, pl.origin - g_wallNorm * 8, MOVE_NORMAL, pl);
+    WallExpect(pl.HasVFlags(VFL_WARP_CLING) && trace_fraction * 8 < 0.25,
+        sprintf("warp cling touches the wall (gap %f)", trace_fraction * 8));
+    WallExpect(!pl.HasVFlags(VFL_FROZEN), "a long warp onto a wall does not freeze Vagrant");
+    WallCmd(pl, '0 0 0', INPUT_JUMP, alongAng);
+    WallExpect(pl.m_stilettoClingWindup > 0, "jump works right after a long warp onto a wall");
+
+    /* 10. cling dash: windup, then linear, then fast along the wall */
+    WallClingSetup(pl);
     WallCmd(pl, '0 0 0', 0, alongAng);
     zStart = pl.origin[2];
     WallCmd(pl, '0 0 0', INPUT_HERO_TOOL, alongAng);
-    WallExpect(!pl.HasVFlags(VFL_WARP_CLING) && pl.m_stilettoClingDashTime > 0, "tool on the cling starts the dash");
+    WallExpect(pl.HasVFlags(VFL_WARP_CLING) && pl.m_stilettoClingWindup > 0, "tool on the cling starts a windup");
     HeroActions_WarpknifePress(pl);
     WallExpect(!pl.m_heroWarpKnife, "the dash press does not throw a warpknife");
-    WallCmd(pl, '400 0 0', INPUT_HERO_TOOL, alongAng);
+    n = WallClingWait(pl, alongAng);
+    WallExpect(fabs(n * 0.015 - 0.6) < 0.02 && pl.m_stilettoClingDashTime > 0, "dash fires after the 0.6s windup");
+    WallCmd(pl, '400 0 0', 0, alongAng);
     v = pl.velocity;
-    WallExpect(pl.HasVFlags(VFL_WALLRUN) || fabs(vlen(v) - 900) < 1, "dash is linear at 900u/s");
+    WallExpect(fabs(vlen(v) - 900) < 1, "dash is linear at 900u/s");
     for (i = 0; i < 20; i++) WallCmd(pl, '400 0 0', 0, alongAng);
     v = pl.velocity; v[2] = 0;
     WallExpect(pl.HasVFlags(VFL_STILETTO_WALL) && v * g_wallAlong > 450, "dash along the wall carries into a fast cling along it");
     WallExpect(fabs(pl.origin[2] - zStart) < 40, "dash along the wall stays near level");
 
-    WallReset(pl, '0 0 0');
-    pl.m_stilettoAirStallTime = 1.5;
-    pl.AddVFlags(VFL_STILETTO_WALL | VFL_WARP_CLING);
-    pl.m_stilettoWallNorm = g_wallNorm;
+    WallClingSetup(pl);
     WallCmd(pl, '0 0 0', 0, vectoangles(-g_wallNorm));
-    WallCmd(pl, '0 0 0', INPUT_HERO_TOOL, vectoangles(-g_wallNorm + '0 0 0.4'));
+    WallCmd(pl, '0 0 0', INPUT_HERO_TOOL, vectoangles(-g_wallNorm));
+    WallClingWait(pl, vectoangles(-g_wallNorm + '0 0 0.4'));
+    WallCmd(pl, '0 0 0', 0, vectoangles(-g_wallNorm + '0 0 0.4'));
     WallExpect(pl.velocity * g_wallNorm > -1 && pl.velocity[2] > 300, "dash aimed into the wall slides up it instead");
     for (i = 0; i < 20; i++) WallCmd(pl, '0 0 0', 0, alongAng);
     WallExpect(pl.m_stilettoClingDashTime == 0, "dash ends");

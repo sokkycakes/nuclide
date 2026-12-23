@@ -373,6 +373,8 @@ private:
 	NETWORKED_FLOAT(m_stilettoClingDashTime)
 	NETWORKED_VECTOR(m_stilettoClingDashDir)
 	NETWORKED_FLOAT(m_stilettoWallTapTime)
+	NETWORKED_FLOAT(m_stilettoClingWindup)
+	NETWORKED_FLOAT(m_stilettoClingWindupAct)
 	bool m_stilettoJumpKicked;
 	/* Goomba stomp (server-only timing; not networked). */
 	float m_goombaFallSpeed;
