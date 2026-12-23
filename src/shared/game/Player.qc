@@ -2108,6 +2108,7 @@ ncPlayer::ClientInputFrame(void)
 	/* The server expires guard after 1.5 seconds without a held-input update.
 	 * Refresh from input processing, never from visual rendering/prediction. */
 	if (pSeat->m_iInputHeroGuard && health > 0 && m_julietDashRecovery <= 0.0f
+	    && !HeroActions_GuardLocked(this)
 	    && cltime >= pSeat->m_flHeroGuardRefresh) {
 		localcmd("cmd hero_guard 1\n");
 		pSeat->m_flHeroGuardRefresh = cltime + 0.4;

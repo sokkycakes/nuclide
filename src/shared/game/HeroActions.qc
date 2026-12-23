@@ -810,6 +810,42 @@ HeroActions_InputFrame(entity player, int currentButtons, int previousButtons)
 
 /* ===================== Phase 4+: Guard ===================== */
 
+/* Guard can't go up during a movement ability or while stunned (tool punish
+ * or Guard Break). */
+bool
+HeroActions_GuardLocked(entity player)
+{
+	if (!player) return (false);
+	if (((ncPlayer)player).m_stilettoPunishState) return (true);
+	return HeroActions_InMovementAbility(player);
+}
+
+/* Guard can't be raised, and drops, while a movement ability or tool is
+ * running (sokky, 2026-12-23). Shared so the client stops predicting it. */
+bool
+HeroActions_InMovementAbility(entity player)
+{
+	if (!player) return (false);
+	ncPlayer pl = (ncPlayer)player;
+
+	/* ArchStiletto lunge: from launch until landing (crouch charge excluded). */
+	if (pl.m_stilettoLungeLaunch || pl.m_stilettoLungeFlight) return (true);
+	/* Vagrant warpknife: target warp and its recovery, long-warp stun,
+	 * wall cling with its windup and dash. */
+	if (pl.m_heroWarpTime > 0 || pl.m_heroWarpRecovery > 0) return (true);
+	if (pl.m_nuclideFlags & (VFL_FROZEN | VFL_WARP_CLING)) return (true);
+	if (pl.m_stilettoClingWindup > 0.0f || pl.m_stilettoClingDashTime > 0.0f) return (true);
+	/* Collier grapple: hook out or latched. */
+	if (pl.m_pmoveHookVelocity != g_vec_null) return (true);
+#ifdef SERVER
+	if (((ncActor)pl).m_hook != __NULL__) return (true);
+#endif
+	/* Juliet: charge-cancel dodge. Guard while charging still stores the
+	 * charge (sokky chose to keep that, 2026-12-23). */
+	if (pl.m_julietDashRecovery > 0.0f) return (true);
+	return (false);
+}
+
 void
 HeroActions_ClearGuard(entity player)
 {
@@ -835,6 +871,10 @@ HeroActions_UpdateGuard(entity player)
         || (pl.m_heroGuardState == HERO_GUARD_LINGER && time >= pl.m_heroGuardReleaseEnd)) {
         HeroActions_ClearGuard(pl);
     }
+    /* A movement ability drops guard at once, with no release linger. */
+    if (pl.m_heroGuardState != HERO_GUARD_OFF && HeroActions_GuardLocked(pl)) {
+        HeroActions_ClearGuard(pl);
+    }
 #endif
 }
 
@@ -847,6 +887,7 @@ HeroActions_SetGuardHeld(entity player, bool held)
 	HeroActions_UpdateGuard(pl);
 	if (held && pl.m_exLaserCastEnd > 0) return;
 	if (held && pl.m_julietDashRecovery > 0.0f) return;
+	if (held && HeroActions_GuardLocked(pl)) return;
 
     if (held) {
         if (pl.m_heroGuardState == HERO_GUARD_OFF) {
@@ -893,6 +934,8 @@ HeroActions_IsGuardActive(entity player)
 #ifdef CLIENT
     if (pSeat && pl == pSeat->m_ePlayer) {
         if (pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC) || pl.m_julietDashRecovery > 0.0f)
+            return (false);
+        if (HeroActions_GuardLocked(pl))
             return (false);
         if (pSeat->m_iInputHeroGuard) return (true);
         /* A confirmed perfect parry can release locally at once. Normal
@@ -1001,6 +1044,10 @@ HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage, 
 	if (absorb > 0) {
 		pl.m_heroGuardHP -= absorb;
 		damage = 0;
+		/* Guard Break: that was the last Guard HP. */
+		if (pl.m_heroGuardHP <= 0) {
+			Stiletto_Combat_GuardBreak(pl);
+		}
 
 		if (autocvar_hero_actions_debug) {
 			print(sprintf("[hero_actions] guard absorbed=%i remaining=%i damage=%g\n",

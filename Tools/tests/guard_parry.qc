@@ -20,6 +20,9 @@ static void ParryExpect(bool result, string label) {
 static void ParryRaise(ncPlayer pl) {
     HeroActions_ClearGuard(pl);
     pl.m_julietDashRecovery = 0;
+    /* Spending the last Guard HP now stuns (Guard Break); start each raise clean. */
+    pl.m_stilettoPunishState = 0;
+    pl.m_stilettoPunishTime = 0;
     pl.m_heroGuardHP = 2;
     pl.m_heroGuardHPMax = 2;
     pl.m_drive = 1000;

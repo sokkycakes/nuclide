@@ -253,6 +253,9 @@ void Stiletto_Lunge_PostMove(entity pl);
 void Stiletto_Lunge_RequestLaunch(entity pl, float strength);
 void Stiletto_Lunge_Clear(entity pl);
 void Stiletto_Combat_MarkTool(entity pl);
+#ifdef SERVER
+void Stiletto_Combat_GuardBreak(entity pl);
+#endif
 void Archstiletto_AbilityPress(entity pl);
 void Archstiletto_AbilityRelease(entity pl);
 void Archstiletto_CrouchChargeFrame(entity pl);

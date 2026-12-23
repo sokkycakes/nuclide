@@ -32,6 +32,9 @@
 
 #define STILETTO_PUNISH_NONE		0
 #define STILETTO_PUNISH_STANDARD	1	/* straight-down crash, then stun */
+#define STILETTO_PUNISH_GUARDBREAK	2	/* guard HP ran out: same lock, longer stun */
+#define STILETTO_GUARDBREAK_STUN	3.0f	/* sokky, 2026-12-23; no HP lost */
+#define STILETTO_GUARDBREAK_SND	"stiletto/guardbreak.ogg"	/* base/sound/stiletto/ */
 
 #ifdef SERVER
 /** Archstiletto-mode boss (arena R-HP3 / R-HP5 / R-STUN3). The rules progs
@@ -182,7 +185,8 @@ Stiletto_Combat_PostMove(entity e)
 		if (pl.m_stilettoPunishTime <= 0.0f) {
 			/* pending -> begin the landing punish once we touch ground */
 			if (pl.flags & FL_ONGROUND) {
-				pl.m_stilettoPunishTime = STILETTO_PUNISH_STUN;
+				pl.m_stilettoPunishTime = (pl.m_stilettoPunishState == STILETTO_PUNISH_GUARDBREAK)
+				    ? STILETTO_GUARDBREAK_STUN : STILETTO_PUNISH_STUN;
 				pl.velocity = g_vec_null;
 			}
 		} else {
@@ -327,6 +331,45 @@ Stiletto_Combat_OnDamaged(entity e, float dmg)
 	pl.RemoveFlags(FL_ONGROUND);
 
 	pl.SendFlags |= (PLAYER_VELOCITY | PLAYER_STILETTO | PLAYER_FLAGS);
+}
+
+/** Guard Break: the hit that takes a raised guard's last Guard HP is still
+ * blocked, then guard drops and the hero is stunned for 3 seconds (after
+ * landing, if airborne). Uses the tool-punish movement lock. Bosses, which
+ * never take a tool stun, don't get one either. */
+void
+Stiletto_Combat_GuardBreak(entity e)
+{
+	ncPlayer pl = (ncPlayer)e;
+
+	if (!pl || pl.health <= 0) {
+		return;
+	}
+	if (Stiletto_Combat_IsArenaBoss(pl) || pl.GetDefFloat("stiletto_arch_boss")) {
+		return;
+	}
+	HeroActions_ClearGuard(pl);
+	/* One plain file sokky can swap out; skipped if it isn't installed. */
+	if (whichpack(strcat("sound/", STILETTO_GUARDBREAK_SND))) {
+		precache_sound(STILETTO_GUARDBREAK_SND);
+		sound(pl, CHAN_AUTO, STILETTO_GUARDBREAK_SND, 1.0f, ATTN_NORM);
+	}
+	pl.m_stilettoPunishState = STILETTO_PUNISH_GUARDBREAK;
+	pl.m_stilettoAirStallTime = 0;
+	pl.m_stilettoDashAddVel = g_vec_null;
+	Stiletto_Lunge_Clear(pl);
+	Grapple_BreakFromHit(pl);
+	HeroActions_WarpknifeClear(pl);
+	pl.RemoveVFlags(VFL_STILETTO_WALL | VFL_FROZEN | VFL_WARP_CLING);
+	Stiletto_WallMoves_Clear(pl);
+	if (pl.flags & FL_ONGROUND) {
+		pl.m_stilettoPunishTime = STILETTO_GUARDBREAK_STUN;
+		pl.velocity = g_vec_null;
+	} else {
+		pl.m_stilettoPunishTime = 0.0f;
+		pl.velocity = [0, 0, -STILETTO_PUNISH_FALL_SPEED];
+	}
+	pl.SendFlags |= (PLAYER_VELOCITY | PLAYER_STILETTO | PLAYER_FLAGS | PLAYER_HERO_ACTIONS);
 }
 
 /** Reset all combat-reaction state on (re)spawn and read the Arch flag from the
