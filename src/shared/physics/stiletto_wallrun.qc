@@ -13,19 +13,19 @@
  *               Dashing along a wall drops straight into a wall run.
  *   crouch      lets go into the crouch wall slide.
  *
- * Wall running. Starts the way Titanfall 2's does: airborne, clear of the
- * floor, touching a near-vertical wall, holding a move direction along it
- * and moving along it fast enough (not into it head-on). The same wall
- * cannot be re-run for a moment after leaving it. Once running it is
- * Stiletto's own: horizontal speed is held along the wall (entry speed kept,
- * easing to the run speed), gravity is nearly off at first and fades back in,
- * and the run ends after a set time, on the floor, off the wall, or when the
- * move input turns away from the wall.
+ * Wall running (sokky, 2026-12-23) is the wall stick in stiletto_tuning.qc:
+ * touching a wall in the air clings by itself (half gravity, 140u/s fall
+ * cap, pulled to the wall), keeping horizontal speed along it. It used to
+ * need crouch held.
  *   jump              kicks off (the normal wall jump);
- *   crouch held       ends the run and slides down the wall;
+ *   crouch held       slides down faster (420u/s cap), still on the wall;
  *   crouch double-tap drops straight down while staying on the wall.
  *
- * Heroes opt out with "stiletto_no_wallrun" "1" in their entityDef.
+ * The first version's held-speed run (Titanfall-style start, speed held
+ * along the wall, gravity fading back in) is still here but off: a hero
+ * turns it on with "stiletto_speed_wallrun" "1".
+ *
+ * Heroes opt out of the wall stick with "stiletto_no_wallstick" "1".
  */
 
 /* Vagrant cling kick: a normal wall jump is 260 out / 240 up. */
@@ -253,7 +253,10 @@ Stiletto_WallRun_CanStart(ncPlayer pl, vector moveWish, int curButtons)
 	if (curButtons & INPUT_CROUCH) {
 		return false;
 	}
-	if (pl.GetDefFloat("stiletto_no_wallrun")) {
+	/* The held-speed run is off by default: sokky wants the wall stick
+	 * (stiletto_tuning.qc) to be the wall run. "stiletto_speed_wallrun" "1"
+	 * on a hero turns it back on. */
+	if (!pl.GetDefFloat("stiletto_speed_wallrun")) {
 		return false;
 	}
 	if (pl.m_stilettoLungeCharging || pl.m_stilettoLungeLaunch) {

@@ -77,6 +77,51 @@
 
 #define STILETTO_PARRY_TIME			0.28f
 
+/* Wall stick: airborne against a wall you cling and slide slowly (half
+ * gravity, 140u/s fall cap, pulled back to the wall) with no button held.
+ * This used to need crouch held; crouch is now the faster slide down. Jump
+ * kicks off, steering away from the wall lets go. Heroes opt out with
+ * "stiletto_no_wallstick" "1". */
+bool
+Stiletto_WallStickActive(entity e, int buttons, vector moveWish)
+{
+	ncPlayer pl = (ncPlayer)e;
+	vector n;
+	vector wish;
+
+	if (!(pl.m_nuclideFlags & VFL_STILETTO_WALL) || (pl.flags & FL_ONGROUND)) {
+		return false;
+	}
+	if (pl.m_nuclideFlags & (VFL_WALLDROP | VFL_WALLRUN | VFL_WARP_CLING)) {
+		return false;
+	}
+	if (buttons & INPUT_CROUCH) {
+		return false;
+	}
+	/* don't cancel the push-off of a wall jump that just happened */
+	if (pl.m_stilettoWallJumpCooldown > 0.0f) {
+		return false;
+	}
+	if (pl.GetDefFloat("stiletto_no_wallstick")) {
+		return false;
+	}
+
+	n = pl.m_stilettoWallNorm;
+	n[2] = 0.0f;
+	if (vlen(n) < 0.125f) {
+		return false;
+	}
+	n = normalize(n);
+
+	makevectors([0, input_angles[1], 0]);
+	wish = (v_forward * moveWish[0]) + (v_right * moveWish[1]);
+	wish[2] = 0.0f;
+	if (vlen(wish) >= 8.0f && (normalize(wish) * n) > 0.5f) {
+		return false;	/* steering away from the wall lets go */
+	}
+	return true;
+}
+
 void
 Stiletto_ApplyMoveTuning(entity e)
 {
@@ -145,7 +190,7 @@ Stiletto_ApplyMoveTuning(entity e)
 		}
 	}
 
-	if ((pl.m_nuclideFlags & VFL_STILETTO_WALL) && (input_buttons & INPUT_CROUCH)) {
+	if (Stiletto_WallStickActive(pl, input_buttons, input_movevalues)) {
 		pl.gravity *= STILETTO_WALL_CLING_GRAV_SCALE;
 	}
 }
@@ -752,6 +797,7 @@ Stiletto_WallSlidePostMove(entity e)
 	vector wallNorm;
 	vector velFlat;
 	float awayDot;
+	bool stick;
 	if (pl.m_stilettoPunishState) return;
 
 	if (!(pl.m_nuclideFlags & VFL_STILETTO_WALL)) {
@@ -770,11 +816,15 @@ Stiletto_WallSlidePostMove(entity e)
 	}
 
 	cap = STILETTO_WALL_SLIDE_MAX_FALL;
-	/* Not right after a wall jump: holding crouch used to cancel the kick. */
-	if ((input_buttons & INPUT_CROUCH) && pl.m_stilettoWallJumpCooldown <= 0.0f) {
+	stick = Stiletto_WallStickActive(pl, input_buttons, input_movevalues);
+	if (stick) {
 		cap = STILETTO_WALL_CLING_MAX_FALL;
-		
-		/* Make player "sticky" to wall when crouching */
+	}
+	/* Stick to the wall while clinging, and while crouch-sliding down it.
+	 * Not right after a wall jump, which would cancel the kick. */
+	if (stick || ((input_buttons & INPUT_CROUCH) && pl.m_stilettoWallJumpCooldown <= 0.0f
+	    && !(pl.flags & FL_ONGROUND))) {
+		/* Pull back toward the wall: cancel motion away from it */
 		wallNorm = pl.m_stilettoWallNorm;
 		wallNorm[2] = 0.0f;
 		
