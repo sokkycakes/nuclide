@@ -366,6 +366,13 @@ private:
 	NETWORKED_FLOAT(m_stilettoParryTime)
 	/* Elapsed airborne time, advanced by input_timelength (not a wall-clock stamp). */
 	NETWORKED_FLOAT(m_stilettoAirTime)
+	NETWORKED_FLOAT(m_stilettoWallRunTime)
+	NETWORKED_VECTOR(m_stilettoWallRunNorm)
+	NETWORKED_FLOAT(m_stilettoWallRunLockTime)
+	NETWORKED_VECTOR(m_stilettoWallRunLockNorm)
+	NETWORKED_FLOAT(m_stilettoClingDashTime)
+	NETWORKED_VECTOR(m_stilettoClingDashDir)
+	NETWORKED_FLOAT(m_stilettoWallTapTime)
 	bool m_stilettoJumpKicked;
 	/* Goomba stomp (server-only timing; not networked). */
 	float m_goombaFallSpeed;

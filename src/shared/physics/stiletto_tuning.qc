@@ -490,7 +490,10 @@ Stiletto_UpdateWallState(entity e, vector moveWish)
 		if (vb > STILETTO_WALL_ORIGIN_VEL_CAP) {
 			vb = STILETTO_WALL_ORIGIN_VEL_CAP;
 		}
-		start += dir * vb;
+		/* don't let the lead push the probe origin into the wall we're
+		 * pressed against (every fan trace would then start solid) */
+		tracebox(start, pl.mins, pl.maxs, start + dir * vb, MOVE_NORMAL, pl);
+		start = trace_endpos;
 	}
 
 	bestFrac = 2.0f;
@@ -761,8 +764,14 @@ Stiletto_WallSlidePostMove(entity e)
 		return;
 	}
 
+	/* the wall drop owns the fall speed; the wall run caps its own */
+	if (pl.m_nuclideFlags & (VFL_WALLDROP | VFL_WALLRUN)) {
+		return;
+	}
+
 	cap = STILETTO_WALL_SLIDE_MAX_FALL;
-	if (input_buttons & INPUT_CROUCH) {
+	/* Not right after a wall jump: holding crouch used to cancel the kick. */
+	if ((input_buttons & INPUT_CROUCH) && pl.m_stilettoWallJumpCooldown <= 0.0f) {
 		cap = STILETTO_WALL_CLING_MAX_FALL;
 		
 		/* Make player "sticky" to wall when crouching */
