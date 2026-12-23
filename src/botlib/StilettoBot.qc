@@ -1058,7 +1058,9 @@ ncBot::StilettoRunAI(void)
 		} else {
 			m_stbJulietState = STB_JUL_IDLE;
 
+			/* two of her orbs still out: the gun won't start a charge */
 			if (target && targetVisible && !guarding && julCanPress
+				&& !Juliet_OrbCapReached(pl)
 				&& dist > 120.0f && dist <= autocvar_bot_stiletto_rangedMax
 				&& (julLevel < 0.85f || dist < 260.0f) && onGround) {
 				input_buttons |= INPUT_PRIMARY;
