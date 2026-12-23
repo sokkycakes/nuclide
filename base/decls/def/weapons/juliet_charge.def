@@ -101,6 +101,8 @@ entityDef projectile_juliet_orb
 	"rendermode"			"5"
 	"renderamt"			"0"
 	"smoke_fly"			"weapon_juliet.orb_mid"
+	// Charged balls hum while alive; ncProjectile stops CHAN_BODY on removal.
+	"snd_fly"			"weapon_juliet.orb_hum"
 	"offset"			"22.567 4.32909 -8.81332"
 	"aim_from_muzzle"	"1"
 	"mins"				"-11 -11 -11"
