@@ -910,10 +910,19 @@ ncBot::StilettoRunAI(void)
 
 	/* -------- 7. hero tool (held / released) -------- */
 	if (m_stbToolHoldUntil > 0.0f) {
-		if (time < m_stbToolHoldUntil) {
+		if (tool == STB_TOOL_LUNGE) {
+			/* Charged lunge: crouch builds the charge, a right click
+			   while still crouched lets it go. */
+			input_buttons |= INPUT_CROUCH;
+			if (time >= m_stbToolHoldUntil) {
+				input_buttons |= INPUT_HERO_TOOL;
+				m_stbToolHoldUntil = 0.0f;
+				STBLog("lunge: release charge");
+			}
+		} else if (time < m_stbToolHoldUntil) {
 			input_buttons |= INPUT_HERO_TOOL;
 		} else {
-			/* release frame: lunge launches, grapple hops */
+			/* release frame: grapple hops */
 			m_stbToolHoldUntil = 0.0f;
 			STBLog("tool release");
 		}
@@ -951,13 +960,20 @@ ncBot::StilettoRunAI(void)
 		case STB_TOOL_LUNGE:
 			if (pl.m_stilettoLungeCooldown <= 0.0f && dist > 180.0f && dist < 620.0f
 				&& facing > 0.92f && fabs(heightDiff) < 160.0f) {
-				/* hold to charge, release fires toward the aim */
-				float chargeFor = (dist > 400.0f) ? 0.9f : 0.45f;
-				m_stbToolHoldUntil = time + chargeFor;
-				m_stbToolAim = target.origin;
-				m_stbNextTool = time + chargeFor + 2.0f;
-				input_buttons |= INPUT_HERO_TOOL;
-				STBLog("lunge: charging %.2fs at %d", chargeFor, dist);
+				if (dist > 340.0f) {
+					/* far: crouch to charge, then right click to release */
+					float chargeFor = (dist > 460.0f) ? 0.9f : 0.6f;
+					m_stbToolHoldUntil = time + chargeFor;
+					m_stbToolAim = target.origin;
+					m_stbNextTool = time + chargeFor + 2.0f;
+					input_buttons |= INPUT_CROUCH;
+					STBLog("lunge: crouch charging %.2fs at %d", chargeFor, dist);
+				} else {
+					/* mid range: standing quick lunge */
+					m_stbNextTool = time + 2.0f;
+					input_buttons |= INPUT_HERO_TOOL;
+					STBLog("lunge: quick at %d", dist);
+				}
 			}
 			break;
 		case STB_TOOL_GRAPPLE:
@@ -978,8 +994,8 @@ ncBot::StilettoRunAI(void)
 	}
 
 	/* -------- 8. attacks (never on the same frame as a tool press) -------- */
-	if (input_buttons & INPUT_HERO_TOOL) {
-		/* tool has the frame */
+	if ((input_buttons & INPUT_HERO_TOOL) || (tool == STB_TOOL_LUNGE && m_stbToolHoldUntil > 0.0f)) {
+		/* tool has the frame (or a crouch lunge charge is building) */
 	} else if (kit == STB_HERO_JULIET) {
 		/* Stored charge shot: PRIMARY starts charging (movement is frozen
 		   while it charges), PRIMARY again fires with the level reached. A

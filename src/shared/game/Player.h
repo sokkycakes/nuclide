@@ -401,6 +401,8 @@ private:
 	NETWORKED_INT(m_stilettoLungeFlight)
 	NETWORKED_FLOAT(m_stilettoLungeCooldown)
 	NETWORKED_INT(m_stilettoLungeLaunch)
+	/* Quick (standing) lunge: seconds left of its fast burst. */
+	NETWORKED_FLOAT(m_stilettoLungeQuickTime)
 	/* Boss piledrive phase (ARCH_SLAM_*), owner-predicted like the lunge. */
 	NETWORKED_INT(m_archSlam)
 	/* Boss Installs (ARCH_INSTALL_*, arch_install.qc): the countdown selection
