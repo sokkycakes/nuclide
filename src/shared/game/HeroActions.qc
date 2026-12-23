@@ -264,6 +264,12 @@ HeroActions_WarpknifePress(entity player)
 	}
 
 	if (!HeroActions_CanAttack(pl)) return;
+	/* On the wall cling the tool button is the cling dash (predicted in
+	 * stiletto_wallrun.qc); don't also throw a knife off it. */
+	if ((pl.m_nuclideFlags & VFL_WARP_CLING) || pl.m_stilettoClingDashTime > 0.0f) {
+		pl.m_heroToolHeld = true;
+		return;
+	}
 	if (pl.m_heroWarpKnife) {
 		if (wasfreed(pl.m_heroWarpKnife) || ((ncProjectile)pl.m_heroWarpKnife).removed)
 			pl.m_heroWarpKnife = __NULL__;

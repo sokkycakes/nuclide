@@ -715,6 +715,10 @@ ncPlayer::Physics_Run(void)
 	/* tool punish: kill horizontal control + scale move wish while punished */
 	Stiletto_Combat_PreMove(this);
 
+	/* Wall cling actions, wall run, crouch-tap wall drop. Before the lunge so
+	 * a pending lunge launch can end a wall run and still take the velocity. */
+	bool wallMovesUsedJump = Stiletto_WallMoves_PreMove(this, saved_input_buttons, saved_input_movevalues);
+
 	/* Arch lunge: charge slow + pending look-vector impulse */
 	Stiletto_Lunge_PreMove(this);
 	/* Boss piledrive: hold, hop and forced plunge while carrying someone */
@@ -725,7 +729,7 @@ ncPlayer::Physics_Run(void)
 	 * on a wall. GunjumpAir MUST run before WallJump -- it bails while the wall
 	 * flag is still set, and WallJump clears that flag, so this order keeps a
 	 * single jump press from triggering both in one frame. */
-	if (!Stiletto_Combat_IsFullyStunned(this)) {
+	if (!Stiletto_Combat_IsFullyStunned(this) && !wallMovesUsedJump) {
 		Stiletto_PmGunjumpAir(this, saved_input_buttons, saved_input_movevalues);
 		Stiletto_WallJump(this, saved_input_buttons);
 	}
@@ -782,6 +786,7 @@ ncPlayer::Physics_Run(void)
 
 	Stiletto_UpdateWallState(this, saved_input_movevalues);
 	Stiletto_WallSlidePostMove(this);
+	Stiletto_WallMoves_PostMove(this);
 
 	/* Pull only after Grapple_Touch latches (m_pmoveHookVelocity); flying m_hook must not yank the player.
 	 * Tool punish drops the hook; skip pull if a stale latch snapshot is still here. */

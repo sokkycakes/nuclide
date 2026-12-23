@@ -73,15 +73,25 @@ Scaled by teleport distance:
 | 512–2000 units | ramps 1s → **10s** |
 | ≥2000 units | **10s** (max) |
 
-### Wall Stick (vertical surfaces)
+### Wall Cling (vertical surfaces)
 
-Teleporting to a knife on a wall puts you in **wall cling** state with
-**1.5 seconds** of stick (gravity reduced, downward velocity zeroed via
-air stall timer). After 1.5s you slide down naturally.
+Teleporting to a knife on a wall puts you in a Smash-style **wall cling**
+for **1.5 seconds**: pinned to the wall with no drift, free to look around.
+After 1.5s you drop into the normal wall slide. While clinging (and not
+frozen by a long warp):
 
-Wall jumping during the stick period immediately cancels it. The jump
-launches in your **look direction** (not away from the wall normal) at
-**double** normal wall jump power.
+- **Jump**: wall kick, stronger than a normal wall jump (340 out / 300 up
+  against 260 / 240). It follows your look direction but never goes into
+  the wall.
+- **Right click (hero tool)**: linear dash along your look vector at
+  900u/s for 0.22s with no gravity, then 560u/s carried on. Aimed into the
+  wall it slides along the wall instead. Dashing along the wall drops
+  straight into a wall run. It does not throw a new warpknife.
+- **Crouch**: let go into the crouch wall slide (a second tap within 0.3s
+  is the wall drop).
+
+Code: `src/shared/physics/stiletto_wallrun.qc` (shared, predicted). Test:
+`Tools/tests/wall_moves.qc`.
 
 ### Long-Range Freeze
 

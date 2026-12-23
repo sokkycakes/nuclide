@@ -142,6 +142,7 @@ Stiletto_Combat_PreMove(entity e)
 	pl.m_stilettoDashAddVel = g_vec_null;
 	Stiletto_Lunge_Clear(pl);
 	pl.RemoveVFlags(VFL_STILETTO_WALL | VFL_FROZEN | VFL_SLIDING | VFL_WARP_CLING);
+	Stiletto_WallMoves_Clear(pl);
 	pl.velocity[0] = pl.velocity[1] = 0;
 	if (!(pl.flags & FL_ONGROUND)) {
 		pl.velocity[2] = min(pl.velocity[2], -STILETTO_PUNISH_FALL_SPEED);
@@ -321,6 +322,7 @@ Stiletto_Combat_OnDamaged(entity e, float dmg)
 	Grapple_BreakFromHit(pl);
 	HeroActions_WarpknifeClear(pl);
 	pl.RemoveVFlags(VFL_STILETTO_WALL | VFL_FROZEN | VFL_WARP_CLING);
+	Stiletto_WallMoves_Clear(pl);
 	pl.velocity = [0, 0, -STILETTO_PUNISH_FALL_SPEED];
 	pl.RemoveFlags(FL_ONGROUND);
 
