@@ -76,9 +76,11 @@ Scaled by teleport distance:
 ### Wall Cling (vertical surfaces)
 
 Teleporting to a knife on a wall puts you in a Smash-style **wall cling**
-for **1.5 seconds**: pinned to the wall with no drift, free to look around.
-After 1.5s you drop into the normal wall slide. While clinging (and not
-frozen by a long warp):
+for **1.5 seconds**: flush against the wall with no drift, free to look
+around. After 1.5s you drop into the normal wall slide. There is no stun:
+jump and right click work at once, but each starts a **0.6s windup** on the
+wall before the kick or dash fires (the cling lasts until it does). Crouch
+during the windup lets go without the action.
 
 - **Jump**: wall kick, stronger than a normal wall jump (340 out / 300 up
   against 260 / 240). It follows your look direction but never goes into
@@ -96,7 +98,8 @@ Code: `src/shared/physics/stiletto_wallrun.qc` (shared, predicted). Test:
 ### Long-Range Freeze
 
 Teleports of **≥512 units** also apply a **1.3-second freeze** (`VFL_FROZEN`):
-no movement, no gravity, then auto-release.
+no movement, no gravity, then auto-release. Warps onto a wall skip the
+freeze; the cling windup is the cost there.
 
 ## Normal Knife Throw
 
