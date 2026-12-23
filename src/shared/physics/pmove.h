@@ -223,6 +223,7 @@ void ArchInstall_ServerFrame(entity pl);
 /** Called by Nuclide. Sets up g_pmoveVars. */
 void PMove_Init(void);
 
+bool Stiletto_WallStickActive(entity pl, int buttons, vector moveWish);
 void Stiletto_ApplyMoveTuning(entity pl);
 float Stiletto_GrapplePullSpeed(void);
 float Stiletto_GrappleMaxRange(entity pl);

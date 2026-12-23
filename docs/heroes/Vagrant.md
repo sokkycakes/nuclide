@@ -85,8 +85,8 @@ frozen by a long warp):
   the wall.
 - **Right click (hero tool)**: linear dash along your look vector at
   900u/s for 0.22s with no gravity, then 560u/s carried on. Aimed into the
-  wall it slides along the wall instead. Dashing along the wall drops
-  straight into a wall run. It does not throw a new warpknife.
+  wall it slides along the wall instead. Dashing along the wall carries
+  that speed into the wall cling along it. It does not throw a new warpknife.
 - **Crouch**: let go into the crouch wall slide (a second tap within 0.3s
   is the wall drop).
 

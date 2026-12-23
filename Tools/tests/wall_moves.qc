@@ -108,54 +108,47 @@ void WallTests(void) {
     alongAng = vectoangles(g_wallAlong);
     alongAng[0] = 0;
 
-    /* 1. moving along the wall, airborne, holding forward: run starts */
-    WallReset(pl, g_wallAlong * 380 - g_wallNorm * 20);
-    zStart = pl.origin[2];
-    WallCmd(pl, '400 0 0', 0, alongAng);
-    WallExpect(pl.HasVFlags(VFL_WALLRUN), "airborne along-wall movement starts a wall run");
-    WallExpect(pl.m_stilettoAirDodgeCharges == 1, "starting a run keeps the air dash");
+    /* 1. touching the wall in the air sticks by itself: slow fall, pulled in */
+    WallReset(pl, '0 0 0');
+    for (i = 0; i < 60; i++) WallCmd(pl, '0 0 0', 0, alongAng);
+    WallExpect(pl.HasVFlags(VFL_STILETTO_WALL) && pl.velocity[2] < -100 && pl.velocity[2] >= -141,
+        "airborne on a wall with nothing held clings and slides at the slow cap");
+    WallExpect(!pl.HasVFlags(VFL_WALLRUN), "the old held-speed run stays off");
+    WallReset(pl, '0 0 0');
+    for (i = 0; i < 20; i++) WallCmd(pl, '0 0 0', 0, alongAng);
+    WallExpect(pl.velocity[2] > -170 && pl.velocity[2] < -100, "cling uses half gravity (about 120u/s after 0.3s)");
+
+    /* 2. moving along the wall keeps the speed while clinging */
+    WallReset(pl, g_wallAlong * 400);
     for (i = 0; i < 30; i++) WallCmd(pl, '400 0 0', 0, alongAng);
     v = pl.velocity; v[2] = 0;
-    WallExpect(pl.HasVFlags(VFL_WALLRUN) && vlen(v) > 380, "run holds speed along the wall for 0.45s");
-    WallExpect(fabs(pl.origin[2] - zStart) < 48, "run keeps height early on");
-    pl.m_stilettoWallRunTime = 1.49;
-    WallCmd(pl, '400 0 0', 0, alongAng);
-    WallCmd(pl, '400 0 0', 0, alongAng);
-    WallExpect(!pl.HasVFlags(VFL_WALLRUN), "run times out after 1.5s");
-    WallCmd(pl, '400 0 0', 0, alongAng);
-    WallExpect(!pl.HasVFlags(VFL_WALLRUN), "the same wall cannot be re-run straight away");
+    WallExpect(pl.HasVFlags(VFL_STILETTO_WALL) && v * g_wallAlong > 350 && pl.velocity[2] >= -141,
+        "running along the wall keeps horizontal speed and the slow fall");
 
-    /* 2. head-on into the wall: no run */
-    WallReset(pl, -g_wallNorm * 400);
-    WallCmd(pl, '400 0 0', 0, vectoangles(-g_wallNorm));
-    WallExpect(!pl.HasVFlags(VFL_WALLRUN), "running straight into the wall does not start a run");
-
-    /* 3. too slow: no run */
-    WallReset(pl, g_wallAlong * 120);
-    WallCmd(pl, '400 0 0', 0, alongAng);
-    WallExpect(!pl.HasVFlags(VFL_WALLRUN), "slow movement does not start a run");
-
-    /* 4. no move input: no run */
-    WallReset(pl, g_wallAlong * 380);
+    /* 3. drifting away is cancelled, steering away lets go */
+    WallReset(pl, g_wallNorm * 60);
     WallCmd(pl, '0 0 0', 0, alongAng);
-    WallExpect(!pl.HasVFlags(VFL_WALLRUN), "no move input does not start a run");
+    WallExpect(pl.velocity * g_wallNorm <= 0.01, "drift away from the wall is cancelled");
+    WallReset(pl, '0 0 0');
+    for (i = 0; i < 30; i++) WallCmd(pl, '400 0 0', 0, vectoangles(g_wallNorm));
+    WallExpect(!pl.HasVFlags(VFL_STILETTO_WALL), "holding a direction away from the wall lets go");
 
-    /* 5. jump kicks off */
-    WallReset(pl, g_wallAlong * 380);
+    /* 4. jump kicks off */
+    WallReset(pl, g_wallAlong * 300);
     WallCmd(pl, '400 0 0', 0, alongAng);
     WallCmd(pl, '400 0 0', INPUT_JUMP, alongAng);
-    WallExpect(!pl.HasVFlags(VFL_WALLRUN) && pl.velocity * g_wallNorm > 150 && pl.velocity[2] > 150,
-        "jump kicks off the wall run");
+    for (i = 0; i < 6; i++) WallCmd(pl, '400 0 0', INPUT_JUMP, alongAng);
+    WallExpect(pl.velocity * g_wallNorm > 150 && pl.velocity[2] > 150, "jump kicks off the wall");
     WallExpect(pl.m_stilettoAirDodgeCharges == 1, "the kick does not spend the air dash");
 
-    /* 6. crouch held: slide down */
-    WallReset(pl, g_wallAlong * 380);
-    WallCmd(pl, '400 0 0', 0, alongAng);
-    WallCmd(pl, '400 0 0', INPUT_CROUCH, alongAng);
-    WallExpect(!pl.HasVFlags(VFL_WALLRUN), "holding crouch ends the run");
-    for (i = 0; i < 40; i++) WallCmd(pl, '400 0 0', INPUT_CROUCH, alongAng);
-    WallExpect(pl.HasVFlags(VFL_STILETTO_WALL) && pl.velocity[2] < 0 && pl.velocity[2] >= -141,
-        "crouch slides down the wall at the slow cap");
+    /* 5. crouch held: slide down faster, still on the wall */
+    WallReset(pl, '0 0 0');
+    for (i = 0; i < 30; i++) WallCmd(pl, '0 0 0', INPUT_CROUCH, alongAng);
+    WallExpect(pl.HasVFlags(VFL_STILETTO_WALL) && pl.velocity[2] < -300 && pl.velocity[2] >= -421,
+        "holding crouch slides down the wall faster");
+    WallReset(pl, g_wallNorm * 60);
+    WallCmd(pl, '0 0 0', INPUT_CROUCH, alongAng);
+    WallExpect(pl.velocity * g_wallNorm <= 0.01, "the crouch slide also stays on the wall");
 
     /* 7. double-tap crouch: straight drop, still on the wall */
     WallReset(pl, g_wallAlong * 380);
@@ -219,8 +212,8 @@ void WallTests(void) {
     WallExpect(pl.HasVFlags(VFL_WALLRUN) || fabs(vlen(v) - 900) < 1, "dash is linear at 900u/s");
     for (i = 0; i < 20; i++) WallCmd(pl, '400 0 0', 0, alongAng);
     v = pl.velocity; v[2] = 0;
-    WallExpect(pl.HasVFlags(VFL_WALLRUN) && vlen(v) > 450, "dash along the wall carries into a fast wall run");
-    WallExpect(fabs(pl.origin[2] - zStart) < 32, "dash along the wall stays level");
+    WallExpect(pl.HasVFlags(VFL_STILETTO_WALL) && v * g_wallAlong > 450, "dash along the wall carries into a fast cling along it");
+    WallExpect(fabs(pl.origin[2] - zStart) < 40, "dash along the wall stays near level");
 
     WallReset(pl, '0 0 0');
     pl.m_stilettoAirStallTime = 1.5;
