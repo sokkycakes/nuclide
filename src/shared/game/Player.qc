@@ -103,6 +103,7 @@ ncPlayer::ncPlayer(void)
 	m_julietChargeLevel = 0.0f;
 	m_julietStoredCharge = 0.0f;
 	m_julietReloadSequence = 0i;
+	m_julietOrbsOut = 0i;
 	m_julietCharging = 0;
 	m_julietDashRecovery = 0.0f;
 	m_julietMoveLatch = 0;
@@ -110,6 +111,15 @@ ncPlayer::ncPlayer(void)
 	m_stilettoDashAddVel = g_vec_null;
 	m_stilettoParryTime = 0.0f;
 	m_stilettoAirTime = 0.0f;
+	m_stilettoWallRunTime = 0.0f;
+	m_stilettoWallRunNorm = g_vec_null;
+	m_stilettoWallRunLockTime = 0.0f;
+	m_stilettoWallRunLockNorm = g_vec_null;
+	m_stilettoClingDashTime = 0.0f;
+	m_stilettoClingDashDir = g_vec_null;
+	m_stilettoWallTapTime = 0.0f;
+	m_stilettoClingWindup = 0.0f;
+	m_stilettoClingWindupAct = 0.0f;
 	m_stilettoPunishState = 0i;
 	m_stilettoPunishTime = 0.0f;
 	m_stilettoBackstabSlowTime = 0.0f;
@@ -121,6 +131,7 @@ ncPlayer::ncPlayer(void)
 	m_stilettoLungeFlight = 0i;
 	m_stilettoLungeCooldown = 0.0f;
 	m_stilettoLungeLaunch = 0i;
+	m_stilettoLungeQuickTime = 0.0f;
 	m_archSlam = 0i;
 	m_archInstallMode = 0i;
 	m_archInstall = 0i;
@@ -2098,6 +2109,7 @@ ncPlayer::ClientInputFrame(void)
 	/* The server expires guard after 1.5 seconds without a held-input update.
 	 * Refresh from input processing, never from visual rendering/prediction. */
 	if (pSeat->m_iInputHeroGuard && health > 0 && m_julietDashRecovery <= 0.0f
+	    && !HeroActions_GuardLocked(this)
 	    && cltime >= pSeat->m_flHeroGuardRefresh) {
 		localcmd("cmd hero_guard 1\n");
 		pSeat->m_flHeroGuardRefresh = cltime + 0.4;
@@ -2298,6 +2310,21 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_COORD(m_stilettoDashAddVel[2], PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoParryTime, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoAirTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunNorm[0], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunNorm[1], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunNorm[2], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunLockTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunLockNorm[0], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunLockNorm[1], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunLockNorm[2], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoClingDashTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoClingDashDir[0], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoClingDashDir[1], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoClingDashDir[2], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallTapTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoClingWindup, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoClingWindupAct, PLAYER_STILETTO)
 	READENTITY_INT(m_stilettoPunishState, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoPunishTime, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoBackstabSlowTime, PLAYER_STILETTO)
@@ -2309,6 +2336,7 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_INT(m_stilettoLungeFlight, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoLungeCooldown, PLAYER_STILETTO)
 	READENTITY_INT(m_stilettoLungeLaunch, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoLungeQuickTime, PLAYER_STILETTO)
 	READENTITY_INT(m_archSlam, PLAYER_STILETTO)
 	READENTITY_INT(m_archInstallMode, PLAYER_HERO_ACTIONS)
 	READENTITY_INT(m_archInstall, PLAYER_HERO_ACTIONS)
@@ -2318,6 +2346,7 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_FLOAT(m_julietChargeLevel, PLAYER_HERO_ACTIONS)
 	READENTITY_FLOAT(m_julietStoredCharge, PLAYER_HERO_ACTIONS)
 	READENTITY_INT(m_julietReloadSequence, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_julietOrbsOut, PLAYER_HERO_ACTIONS)
 	/* Remote animation selection needs these even without owner prediction. */
 	READENTITY_INT(m_julietCharging, PLAYER_HERO_ACTIONS)
 	READENTITY_FLOAT(m_julietDashRecovery, PLAYER_HERO_ACTIONS)
@@ -2515,6 +2544,15 @@ ncPlayer::PredictPreFrame(void)
 
 	SAVE_STATE(m_stilettoParryTime)
 	SAVE_STATE(m_stilettoAirTime)
+	SAVE_STATE(m_stilettoWallRunTime)
+	SAVE_STATE(m_stilettoWallRunNorm)
+	SAVE_STATE(m_stilettoWallRunLockTime)
+	SAVE_STATE(m_stilettoWallRunLockNorm)
+	SAVE_STATE(m_stilettoClingDashTime)
+	SAVE_STATE(m_stilettoClingDashDir)
+	SAVE_STATE(m_stilettoWallTapTime)
+	SAVE_STATE(m_stilettoClingWindup)
+	SAVE_STATE(m_stilettoClingWindupAct)
 	SAVE_STATE(m_stilettoPunishState)
 	SAVE_STATE(m_stilettoPunishTime)
 	SAVE_STATE(m_stilettoBackstabSlowTime)
@@ -2526,12 +2564,14 @@ ncPlayer::PredictPreFrame(void)
 	SAVE_STATE(m_stilettoLungeFlight)
 	SAVE_STATE(m_stilettoLungeCooldown)
 	SAVE_STATE(m_stilettoLungeLaunch)
+	SAVE_STATE(m_stilettoLungeQuickTime)
 	SAVE_STATE(m_archSlam)
 	SAVE_STATE(m_stilettoPrevButtons)
 	SAVE_STATE(m_stilettoDoubleJumpCharges)
 	SAVE_STATE(m_julietChargeLevel)
 	SAVE_STATE(m_julietStoredCharge)
 	SAVE_STATE(m_julietReloadSequence)
+	SAVE_STATE(m_julietOrbsOut)
 	SAVE_STATE(m_julietCharging)
 	SAVE_STATE(m_julietDashRecovery)
 	SAVE_STATE(m_julietMoveLatch)
@@ -2612,6 +2652,15 @@ ncPlayer::PredictPostFrame(void)
 
 	ROLL_BACK(m_stilettoParryTime)
 	ROLL_BACK(m_stilettoAirTime)
+	ROLL_BACK(m_stilettoWallRunTime)
+	ROLL_BACK(m_stilettoWallRunNorm)
+	ROLL_BACK(m_stilettoWallRunLockTime)
+	ROLL_BACK(m_stilettoWallRunLockNorm)
+	ROLL_BACK(m_stilettoClingDashTime)
+	ROLL_BACK(m_stilettoClingDashDir)
+	ROLL_BACK(m_stilettoWallTapTime)
+	ROLL_BACK(m_stilettoClingWindup)
+	ROLL_BACK(m_stilettoClingWindupAct)
 	ROLL_BACK(m_stilettoPunishState)
 	ROLL_BACK(m_stilettoPunishTime)
 	ROLL_BACK(m_stilettoBackstabSlowTime)
@@ -2623,12 +2672,14 @@ ncPlayer::PredictPostFrame(void)
 	ROLL_BACK(m_stilettoLungeFlight)
 	ROLL_BACK(m_stilettoLungeCooldown)
 	ROLL_BACK(m_stilettoLungeLaunch)
+	ROLL_BACK(m_stilettoLungeQuickTime)
 	ROLL_BACK(m_archSlam)
 	ROLL_BACK(m_stilettoPrevButtons)
 	ROLL_BACK(m_stilettoDoubleJumpCharges)
 	ROLL_BACK(m_julietChargeLevel)
 	ROLL_BACK(m_julietStoredCharge)
 	ROLL_BACK(m_julietReloadSequence)
+	ROLL_BACK(m_julietOrbsOut)
 	ROLL_BACK(m_julietCharging)
 	ROLL_BACK(m_julietDashRecovery)
 	ROLL_BACK(m_julietMoveLatch)
@@ -2753,6 +2804,7 @@ ncPlayer::Save(float handle)
 	SaveInt(handle, "m_stilettoLungeFlight", m_stilettoLungeFlight);
 	SaveFloat(handle, "m_stilettoLungeCooldown", m_stilettoLungeCooldown);
 	SaveInt(handle, "m_stilettoLungeLaunch", m_stilettoLungeLaunch);
+	SaveFloat(handle, "m_stilettoLungeQuickTime", m_stilettoLungeQuickTime);
 	SaveInt(handle, "m_archSlam", m_archSlam);
 	SaveInt(handle, "m_archInstallMode", m_archInstallMode);
 	SaveInt(handle, "m_archInstall", m_archInstall);
@@ -2964,6 +3016,9 @@ ncPlayer::Restore(string keyName, string setValue)
 		break;
 	case "m_stilettoLungeLaunch":
 		m_stilettoLungeLaunch = ReadInt(setValue);
+		break;
+	case "m_stilettoLungeQuickTime":
+		m_stilettoLungeQuickTime = ReadFloat(setValue);
 		break;
 	case "m_archSlam":
 		m_archSlam = ReadInt(setValue);
@@ -3506,6 +3561,21 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_VECTOR(m_stilettoDashAddVel, 2, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoParryTime, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoAirTime, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoWallRunTime, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoWallRunNorm, 0, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoWallRunNorm, 1, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoWallRunNorm, 2, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoWallRunLockTime, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoWallRunLockNorm, 0, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoWallRunLockNorm, 1, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoWallRunLockNorm, 2, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoClingDashTime, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoClingDashDir, 0, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoClingDashDir, 1, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoClingDashDir, 2, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoWallTapTime, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoClingWindup, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoClingWindupAct, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoPunishState, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoPunishTime, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoBackstabSlowTime, PLAYER_STILETTO)
@@ -3517,6 +3587,7 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_FIELD(m_stilettoLungeFlight, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoLungeCooldown, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoLungeLaunch, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoLungeQuickTime, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_archSlam, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_archInstallMode, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_archInstall, PLAYER_HERO_ACTIONS)
@@ -3525,6 +3596,7 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_FIELD(m_julietChargeLevel, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_julietStoredCharge, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_julietReloadSequence, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_julietOrbsOut, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_julietCharging, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_julietDashRecovery, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_julietMoveLatch, PLAYER_STILETTO)
@@ -3677,6 +3749,21 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_COORD(m_stilettoDashAddVel[2], PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoParryTime, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoAirTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunNorm[0], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunNorm[1], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunNorm[2], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunLockTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunLockNorm[0], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunLockNorm[1], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunLockNorm[2], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoClingDashTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoClingDashDir[0], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoClingDashDir[1], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoClingDashDir[2], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallTapTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoClingWindup, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoClingWindupAct, PLAYER_STILETTO)
 	SENDENTITY_INT(m_stilettoPunishState, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoPunishTime, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoBackstabSlowTime, PLAYER_STILETTO)
@@ -3688,6 +3775,7 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_INT(m_stilettoLungeFlight, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoLungeCooldown, PLAYER_STILETTO)
 	SENDENTITY_INT(m_stilettoLungeLaunch, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoLungeQuickTime, PLAYER_STILETTO)
 	SENDENTITY_INT(m_archSlam, PLAYER_STILETTO)
 	SENDENTITY_INT(m_archInstallMode, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_archInstall, PLAYER_HERO_ACTIONS)
@@ -3696,6 +3784,7 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_FLOAT(m_julietChargeLevel, PLAYER_HERO_ACTIONS)
 	SENDENTITY_FLOAT(m_julietStoredCharge, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_julietReloadSequence, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_julietOrbsOut, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_julietCharging, PLAYER_HERO_ACTIONS)
 	SENDENTITY_FLOAT(m_julietDashRecovery, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_julietMoveLatch, PLAYER_STILETTO)

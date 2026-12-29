@@ -217,6 +217,12 @@ HeroActions_WarpknifeTeleport(entity player, float dist)
 		if (trace_startsolid) {
 			dst = wk.origin + wk.m_lastPlaneNormal * 24.0f;
 		}
+		/* The knife's own box holds its origin off the wall, so the hull
+		 * landed a few units out. Slide it back until it touches. */
+		tracebox(dst, o.mins, o.maxs, dst - wk.m_lastPlaneNormal * 32.0f, MOVE_NORMAL, o);
+		if (!trace_startsolid && trace_fraction < 1.0f) {
+			dst = trace_endpos;
+		}
 	}
 	setorigin(o, dst);
 	o.flags &= ~FL_ONGROUND;
@@ -225,8 +231,11 @@ HeroActions_WarpknifeTeleport(entity player, float dist)
 	o.SetAngles(o.v_angle);
 
 	if (verticalWall) {
-		o.m_stilettoAirStallTime = 1.5f;
+		/* 2.5s to act on the wall before letting go (sokky, 2026-12-23) */
+		o.m_stilettoAirStallTime = 2.5f;
 		o.AddVFlags(VFL_STILETTO_WALL | VFL_WARP_CLING);
+		o.m_stilettoClingWindup = 0.0f;
+		o.m_stilettoClingWindupAct = -1;	/* STILETTO_CLING_ACT_TOOLHELD */
 		o.m_stilettoWallNorm = wk.m_lastPlaneNormal;
 	} else {
 		o.RemoveVFlags(VFL_WARP_CLING);
@@ -241,13 +250,17 @@ HeroActions_WarpknifeTeleport(entity player, float dist)
 	} else {
 		float n = bound(0, (dist - HERO_WARP_COOLDOWN_FLAT) / (HERO_WARP_COOLDOWN_DIST - HERO_WARP_COOLDOWN_FLAT), 1.0);
 		cd = HERO_WARP_COOLDOWN_MIN + n * (HERO_WARP_COOLDOWN_MAX - HERO_WARP_COOLDOWN_MIN);
-		o.m_stilettoAirStallTime = max(o.m_stilettoAirStallTime, 1.3f);
-		o.AddVFlags(VFL_FROZEN);
-		freezer = spawn();
-		if (freezer) {
-			freezer.owner = o;
-			freezer.nextthink = time + 1.3;
-			freezer.think = HeroActions_WarpknifeFreezeEnd;
+		/* Long warps freeze Vagrant, except onto a wall: the cling's
+		 * windup is the cost there (sokky, 2026-12-23). */
+		if (!verticalWall) {
+			o.m_stilettoAirStallTime = max(o.m_stilettoAirStallTime, 1.3f);
+			o.AddVFlags(VFL_FROZEN);
+			freezer = spawn();
+			if (freezer) {
+				freezer.owner = o;
+				freezer.nextthink = time + 1.3;
+				freezer.think = HeroActions_WarpknifeFreezeEnd;
+			}
 		}
 	}
 	o.m_heroWarpNextTime = time + cd;
@@ -264,6 +277,12 @@ HeroActions_WarpknifePress(entity player)
 	}
 
 	if (!HeroActions_CanAttack(pl)) return;
+	/* On the wall cling the tool button is the cling dash (predicted in
+	 * stiletto_wallrun.qc); don't also throw a knife off it. */
+	if ((pl.m_nuclideFlags & VFL_WARP_CLING) || pl.m_stilettoClingDashTime > 0.0f) {
+		pl.m_heroToolHeld = true;
+		return;
+	}
 	if (pl.m_heroWarpKnife) {
 		if (wasfreed(pl.m_heroWarpKnife) || ((ncProjectile)pl.m_heroWarpKnife).removed)
 			pl.m_heroWarpKnife = __NULL__;
@@ -791,6 +810,42 @@ HeroActions_InputFrame(entity player, int currentButtons, int previousButtons)
 
 /* ===================== Phase 4+: Guard ===================== */
 
+/* Guard can't go up during a movement ability or while stunned (tool punish
+ * or Guard Break). */
+bool
+HeroActions_GuardLocked(entity player)
+{
+	if (!player) return (false);
+	if (((ncPlayer)player).m_stilettoPunishState) return (true);
+	return HeroActions_InMovementAbility(player);
+}
+
+/* Guard can't be raised, and drops, while a movement ability or tool is
+ * running (sokky, 2026-12-23). Shared so the client stops predicting it. */
+bool
+HeroActions_InMovementAbility(entity player)
+{
+	if (!player) return (false);
+	ncPlayer pl = (ncPlayer)player;
+
+	/* ArchStiletto lunge: from launch until landing (crouch charge excluded). */
+	if (pl.m_stilettoLungeLaunch || pl.m_stilettoLungeFlight) return (true);
+	/* Vagrant warpknife: target warp and its recovery, long-warp stun,
+	 * wall cling with its windup and dash. */
+	if (pl.m_heroWarpTime > 0 || pl.m_heroWarpRecovery > 0) return (true);
+	if (pl.m_nuclideFlags & (VFL_FROZEN | VFL_WARP_CLING)) return (true);
+	if (pl.m_stilettoClingWindup > 0.0f || pl.m_stilettoClingDashTime > 0.0f) return (true);
+	/* Collier grapple: hook out or latched. */
+	if (pl.m_pmoveHookVelocity != g_vec_null) return (true);
+#ifdef SERVER
+	if (((ncActor)pl).m_hook != __NULL__) return (true);
+#endif
+	/* Juliet: charge-cancel dodge. Guard while charging still stores the
+	 * charge (sokky chose to keep that, 2026-12-23). */
+	if (pl.m_julietDashRecovery > 0.0f) return (true);
+	return (false);
+}
+
 void
 HeroActions_ClearGuard(entity player)
 {
@@ -816,6 +871,10 @@ HeroActions_UpdateGuard(entity player)
         || (pl.m_heroGuardState == HERO_GUARD_LINGER && time >= pl.m_heroGuardReleaseEnd)) {
         HeroActions_ClearGuard(pl);
     }
+    /* A movement ability drops guard at once, with no release linger. */
+    if (pl.m_heroGuardState != HERO_GUARD_OFF && HeroActions_GuardLocked(pl)) {
+        HeroActions_ClearGuard(pl);
+    }
 #endif
 }
 
@@ -828,6 +887,7 @@ HeroActions_SetGuardHeld(entity player, bool held)
 	HeroActions_UpdateGuard(pl);
 	if (held && pl.m_exLaserCastEnd > 0) return;
 	if (held && pl.m_julietDashRecovery > 0.0f) return;
+	if (held && HeroActions_GuardLocked(pl)) return;
 
     if (held) {
         if (pl.m_heroGuardState == HERO_GUARD_OFF) {
@@ -874,6 +934,8 @@ HeroActions_IsGuardActive(entity player)
 #ifdef CLIENT
     if (pSeat && pl == pSeat->m_ePlayer) {
         if (pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC) || pl.m_julietDashRecovery > 0.0f)
+            return (false);
+        if (HeroActions_GuardLocked(pl))
             return (false);
         if (pSeat->m_iInputHeroGuard) return (true);
         /* A confirmed perfect parry can release locally at once. Normal
@@ -982,6 +1044,10 @@ HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage, 
 	if (absorb > 0) {
 		pl.m_heroGuardHP -= absorb;
 		damage = 0;
+		/* Guard Break: that was the last Guard HP. */
+		if (pl.m_heroGuardHP <= 0) {
+			Stiletto_Combat_GuardBreak(pl);
+		}
 
 		if (autocvar_hero_actions_debug) {
 			print(sprintf("[hero_actions] guard absorbed=%i remaining=%i damage=%g\n",

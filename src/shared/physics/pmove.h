@@ -205,12 +205,25 @@ void ArchInstall_ServerFrame(entity pl);
 #define STILETTO_LUNGE_IMPULSE_MIN		380.0f
 #define STILETTO_LUNGE_IMPULSE_MAX		920.0f
 
+/* Quick lunge (right click while standing): a fixed, fast hop with some lift
+ * that runs out of speed early, so it covers mid range only. On flat ground
+ * it travels about 300u (0.2s at 860u/s, then the rest of a ~0.6s arc at
+ * 300u/s). Crouching charges the full lunge instead (see WeaponArchstiletto). */
+#define STILETTO_LUNGE_LAUNCH_QUICK		3
+#define STILETTO_LUNGE_FLIGHT_QUICK		2
+#define STILETTO_LUNGE_QUICK_SPEED		860.0f
+#define STILETTO_LUNGE_QUICK_LIFT		240.0f
+#define STILETTO_LUNGE_QUICK_TIME		0.2f
+#define STILETTO_LUNGE_QUICK_CARRY		300.0f
+#define STILETTO_LUNGE_QUICK_COOLDOWN	1.5f
+
 /* Fixed damage the boss takes from Vagrant backstabs and goomba stomps. */
 #define STILETTO_BOSS_BACKSTAB_DAMAGE	12
 
 /** Called by Nuclide. Sets up g_pmoveVars. */
 void PMove_Init(void);
 
+bool Stiletto_WallStickActive(entity pl, int buttons, vector moveWish);
 void Stiletto_ApplyMoveTuning(entity pl);
 float Stiletto_GrapplePullSpeed(void);
 float Stiletto_GrappleMaxRange(entity pl);
@@ -225,20 +238,28 @@ bool Juliet_ChargePress(entity player);
 void Juliet_ChargePMove(entity player);
 void Juliet_ChargeReset(entity player);
 void Juliet_ChargeStore(entity player);
+bool Juliet_OrbCapReached(entity player);
 bool Juliet_ChargeBank(entity player);
 void Juliet_ToolPress(entity player, vector move);
 string Juliet_MeleeDef(entity player);
 void Juliet_MeleeConsume(entity player);
 void Stiletto_WallJump(entity pl, int curButtons);
 void Stiletto_WallSlidePostMove(entity pl);
+bool Stiletto_WallMoves_PreMove(entity pl, int curButtons, vector moveWish);
+void Stiletto_WallMoves_PostMove(entity pl);
+void Stiletto_WallMoves_Clear(entity pl);
 void Stiletto_EndPhysicsFrame(entity pl, int curButtons);
 void Stiletto_Lunge_PreMove(entity pl);
 void Stiletto_Lunge_PostMove(entity pl);
 void Stiletto_Lunge_RequestLaunch(entity pl, float strength);
 void Stiletto_Lunge_Clear(entity pl);
 void Stiletto_Combat_MarkTool(entity pl);
+#ifdef SERVER
+void Stiletto_Combat_GuardBreak(entity pl);
+#endif
 void Archstiletto_AbilityPress(entity pl);
 void Archstiletto_AbilityRelease(entity pl);
+void Archstiletto_CrouchChargeFrame(entity pl);
 #ifdef SERVER
 void ArchSlam_Release(entity pl);
 void Stiletto_FireGrapple(entity pl);

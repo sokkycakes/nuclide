@@ -34,7 +34,7 @@ Hub_ResolveModel(string heroId)
 	case "hero_motionblue":   return "models/player/yuri2/yuri2.mdl";
 	case "hero_angel":        return "models/player/natasha2/natasha2.mdl";
 	case "hero_beaumont":     return "models/player/natasha2/natasha2.mdl";
-	case "hero_collier":      return "models/player/jennifer2/jennifer2.mdl";
+	case "hero_collier":      return "models/player/collier.iqm";
 	case "hero_clazy":        return "models/player/clazy_runner.iqm";
 	case "hero_archstiletto": return "progs/enforcer.mdl";
 	case "yuri2":             return "models/player/yuri2/yuri2.mdl";

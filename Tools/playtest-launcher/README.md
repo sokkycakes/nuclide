@@ -76,6 +76,15 @@ Windows tester never fetches the Linux engine and the reverse:
 To ship a Bulwark change, push it to that Bulwark branch and re-run the
 Playtest build workflow (or push to `playtest`).
 
+### Local launch arguments
+
+`launch-local.txt` in the install folder (`game/` next to the launcher) adds
+arguments after the published ones, on that PC only: one or more per line,
+`#` starts a comment. It is never published, so updates and Repair leave it,
+and any game folder it names, alone. Use it to stack a private game dir that
+must not reach other testers on top of the build, for example
+`-game my_private_overlay` (a later `-game` is searched first).
+
 ## How a build reaches testers
 
 ```

@@ -574,8 +574,10 @@ Cmd_Parse(string sCMD)
 	case "+hero_guard":
 		pSeat->m_iInputHeroGuard = true;
 		pSeat->m_flHeroGuardRefresh = cltime + 0.4;
+		/* No guard during a movement ability or a stun; don't store Juliet's charge. */
 		if (pSeat->m_ePlayer
-		    && ((ncPlayer)pSeat->m_ePlayer).m_julietDashRecovery <= 0.0f) {
+		    && ((ncPlayer)pSeat->m_ePlayer).m_julietDashRecovery <= 0.0f
+		    && !HeroActions_GuardLocked(pSeat->m_ePlayer)) {
 			Juliet_ChargeStore(pSeat->m_ePlayer);
 			localcmd("cmd hero_guard 1\n");
 		}

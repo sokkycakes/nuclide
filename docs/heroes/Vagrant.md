@@ -73,20 +73,34 @@ Scaled by teleport distance:
 | 512–2000 units | ramps 1s → **10s** |
 | ≥2000 units | **10s** (max) |
 
-### Wall Stick (vertical surfaces)
+### Wall Cling (vertical surfaces)
 
-Teleporting to a knife on a wall puts you in **wall cling** state with
-**1.5 seconds** of stick (gravity reduced, downward velocity zeroed via
-air stall timer). After 1.5s you slide down naturally.
+Teleporting to a knife on a wall puts you in a Smash-style **wall cling**
+for **2.5 seconds**: flush against the wall with no drift, free to look
+around. After 2.5s you drop into the normal wall slide. The right click
+that warped you there never counts: the dash needs a new right click. There is no stun:
+jump and right click work at once, but each starts a **0.6s windup** on the
+wall before the kick or dash fires (the cling lasts until it does). Crouch
+during the windup lets go without the action.
 
-Wall jumping during the stick period immediately cancels it. The jump
-launches in your **look direction** (not away from the wall normal) at
-**double** normal wall jump power.
+- **Jump**: wall kick, stronger than a normal wall jump (340 out / 300 up
+  against 260 / 240). It follows your look direction but never goes into
+  the wall.
+- **Right click (hero tool)**: linear dash along your look vector at
+  900u/s for 0.22s with no gravity, then 560u/s carried on. Aimed into the
+  wall it slides along the wall instead. Dashing along the wall carries
+  that speed into the wall cling along it. It does not throw a new warpknife.
+- **Crouch**: let go into the crouch wall slide (a second tap within 0.3s
+  is the wall drop).
+
+Code: `src/shared/physics/stiletto_wallrun.qc` (shared, predicted). Test:
+`Tools/tests/wall_moves.qc`.
 
 ### Long-Range Freeze
 
 Teleports of **≥512 units** also apply a **1.3-second freeze** (`VFL_FROZEN`):
-no movement, no gravity, then auto-release.
+no movement, no gravity, then auto-release. Warps onto a wall skip the
+freeze; the cling windup is the cost there.
 
 ## Normal Knife Throw
 

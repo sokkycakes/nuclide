@@ -343,6 +343,8 @@ private:
 	NETWORKED_FLOAT(m_julietStoredCharge)
 	/* Bumped per Quick Reload; clients flash the body when it rises. */
 	NETWORKED_INT(m_julietReloadSequence)
+	/* Her charged orbs still in the world (server counts; caps new charges). */
+	NETWORKED_INT(m_julietOrbsOut)
 #ifdef SERVER
 	/* Paused audio clock, including the full-charge A-B loop phase. */
 	float m_julietChargeSoundTime;
@@ -366,6 +368,15 @@ private:
 	NETWORKED_FLOAT(m_stilettoParryTime)
 	/* Elapsed airborne time, advanced by input_timelength (not a wall-clock stamp). */
 	NETWORKED_FLOAT(m_stilettoAirTime)
+	NETWORKED_FLOAT(m_stilettoWallRunTime)
+	NETWORKED_VECTOR(m_stilettoWallRunNorm)
+	NETWORKED_FLOAT(m_stilettoWallRunLockTime)
+	NETWORKED_VECTOR(m_stilettoWallRunLockNorm)
+	NETWORKED_FLOAT(m_stilettoClingDashTime)
+	NETWORKED_VECTOR(m_stilettoClingDashDir)
+	NETWORKED_FLOAT(m_stilettoWallTapTime)
+	NETWORKED_FLOAT(m_stilettoClingWindup)
+	NETWORKED_FLOAT(m_stilettoClingWindupAct)
 	bool m_stilettoJumpKicked;
 	/* Goomba stomp (server-only timing; not networked). */
 	float m_goombaFallSpeed;
@@ -401,6 +412,8 @@ private:
 	NETWORKED_INT(m_stilettoLungeFlight)
 	NETWORKED_FLOAT(m_stilettoLungeCooldown)
 	NETWORKED_INT(m_stilettoLungeLaunch)
+	/* Quick (standing) lunge: seconds left of its fast burst. */
+	NETWORKED_FLOAT(m_stilettoLungeQuickTime)
 	/* Boss piledrive phase (ARCH_SLAM_*), owner-predicted like the lunge. */
 	NETWORKED_INT(m_archSlam)
 	/* Boss Installs (ARCH_INSTALL_*, arch_install.qc): the countdown selection

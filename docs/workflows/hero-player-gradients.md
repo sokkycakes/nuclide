@@ -41,6 +41,12 @@ optional backpack/hat skins use the existing 1024-pixel HL atlas layout.
 `ncPlayer::ReceiveEntity` refreshes that skin when a player/model changes.
 This also clears Collier's mapping when switching to another hero.
 
+Collier as a hero now uses `models/player/collier.iqm` (built from that MDL by
+`Tools/build_collier_iqm.sh`). Its body mesh references
+`models/player/hero_colors/collier` directly, the same masked UVs, so the IQM
+gets the gradient and both player colors without a custom skin. The MDL path
+above still applies to jennifer2 as a plain player model.
+
 Rebuild `base/src/client/progs.src`, then update `base/csprogs.dat`,
 `base/maps/ftew_client.dat`, and `base/maps/parallel_client.dat`. These changes
 add no networked fields and do not require server or rules builds. Restart FTE

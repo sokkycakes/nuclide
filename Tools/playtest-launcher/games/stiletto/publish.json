@@ -2,12 +2,10 @@
   "game": "stiletto",
   "title": "Stiletto Proto",
   "release_title": "Stiletto Proto playtest",
-  "require": ["fteqw64.exe", "base.fmf", "base/progs.dat", "base/csprogs.dat", "base/menu.dat", "bulwark/bulwark", "bulwark/bulwark-ded",
+  "require": ["base/progs.dat", "base/csprogs.dat", "base/menu.dat", "bulwark/bulwark", "bulwark/bulwark-ded",
+              "bulwark/bulwark.exe", "bulwark/bulwark-ded.exe",
               "base/play-arch-vs-bots.cfg", "base/maps/arch_alley.ftew",
               "base/play-duel-vs-bot.cfg", "base/maps/duel_terraces_counter.ftew"],
-  "require_soon": ["fteplug_webcore_x64.dll", "ftewebcore.dll", "cairo-2.dll", "resources/icudt67l.dat",
-                   "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"],
-  "require_hint": "Engine runtime files are gitignored. On Windows, on the playtest branch, run Tools/playtest-launcher/games/stiletto/add-runtime.ps1 and push.",
   "include": [
     "fteqw64.exe",
     "*.dll",
@@ -33,11 +31,12 @@
   "keep": ["base/server.cfg"],
   "exec": ["bulwark/bulwark", "bulwark/bulwark-ded", "host-server.sh"],
   "only": {
-    "windows": ["fteqw64.exe", "*.dll", "resources/**", "v8_context_snapshot.bin", "vk_swiftshader_icd.json", "host-server.cmd"],
-    "linux": ["bulwark/**", "host-server.sh"]
+    "windows": ["fteqw64.exe", "*.dll", "resources/**", "v8_context_snapshot.bin", "vk_swiftshader_icd.json", "host-server.cmd",
+                "bulwark/*.exe", "bulwark/*.dll", "bulwark/licenses/**"],
+    "linux": ["bulwark/bulwark", "bulwark/bulwark-ded", "bulwark/*.so", "host-server.sh"]
   },
   "run": {
-    "windows": {"exe": "fteqw64.exe", "args": ["-basedir", ".", "-manifest", "base.fmf"]},
+    "windows": {"exe": "bulwark/bulwark.exe", "args": ["-basedir", ".", "-game", "base"]},
     "linux": {"exe": "bulwark/bulwark", "args": ["-basedir", ".", "-game", "base"]}
   }
 }

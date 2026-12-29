@@ -529,6 +529,51 @@ PROFILES['damus'] = dict(PROFILES['joker'], rest_anim='a00wait1.nuanmb.001',
                          keep_bind=PROFILES['joker']['keep_bind'] + ['HaveL', 'HaveR'],
                          bind_yaw=90.0)
 
+# Collier: CSO jennifer2.mdl converted by Tools/mdl_to_iqm.py (3ds Max Biped,
+# 39 bones, no fingers). The bind pose faces -Y like Juliet's, and its root was
+# lowered 36 units so the bind stands on the sequences' floor (feet at -36).
+# Biped has four spine links to UE4's three; Spine1 keeps its bind bend.
+# Hands and toes have no child to aim at, so they reuse their parent's
+# alignment ('parent'): the forearm/foot alignment already absorbs the
+# A-pose vs bind-pose limb angle, and the hand/toe keep their bind offset.
+PROFILES['collier'] = {
+    'src_pelvis': 'pelvis',
+    # Drive the Biped root, not Bip01 Pelvis: some skin is weighted to Bip01
+    # itself and would stay behind (a long spike) when the hips drop.
+    'dst_pelvis': 'Bip01',
+    'src_foot_z': 0.0,
+    'dst_foot_z': -36.0,
+    'bind_yaw': 90.0,
+    'rest_anim': 'idle1',
+    'rest_frame': 0,
+    'keep_bind': ['Bip01 Pelvis', 'Bip01 Spine1'],
+    'verify_bones': ('Bip01 Head', 'Bip01 R Hand', 'Bip01 L Foot', 'Bip01 R Foot'),
+    'bone_map': [
+        ('pelvis',     'Bip01',            None),
+        ('spine_01',   'Bip01 Spine',      None),
+        ('spine_02',   'Bip01 Spine2',     None),
+        ('spine_03',   'Bip01 Spine3',     None),
+        ('neck_01',    'Bip01 Neck',       None),
+        ('head',       'Bip01 Head',       None),
+        ('clavicle_l', 'Bip01 L Clavicle', ('upperarm_l', 'Bip01 L UpperArm', (1.0, 0.0, 0.0))),
+        ('clavicle_r', 'Bip01 R Clavicle', ('upperarm_r', 'Bip01 R UpperArm', (1.0, 0.0, 0.0))),
+        ('upperarm_l', 'Bip01 L UpperArm', ('lowerarm_l', 'Bip01 L Forearm',  (1.0, 0.0, 0.0))),
+        ('upperarm_r', 'Bip01 R UpperArm', ('lowerarm_r', 'Bip01 R Forearm',  (1.0, 0.0, 0.0))),
+        ('lowerarm_l', 'Bip01 L Forearm',  ('hand_l',     'Bip01 L Hand',     (1.0, 0.0, 0.0))),
+        ('lowerarm_r', 'Bip01 R Forearm',  ('hand_r',     'Bip01 R Hand',     (1.0, 0.0, 0.0))),
+        ('hand_l',     'Bip01 L Hand',     'parent'),
+        ('hand_r',     'Bip01 R Hand',     'parent'),
+        ('thigh_l',    'Bip01 L Thigh',    ('calf_l',     'Bip01 L Calf',     (1.0, 0.0, 0.0))),
+        ('thigh_r',    'Bip01 R Thigh',    ('calf_r',     'Bip01 R Calf',     (1.0, 0.0, 0.0))),
+        ('calf_l',     'Bip01 L Calf',     ('foot_l',     'Bip01 L Foot',     (1.0, 0.0, 0.0))),
+        ('calf_r',     'Bip01 R Calf',     ('foot_r',     'Bip01 R Foot',     (1.0, 0.0, 0.0))),
+        ('foot_l',     'Bip01 L Foot',     ('ball_l',     'Bip01 L Toe0',     (0.0, 0.0, 1.0))),
+        ('foot_r',     'Bip01 R Foot',     ('ball_r',     'Bip01 R Toe0',     (0.0, 0.0, 1.0))),
+        ('ball_l',     'Bip01 L Toe0',     'parent'),
+        ('ball_r',     'Bip01 R Toe0',     'parent'),
+    ],
+}
+
 DEFAULT_VAGRANT_CLIPS = [
     # Throw / Combat / Ready
     'WpAttack_Hand_1R',
@@ -605,10 +650,20 @@ def build_retarget_tables(src_iqm, dst_iqm, profile):
     #   So Q_dst_world = inv(R_align) * Q_dst_bind -> rotates Joker's T-pose arm DOWN
     #   by ~50 deg into Clazy's A-pose! EXACTLY RIGHT!
     mappings = []
+    r_aligns = {}
     for src_name, dst_name, align_spec in profile['bone_map']:
         si = src_iqm.jmap[src_name]
         di = dst_iqm.jmap[dst_name]
-        if align_spec is not None:
+        if align_spec == 'parent':
+            # Reuse the nearest mapped ancestor's alignment (end bones with no child).
+            r_align = (0.0, 0.0, 0.0, 1.0)
+            anc = dst_iqm.joints[di]['parent']
+            while anc >= 0:
+                if anc in r_aligns:
+                    r_align = r_aligns[anc]
+                    break
+                anc = dst_iqm.joints[anc]['parent']
+        elif align_spec is not None:
             sc_name, dc_name, hint = align_spec
             sci = src_iqm.jmap[sc_name]
             dci = dst_iqm.jmap[dc_name]
@@ -617,6 +672,7 @@ def build_retarget_tables(src_iqm, dst_iqm, profile):
             r_align = align_quat_2axis(src_dir, tgt_dir, hint)
         else:
             r_align = (0.0, 0.0, 0.0, 1.0)
+        r_aligns[di] = r_align
         q_src_ref = qnorm(qmul(r_align, src_bind_wq[si]))
         q_src_ref_inv = qconj(q_src_ref)
         mappings.append((si, di, q_src_ref_inv, dst_bind_wq[di], src_name, dst_name))
@@ -933,10 +989,8 @@ def main():
             fwp, _, _ = dst_iqm.fk(mid)
             jm = dst_iqm.jmap
             hp = fwp[jm[profile['dst_pelvis']]]
-            hd = fwp[jm['Head']]
-            hr = fwp[jm['HandR']]
-            fl = fwp[jm['FootL']]
-            fr = fwp[jm['FootR']]
+            names = profile.get('verify_bones', ('Head', 'HandR', 'FootL', 'FootR'))
+            hd, hr, fl, fr = (fwp[jm[n]] for n in names)
             print(
                 f"  [{idx:2d}] {out_name:28s} nf={len(res['frames']):2d} "
                 f"Hip=({hp[0]:+5.1f},{hp[1]:+5.1f},{hp[2]:+5.1f}) "

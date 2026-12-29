@@ -40,6 +40,7 @@ game/Client.qc
 game/Spectator.qc
 physics/pmove_custom.qc
 physics/stiletto_tuning.qc
+physics/stiletto_wallrun.qc
 game/WeaponJuliet.qc
 physics/stiletto_combat.qc
 physics/juliet_melee_root.qc
