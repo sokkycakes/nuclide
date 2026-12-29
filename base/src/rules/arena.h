@@ -68,6 +68,8 @@
 #define ARENA_SUDDEN_DEATH	3
 #define ARENA_ROUND_END		4
 #define ARENA_MATCH_END		5
+#define ARENA_SELECT		6	/* set play: both sides pick a hero (blind) */
+#define ARENA_SET_END		7	/* set play: results, rematch vote */
 
 /* team shapes (drive minimum-ready + promotion fill counts) */
 #define ARENASHAPE_1V1		0
@@ -101,6 +103,53 @@
 #define ARENAREASON_DISCONNECT		6
 #define ARENAREASON_INVALID_ROSTER	7
 #define ARENAREASON_MATCH_COMPLETE	8
+#define ARENAREASON_SET_CLOSED		9
+
+/* =========================================================================
+ * Set play (fighting-game style; on when arena_setFirstTo > 0)
+ *
+ * A set is first-to-N games between the same competitors; each game is the
+ * director's usual rounds, ending as soon as one side has a majority (or
+ * reaches fraglimit, when set). Before each game the competitors pick a hero
+ * blind (SELECT); between games only the loser of the last game may change
+ * (counterpick). At the end of a set (SET_END) each competitor votes
+ * "set_rematch", "set_rematch_hero" (rematch, but pick again) or
+ * "set_leave". Everyone rematching starts a new set (a runback); a leave or
+ * the timer closes the set: its competitors become non-ready waiting players
+ * and arena_set_serial goes up, which tells clients to leave. A competitor
+ * who leaves while a set runs forfeits it. Finished sets are reported to the
+ * engine with "live_set_seat" / "live_set_report" (Bulwark Live records),
+ * which an engine without them ignores. Bulwark's set view
+ * (bulwark-engine docs/spec/setflow.md) reads these keys:
+ *
+ *   arena_set        "firstTo game wins1 wins2 runbacks result winnerSide counterSide"
+ *                    result: 0 running, 1 complete, 2 forfeit
+ *   arena_set_serial number of sets closed on this map (a close tells clients to leave)
+ *   arena_set_closed why the last set closed: "rematch declined", "time", "left", "void"
+ *   arena_set_log    each finished game's rounds, e.g. "2-1 0-2"
+ *   arena_set_left   name of the player who left the set, and "behind" or "even"
+ *   arena_deadline   whole seconds left in SELECT / MATCH END / SET END, else ""
+ *   arena_lock       per slot: 1 hero locked, 0 not ("1 0")
+ *   arena_ents       per slot: the competitor's entity number, 0 for none
+ *   arena_vote       per slot: 0 none, 1 rematch, 2 rematch + new hero, 3 leave
+ *   arena_heroN      slot N's hero, "" while picks are hidden
+ * ========================================================================= */
+#define SETRESULT_NONE		0
+#define SETRESULT_COMPLETE	1
+#define SETRESULT_FORFEIT	2
+
+#define SETVOTE_NONE		0
+#define SETVOTE_REMATCH		1
+#define SETVOTE_REMATCH_HERO	2
+#define SETVOTE_LEAVE		3
+
+var float autocvar_arena_setFirstTo = 0;		/* games to win a set; 0 = no sets (winner stays) */
+var float autocvar_arena_selectTime = 20.0f;	/* blind hero pick before a set's first game */
+var float autocvar_arena_counterpickTime = 10.0f;	/* loser's hero change between games */
+var float autocvar_arena_revealTime = 2.5f;		/* both locked: heroes shown before the countdown */
+var float autocvar_arena_gameEndTime = 4.0f;	/* results between games */
+var float autocvar_arena_voteTime = 15.0f;		/* rematch vote */
+var float autocvar_arena_forfeitTime = 6.0f;	/* results after a forfeit */
 
 /* sizing */
 #define ARENA_MAXSLOTS		32	/* max competitors; boss mode seats every ready player, so this tracks ARENA_MAXQUEUE */
@@ -202,6 +251,10 @@ int Arena_ReadyCount(int match);
 int Arena_CompetitorCount(int match);
 bool Arena_IsCompetitor(int match, entity pl);
 int Arena_SlotForPlayer(int match, entity pl);
+
+/* set play */
+bool Arena_SetPlay(int match);
+bool Arena_HeroLocked(int match, entity pl);
 int Arena_TeamForSlot(int match, int slot);
 bool Arena_SlotsShareScore(int match, int first, int second);
 
