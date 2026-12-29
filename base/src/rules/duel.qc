@@ -27,11 +27,70 @@ var float autocvar_duel_reaperSpeed = 100.0f;	/* below this speed = "stalled" */
 var float autocvar_duel_reaperTime = 3.0f;		/* stalled grace before elimination */
 var float autocvar_duel_roundCountdown = 3.0f;		/* inter-round start number (3, 2, 1) */
 var float autocvar_duel_roundCountdownStep = 0.5f;	/* seconds per number */
+/* What happens when the round timer runs out:
+   0 = sudden death (default)
+   1 = whoever dealt more damage this round wins it (healed damage counts)
+   2 = whoever landed more hits this round wins it
+   Blocked and parried hits count for neither. A tie goes to sudden death. */
+var int autocvar_duel_timeUpRule = 0;
 
+var string g_duelTimeUpNote[ARENA_MAXMATCHES];
 var float g_duelReaperSince[ARENA_MAXMATCHES][ARENA_MAXSLOTS];
 var int g_duelSuddenHit[ARENA_MAXMATCHES][ARENA_MAXSLOTS];
 
 /* --- mode round hooks (see arena.h for the contract) --- */
+
+int
+Duel_TimeUp(int match)
+{
+	string key;
+	string what;
+	int score[ARENA_MAXSLOTS];
+	entity c;
+
+	switch (autocvar_duel_timeUpRule) {
+	case 1i:
+		key = "*rdmg";
+		what = "damage";
+		break;
+	case 2i:
+		key = "*rhits";
+		what = "hits";
+		break;
+	default:
+		return (0i);
+	}
+
+	/* ncPlayer::Damage keeps the tallies; Arena_SetupRound clears them */
+	for (int i = 0i; i < 2i; i++) {
+		c = Arena_CompetitorAt(match, i);
+		score[i] = c ? userinfo.GetInteger(c, key) : 0i;
+	}
+
+	if (score[0] == score[1]) {
+		Arena_CenterprintAll(match, sprintf("TIME UP\n%s tied at %i", what, score[0]));
+		return (0i);
+	}
+
+	int winner = (score[0] > score[1]) ? 0i : 1i;
+	int loser = 1i - winner;
+	c = Arena_CompetitorAt(match, winner);
+	g_duelTimeUpNote[match] = sprintf("%s ^7wins the round\nTIME UP: %s %i to %i",
+		c ? c.netname : "?", what, score[winner], score[loser]);
+	print(sprintf("Duel: time up, %s wins on %s %i to %i\n",
+		c ? c.netname : "?", what, score[winner], score[loser]));
+	return (winner + 1i);
+}
+
+/* runs right after the director's "wins the round" centerprint */
+void
+Duel_RoundEnd(int match)
+{
+	if (STRING_SET(g_duelTimeUpNote[match])) {
+		Arena_CenterprintAll(match, g_duelTimeUpNote[match]);
+		g_duelTimeUpNote[match] = "";
+	}
+}
 
 void
 Duel_SuddenDeath(int match)
@@ -144,8 +203,9 @@ CodeCallback_StartGameType(void)
         Arena_SetRoundTimeCvar(match, "duel_roundTime");
     }
     match = 0;
-	Arena_SetHooks(match, __NULL__, __NULL__, __NULL__, __NULL__,
+	Arena_SetHooks(match, __NULL__, __NULL__, __NULL__, Duel_RoundEnd,
 		Duel_SuddenDeath, Duel_SuddenDeathTick, Duel_PlayerPain);
+	Arena_SetTimeUpHook(Duel_TimeUp);
 }
 
 void

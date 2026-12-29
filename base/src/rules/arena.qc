@@ -145,6 +145,7 @@ Arena_Configure(int match, int teamShape, int promotionPolicy, int roundLimit)
 	g_arenaHook_SpawnClass = __NULL__;
 	g_arenaHook_SpawnPoint = __NULL__;
 	g_arenaHook_MatchReady = __NULL__;
+	g_arenaHook_TimeUp = __NULL__;
 	g_arena[match].AutoJoin = false;
 	g_arena[match].SingleRound = false;
 	g_arena[match].SpawnClass = "";
@@ -515,6 +516,11 @@ Arena_SpawnCompetitor(int match, entity pl, int slot)
 	else game.TeleportToSpawn(pl);
 }
 
+void Arena_SetTimeUpHook(int(int) timeUp)
+{
+	g_arenaHook_TimeUp = timeUp;
+}
+
 void Arena_SetMatchReadyHook(void(int) matchReady)
 {
 	g_arenaHook_MatchReady = matchReady;
@@ -573,7 +579,7 @@ Arena_MakePureSpectator(int match, entity pl)
 /* =========================================================================
  * Broadcast — after completed semantic mutations, plus throttled refresh
  * ========================================================================= */
-static void
+void
 Arena_CenterprintAll(int match, string msg)
 {
 	for (entity p = world; (p = next.Player(p));) {
@@ -877,6 +883,9 @@ Arena_SetupRound(int match)
 
 	for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
 		if (g_arena[match].Competitor[i]) {
+			/* per-round damage/hit tallies kept by ncPlayer::Damage */
+			userinfo.SetString(g_arena[match].Competitor[i], "*rdmg", "");
+			userinfo.SetString(g_arena[match].Competitor[i], "*rhits", "");
 			Arena_SpawnCompetitor(match, g_arena[match].Competitor[i], i);
 		}
 	}
@@ -1533,6 +1542,15 @@ Arena_TickLive(int match)
 	}
 
 	if (g_arena[match].SuddenNoTimer == false && time >= g_arena[match].RoundDeadline) {
+		/* a mode may decide the round on time instead of going to sudden
+		   death; 0 from the hook (off, or a tie) keeps sudden death */
+		if (g_arenaHook_TimeUp) {
+			result = g_arenaHook_TimeUp(match);
+			if (result != 0i) {
+				Arena_ResolveRound(match, result);
+				return;
+			}
+		}
 		Arena_Transition(match, ARENA_SUDDEN_DEATH, ARENAREASON_TIME_EXPIRED);
 	}
 }
