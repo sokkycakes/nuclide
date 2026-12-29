@@ -231,6 +231,12 @@ Arena_SetAutoJoin(int match, bool enabled)
 	g_arena[match].AutoJoin = enabled || (g_arena[match].SetFirstTo > 0i);
 }
 
+void
+Arena_SetSets(int match, int firstTo)
+{
+	g_arena[match].SetFirstTo = max(0i, firstTo);
+}
+
 bool
 Arena_SetPlay(int match)
 {
@@ -756,7 +762,9 @@ void Arena_BroadcastState(int match)
     Arena_Publish(match, "arena_result", Arena_ResultName(match, g_arena[match].Result));
     Arena_Publish(match, "arena_winner", itos(g_arena[match].WinnerSlot));
     Arena_Publish(match, "arena_minready", itos(g_arena[match].MinReady));
-    if (g_arena[match].SetFirstTo > 0i)
+    /* the set keys appear once a set has started on this map, so a lone
+       player (Training) gets no set view */
+    if (g_arena[match].SetFirstTo > 0i && (g_arena[match].SetGame > 0i || g_arena[match].SetSerial > 0i))
         Arena_BroadcastSet(match);
     for (int i = 0; i < g_arena[match].SlotCount; i++) {
         entity c = g_arena[match].Competitor[i];
