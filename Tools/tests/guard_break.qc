@@ -1,6 +1,7 @@
 /* Guard Break (sokky, 2026-12-23, rule fixed 2026-12-29): two Guard HP block
  * two hits for free; the third hit with guard up breaks it (blocked, 3s stun,
- * no HP lost). Guard HP refills when the stun ends. Prints GUARD_BREAK_PASS. */
+ * no HP lost). Guard HP refills when the stun ends. Later breaks stun 5s,
+ * then 8s (count per round). Prints GUARD_BREAK_PASS. */
 int gbChecks;
 void GBExpect(bool result, string label) {
     if (!result) error(strcat("GUARD_BREAK_FAIL: ", label));
@@ -90,6 +91,46 @@ void GBTests(void) {
     pl.m_heroGuardParryEnd = time + 1;
     GBExpect(HeroActions_ApplyGuardDamageRules(pl, attacker, 5, true) == 0 && pl.m_heroGuardHP == 0
         && pl.m_stilettoPunishState == 0, "perfect parry costs nothing and doesn't break");
+
+    /* Escalating stuns: 3s, 5s, then 8s; the count lives in the *gbreaks
+     * userinfo key, so this needs a real client slot. */
+    entity oldSelf = self;
+    self = spawnclient();
+    GBExpect(self != world, "got a client slot");
+    ClientConnect();
+    ncPlayer c = (ncPlayer)self;
+    self = oldSelf;
+    c.classname = c.declclass = "hero_base";
+    c.health = c.max_health = 8;
+    c.v_angle = '0 0 0';
+    c.origin = '0 0 128';
+    c.flags = FL_ONGROUND;
+    GBExpect(userinfo.GetInteger(c, "*gbreaks") == 0, "connect clears the break count");
+    float expectStun[4] = {3, 5, 8, 8};
+    for (int n = 0; n < 4; n++) {
+        c.m_stilettoPunishState = 0; c.m_stilettoPunishTime = 0;
+        GBRaise(c, 0);
+        HeroActions_ApplyGuardDamageRules(c, attacker, 5, false);
+        GBExpect(c.m_stilettoPunishState == STILETTO_PUNISH_GUARDBREAK
+            && c.m_stilettoPunishTime == expectStun[n], sprintf("break %i stuns %gs", n + 1, expectStun[n]));
+    }
+    GBExpect(userinfo.GetInteger(c, "*gbreaks") == 4, "four breaks counted");
+    /* the rules progs clears the key at round start */
+    userinfo.SetString(c, "*gbreaks", "");
+    c.m_stilettoPunishState = 0; c.m_stilettoPunishTime = 0;
+    GBRaise(c, 0);
+    HeroActions_ApplyGuardDamageRules(c, attacker, 5, false);
+    GBExpect(c.m_stilettoPunishTime == STILETTO_GUARDBREAK_STUN, "cleared count starts at 3s again");
+    /* airborne: the landing stun uses the count too */
+    c.m_stilettoPunishState = 0; c.m_stilettoPunishTime = 0;
+    c.flags = 0;
+    GBRaise(c, 0);
+    HeroActions_ApplyGuardDamageRules(c, attacker, 5, false);
+    GBExpect(c.m_stilettoPunishTime == 0, "airborne second break waits for landing");
+    c.flags = FL_ONGROUND;
+    GBTick(c, 0.016);
+    GBExpect(c.m_stilettoPunishTime == STILETTO_GUARDBREAK_STUN2, "second break lands into 5s");
+    dropclient(c);
 
     pl.Destroy(); attacker.Destroy();
     input_timelength = savedStep;

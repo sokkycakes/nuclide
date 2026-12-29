@@ -875,8 +875,16 @@ Arena_SetupRound(int match)
 		Arena_DemoteToFakeSpec(match, p);
 	}
 
+	/* Stiletto Guard Break stuns grow 3s/5s/8s per player (stiletto_combat.qc
+	   in the game progs). Clear the count each round, or with
+	   stiletto_guardbreak_scope 1 only when a match starts. Respawns within
+	   a round keep it. */
+	bool clearBreaks = (cvar("stiletto_guardbreak_scope") == 0 || g_arena[match].Round <= 1);
 	for (int i = 0i; i < ARENA_MAXSLOTS; i++) {
 		if (g_arena[match].Competitor[i]) {
+			if (clearBreaks) {
+				userinfo.SetString(g_arena[match].Competitor[i], "*gbreaks", "");
+			}
 			Arena_SpawnCompetitor(match, g_arena[match].Competitor[i], i);
 		}
 	}

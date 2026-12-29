@@ -92,6 +92,8 @@ ClientConnect(void)
 	pl._isPlayer = true;
 
 	userinfo.SetString(pl, "*team", "0");
+	/* Stiletto Guard Break count (stiletto_combat.qc): fresh on every map. */
+	userinfo.SetString(pl, "*gbreaks", "");
 
 	ncStats::Connect(pl);
 
