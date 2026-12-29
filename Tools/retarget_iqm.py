@@ -434,7 +434,7 @@ def write_iqm_with_appended_anims(dst_iqm, all_frames, all_anims, all_bounds, ou
     out.extend(frame_buf)
 
     # 10. Bounds (32 bytes per frame)
-    ofs_bounds = len(out)
+    ofs_bounds = len(out) if all_bounds else 0
     for b in all_bounds:
         out.extend(struct.pack('<8f', *b))
 
