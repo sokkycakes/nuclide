@@ -123,9 +123,10 @@ jobs:
         env:
           LAUNCHER_VERSION: ${{ github.sha }}
         run: |
-          Tools/playtest-launcher/build.sh windows
-          # Linux draws the Panorama front end with PanoramaEngine and gdifont
-          # from the Bulwark checkout, with the fonts and art in panorama/.
+          # Both launchers draw the Panorama front end with PanoramaEngine and
+          # gdifont from the Bulwark checkout, with the fonts and art in
+          # panorama/. Windows is cross-built with llvm-mingw (C++20).
+          BULWARK_SRC="$GITHUB_WORKSPACE/.bulwark-src" Tools/playtest-launcher/build.sh windows
           BULWARK_SRC="$GITHUB_WORKSPACE/.bulwark-src" CC=gcc-13 CXX=g++-13 Tools/playtest-launcher/build.sh linux
 
       - name: Build Bulwark for Linux

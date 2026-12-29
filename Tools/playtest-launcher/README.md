@@ -4,8 +4,9 @@ A small launcher and patcher that ships with each playtest build. Testers
 download one zip, double-click one exe, and the launcher installs the game,
 keeps it up to date, and starts it.
 
-- **No runtimes.** The Windows build is a single 3 MB `.exe` that only uses
-  DLLs every Windows has (WinHTTP for downloads, SDL2 linked in). The Linux
+- **No runtimes.** The Windows build is a single 7 MB `.exe` that only uses
+  DLLs every Windows 10 has (WinHTTP for downloads; SDL2, PanoramaEngine and
+  the C++ runtime linked in). The Linux
   build links SDL2 in too and only needs glibc 2.35+ and the system libcurl,
   which every desktop distro has.
 - **Controller friendly.** D-pad or stick to move, A to choose, Start to play,
@@ -133,7 +134,7 @@ python3 tools/publish.py --src /path/to/game --rules games/stiletto/publish.json
 
 ```sh
 ./build.sh linux      # out/linux/playtest-launcher
-./build.sh windows    # out/windows/playtest-launcher.exe (mingw-w64)
+./build.sh windows    # out/windows/playtest-launcher.exe (llvm-mingw)
 tests/e2e.sh linux
 tests/e2e.sh windows  # runs the .exe under Wine
 ```
@@ -143,7 +144,9 @@ the controller, launch with the manifest's arguments, a delta update (60 MB
 game, 64 KB download), removed files, kept configs, repair of a corrupted
 file, launcher self-update, offline play, resume after an interrupted
 download, Steam mode (fullscreen, game started attached), and an install
-while the server rate-limits with HTTP 429.
+while the server rate-limits with HTTP 429. With `OLD_LAUNCHER=/path/to/launcher`
+it also checks that an install on that launcher (the published one, say)
+self-updates to the one under test.
 
 ## Launcher options
 
@@ -154,8 +157,8 @@ while the server rate-limits with HTTP 429.
 | `--steam` | Behave as if started by Steam (fullscreen, game keeps the launcher's process). |
 | `--fullscreen` | Start fullscreen. |
 | `--test-script FILE` | Drive the UI from a script with a virtual controller (tests). |
-| `--capture` | Linux: write each UI state to `stateN.bmp` and exit. |
-| `--classic-ui` | Linux: draw the classic UI instead of Panorama. |
+| `--capture` | Write each UI state to `stateN.bmp` and exit. |
+| `--classic-ui` | Draw the classic UI instead of Panorama. |
 
 ## Manifest format
 
@@ -174,19 +177,21 @@ Pack and launcher assets are named by content, so a publish never overwrites
 a file a tester may be downloading. `manifest.json` is replaced last, and the
 previous build's packs are kept until the next publish.
 
-## Panorama front end (Linux)
+## Panorama front end
 
-The Linux launcher draws sokky's Panorama patcher UI: `panorama/launcher.xml`
+Both launchers draw sokky's Panorama patcher UI: `panorama/launcher.xml`
 and `launcher.css`, recovered from the compiled build whose source was lost
 (see `panorama/README.md`). `src/ui_panorama.cpp` was written new to drive
 that layout with PanoramaEngine and gdifont from bulwark-engine; `main.c`
 still owns all the logic, so updating, Steam mode and the tests are shared
-with the classic UI. Windows keeps the classic UI for now (its mingw is too
-old for PanoramaEngine's C++20).
+with the classic UI. Since 2026-12-29 the playtest channel ships it on Linux
+and Windows; installs on the classic launcher move to it by self-update.
 
-- `./build.sh linux` builds it (`PANORAMA=0` for the classic UI). It needs
-  g++ 13 and cmake, and takes PanoramaEngine from `BULWARK_SRC` or fetches
-  bulwark-engine into `.deps/`.
+- `./build.sh linux` and `./build.sh windows` build it (`PANORAMA=0` for
+  the classic UI). Linux needs g++ 13 and cmake; Windows is cross-built with
+  llvm-mingw (`tools/llvm-mingw.sh`, shared with the Windows Bulwark build).
+  Both take PanoramaEngine from `BULWARK_SRC` or fetch bulwark-engine into
+  `.deps/`.
 - The art and the three fonts (Arial and two pixel fonts) are in
   `panorama/` and ship in every build (sokky, 2026-12-17). If one is
   missing, the launcher falls back to DejaVu and no art.

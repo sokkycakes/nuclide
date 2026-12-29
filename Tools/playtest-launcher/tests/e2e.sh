@@ -5,6 +5,8 @@
 # Covers: first install, launch with manifest args, delta update after a new
 # publish, removed files, kept user config, repair of a corrupted file,
 # launcher self-update, offline play, and resume after an interrupted download.
+# OLD_LAUNCHER=/path also checks that an install on that launcher (say the
+# published one) self-updates to the one being tested.
 set -u
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 TARGET=${1:-linux}
@@ -33,6 +35,8 @@ if [ "$TARGET" = windows ]; then
 int main(int argc, char **argv) { FILE *f = fopen("launched.txt", "w"); fprintf(f, "launched:"); for (int i = 1; i < argc; i++) fprintf(f, " %s", argv[i]); fprintf(f, "\n"); fclose(f); return 0; }
 EOF
 	mkdir -p src
+	# Ubuntu's mingw-w64 or the llvm-mingw that build.sh windows fetched
+	command -v x86_64-w64-mingw32-gcc >/dev/null || PATH=$(ls -d "$HERE"/.deps/llvm-mingw-*/bin 2>/dev/null | head -1):$PATH
 	x86_64-w64-mingw32-gcc -O1 -o src/fakegame.exe fakegame.c
 	bash -c "$WINE_ENV wineboot -i" >/dev/null 2>&1
 else
@@ -180,6 +184,21 @@ sleep 3
 check "launcher restarted after self-update" "grep -q 'restarting after self-update' s4.log && grep -q 'TEST RESULT: PASS' s4.log"
 check "launcher binary replaced" "cmp -s newlauncher client/$EXE"
 check "old launcher cleaned up" "[ ! -e client/$EXE.old ]"
+
+# ---- 4b. an install still on an older launcher (OLD_LAUNCHER, e.g. the
+# published classic-UI one) moves to this one by self-update
+if [ -n "${OLD_LAUNCHER:-}" ]; then
+	cp "$OLD_LAUNCHER" "client/$EXE"; chmod +x "client/$EXE"
+	$PUB --src src --rules rules.json --out rel/playtest --version v3 --notes "Launcher from this build" --launcher-$TARGET "$LAUNCHER_SRC" >/dev/null 2>&1
+	cat > s4b.txt <<'EOT'
+wait ready 120
+expect_local_version v3
+EOT
+	run_launcher --test-script s4b.txt > s4b.log
+	sleep 3
+	check "older launcher self-updated to this one" "grep -q 'restarting after self-update' s4b.log && grep -q 'TEST RESULT: PASS' s4b.log"
+	check "older launcher replaced by this build" "cmp -s \"$LAUNCHER_SRC\" client/$EXE"
+fi
 
 # ---- 5. offline: server gone, installed game still plays
 kill $SERVER; sleep 1
