@@ -128,9 +128,9 @@ StilettoBot_GuardLead(void)
 	}
 }
 
-/* A raised guard only absorbs a hit while guard HP remains (and, on the Drive
-   groove, a Drive pip to pay for it). Guard HP is per-life with no regen, so
-   once it is gone a guard just locks the bot out of attacking. */
+/* A raised guard only absorbs a hit for free while guard HP remains (and, on
+   the Drive groove, a Drive pip to pay for it). With no guard HP left the next
+   blocked hit is a Guard Break stun, so the bot must not raise guard then. */
 static bool
 StilettoBot_CanBlock(ncPlayer pl)
 {

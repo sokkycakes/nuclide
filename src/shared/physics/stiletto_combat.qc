@@ -192,6 +192,15 @@ Stiletto_Combat_PostMove(entity e)
 		} else {
 			pl.m_stilettoPunishTime = max(0.0f, pl.m_stilettoPunishTime - input_timelength);
 			if (pl.m_stilettoPunishTime <= 0.0f) {
+#ifdef SERVER
+				/* Surviving a Guard Break refills Guard HP (sokky,
+				 * 2026-12-29): the attacker who didn't punish the
+				 * break gives the guard back. */
+				if (pl.m_stilettoPunishState == STILETTO_PUNISH_GUARDBREAK) {
+					pl.m_heroGuardHP = pl.m_heroGuardHPMax;
+					pl.SendFlags |= PLAYER_HERO_ACTIONS;
+				}
+#endif
 				pl.m_stilettoPunishState = STILETTO_PUNISH_NONE;
 				pl.m_stilettoPunishTime = 0.0f;
 			}
@@ -333,20 +342,21 @@ Stiletto_Combat_OnDamaged(entity e, float dmg)
 	pl.SendFlags |= (PLAYER_VELOCITY | PLAYER_STILETTO | PLAYER_FLAGS);
 }
 
-/** Guard Break: the hit that takes a raised guard's last Guard HP is still
- * blocked, then guard drops and the hero is stunned for 3 seconds (after
- * landing, if airborne). Uses the tool-punish movement lock. Bosses, which
- * never take a tool stun, don't get one either. */
-void
+/** Guard Break: a hit taken with guard up and no Guard HP left is blocked,
+ * then guard drops and the hero is stunned for 3 seconds (after landing, if
+ * airborne). Uses the tool-punish movement lock. Guard HP refills to full
+ * when the stun ends (Stiletto_Combat_PostMove). Bosses, which never take a
+ * tool stun, don't get one either. Returns true if guard broke. */
+bool
 Stiletto_Combat_GuardBreak(entity e)
 {
 	ncPlayer pl = (ncPlayer)e;
 
 	if (!pl || pl.health <= 0) {
-		return;
+		return (false);
 	}
 	if (Stiletto_Combat_IsArenaBoss(pl) || pl.GetDefFloat("stiletto_arch_boss")) {
-		return;
+		return (false);
 	}
 	HeroActions_ClearGuard(pl);
 	/* One plain file sokky can swap out; skipped if it isn't installed. */
@@ -370,6 +380,7 @@ Stiletto_Combat_GuardBreak(entity e)
 		pl.velocity = [0, 0, -STILETTO_PUNISH_FALL_SPEED];
 	}
 	pl.SendFlags |= (PLAYER_VELOCITY | PLAYER_STILETTO | PLAYER_FLAGS | PLAYER_HERO_ACTIONS);
+	return (true);
 }
 
 /** Reset all combat-reaction state on (re)spawn and read the Arch flag from the
