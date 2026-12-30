@@ -2212,9 +2212,13 @@ Arena_TickRoundEnd(int match)
 	/* set play: a game is first to a majority of its rounds */
 	if (g_arena[match].SetFirstTo > 0i && winLimit <= 0i && g_arena[match].Tiebreaker == false) {
 		leader = Arena_LeaderSlot(match);
-		if (leader > 0i && g_arena[match].Points[leader - 1i] * 2i > g_arena[match].RoundLimit) {
-			Arena_ResolveMatch(match, ARENARESULT_WIN, leader, ARENAREASON_MATCH_COMPLETE);
-			return;
+		/* QC's && does not short-circuit: a level score (leader 0) must not
+		   reach Points[leader - 1] in the same condition */
+		if (leader > 0i) {
+			if (g_arena[match].Points[leader - 1i] * 2i > g_arena[match].RoundLimit) {
+				Arena_ResolveMatch(match, ARENARESULT_WIN, leader, ARENAREASON_MATCH_COMPLETE);
+				return;
+			}
 		}
 	}
 
