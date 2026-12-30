@@ -383,6 +383,7 @@ Stiletto_Combat_GuardBreak(entity e)
 		return (false);
 	}
 	HeroActions_ClearGuard(pl);
+	GuardBreakShatter_Send(pl);
 	/* One plain file sokky can swap out; skipped if it isn't installed. */
 	if (whichpack(strcat("sound/", STILETTO_GUARDBREAK_SND))) {
 		precache_sound(STILETTO_GUARDBREAK_SND);

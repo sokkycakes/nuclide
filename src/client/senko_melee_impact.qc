@@ -129,7 +129,7 @@ float SenkoMelee_Draw(void)
     SenkoMelee_Fragments(fx,tick);
     return PREDRAW_NEXT;
 }
-void SenkoMelee_Spawn(vector contact, vector direction, float variant)
+void SenkoMelee_SpawnScaled(vector contact, vector direction, float variant, float scale)
 {
     entity cursor=world,oldest=world;
     int count=0;
@@ -140,7 +140,7 @@ void SenkoMelee_Spawn(vector contact, vector direction, float variant)
     if (count>=32 && oldest) remove(oldest);
     SenkoMeleeEffect fx=spawn(SenkoMeleeEffect);
     fx.classname="senko_melee_impact";
-    fx.born=cltime;fx.units=bound(0.1,autocvar_cg_senkoMelee_scale,32);
+    fx.born=cltime;fx.units=bound(0.1,autocvar_cg_senkoMelee_scale*scale,64);
     fx.variant=bound(0,floor(variant),1);
     fx.seed=(int)(random()*16777216)+1i;
     // Preserve 3D fragment motion, oriented to Nuclide's incoming hit direction.
@@ -172,4 +172,23 @@ void SenkoMelee_Spawn(vector contact, vector direction, float variant)
     setorigin(fx,contact);
     if (autocvar_cg_meleeImpact_debug)
         print(sprintf("SENKO_MELEE: variant=%g contact=%v direction=%v\n",variant,contact,direction));
+}
+void SenkoMelee_Spawn(vector contact, vector direction, float variant)
+{
+    SenkoMelee_SpawnScaled(contact,direction,variant,1);
+}
+
+/* Guard Break (sokky 2026-12-30): reuse the slash impact's shatter burst
+ * (variant 1: radial rays, shards and fragments), larger, at the chest. */
+var float autocvar_cg_guardBreakShatter = 1;
+var float autocvar_cg_guardBreakShatter_scale = 1.75;
+void GuardBreakShatter_Parse(void)
+{
+    vector center,outward;
+    center[0]=readcoord();center[1]=readcoord();center[2]=readcoord();
+    outward[0]=readfloat();outward[1]=readfloat();outward[2]=readfloat();
+    if (!autocvar_cg_meleeImpact || !autocvar_cg_guardBreakShatter) return;
+    SenkoMelee_SpawnScaled(center,outward,1,bound(0.25,autocvar_cg_guardBreakShatter_scale,4));
+    if (autocvar_cg_meleeImpact_debug)
+        print(sprintf("GUARDBREAK_SHATTER: center=%v outward=%v\n",center,outward));
 }
