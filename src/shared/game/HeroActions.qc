@@ -1030,6 +1030,22 @@ HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage, 
 		return 0;
 	}
 
+	/* Guard Break (sokky, 2026-12-29): each Guard HP blocks one hit for
+	 * free; the next hit taken with guard up and no Guard HP left breaks
+	 * guard. That hit is blocked too, then the 3s stun. Guard HP has no
+	 * regen; it refills when the stun ends (stiletto_combat.qc). Bosses
+	 * never break, so for them an empty guard lets the hit through. */
+	if (pl.m_heroGuardHP <= 0) {
+		if (Stiletto_Combat_GuardBreak(pl)) {
+			damage = 0;
+		}
+		if (autocvar_hero_actions_debug) {
+			print(sprintf("[hero_actions] guard empty player=%d damage=%g\n",
+				num_for_edict(pl), damage));
+		}
+		return damage;
+	}
+
 	/* Block the entire hit for one Guard HP, regardless of damage amount.
 	 * Drive Groove also pays one pip per blocked hit. */
 	absorb = min(1, pl.m_heroGuardHP);
@@ -1044,10 +1060,6 @@ HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage, 
 	if (absorb > 0) {
 		pl.m_heroGuardHP -= absorb;
 		damage = 0;
-		/* Guard Break: that was the last Guard HP. */
-		if (pl.m_heroGuardHP <= 0) {
-			Stiletto_Combat_GuardBreak(pl);
-		}
 
 		if (autocvar_hero_actions_debug) {
 			print(sprintf("[hero_actions] guard absorbed=%i remaining=%i damage=%g\n",

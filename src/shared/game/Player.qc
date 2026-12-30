@@ -4306,6 +4306,17 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 	if (damagePoints > 0 || armorDamage > 0)
 		MeleeImpact_Send(this, hitLocation, dmgDir, damageDecl.GetFloat("meleeImpact"));
 
+	/* Round tallies for the arena rules: damage and hits this player has
+	 * landed on other players, healed or not. Blocked and parried hits
+	 * returned above, so they never count. Duel's time-up decision
+	 * (duel_timeUpRule) reads these; Arena_SetupRound clears them. */
+	if (damagePoints > 0 && attacker != this && (attacker.flags & FL_CLIENT)) {
+		userinfo.SetInteger(attacker, "*rdmg",
+			userinfo.GetInteger(attacker, "*rdmg") + (int)damagePoints);
+		userinfo.SetInteger(attacker, "*rhits",
+			userinfo.GetInteger(attacker, "*rhits") + 1i);
+	}
+
 	/* health pacing + tool punish: evaluate punish while the hook/tool is
 	 * still set, then stamp i-frames and always cut the rope. Breaking first
 	 * made OnDamaged miss the tool; breaking only inside OnDamaged skipped

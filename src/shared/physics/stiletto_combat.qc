@@ -33,7 +33,15 @@
 #define STILETTO_PUNISH_NONE		0
 #define STILETTO_PUNISH_STANDARD	1	/* straight-down crash, then stun */
 #define STILETTO_PUNISH_GUARDBREAK	2	/* guard HP ran out: same lock, longer stun */
-#define STILETTO_GUARDBREAK_STUN	3.0f	/* sokky, 2026-12-23; no HP lost */
+/* Successive Guard Breaks stun longer, so a stalled round ends (sokky,
+ * 2026-12-29): 3s, then 5s, then 8s for every later break. The count is the
+ * player's *gbreaks userinfo key; the arena rules clear it each round (cvar
+ * stiletto_guardbreak_scope 1 = once per match instead), and ClientConnect
+ * clears it on every map. Set all three equal to drop the escalation. */
+#define STILETTO_GUARDBREAK_STUN	3.0f	/* first break; no HP lost */
+#define STILETTO_GUARDBREAK_STUN2	5.0f	/* second break */
+#define STILETTO_GUARDBREAK_STUN3	8.0f	/* third and later */
+#define STILETTO_GUARDBREAK_COUNTKEY	"*gbreaks"
 #define STILETTO_GUARDBREAK_SND	"stiletto/guardbreak.ogg"	/* base/sound/stiletto/ */
 
 #ifdef SERVER
@@ -160,6 +168,22 @@ Stiletto_Combat_PreMove(entity e)
 	input_movevalues[2] *= scale;
 }
 
+/** Stun length of the player's latest Guard Break (the count already
+ * includes it). Shared: the client predicts the landing stun from the key. */
+float
+Stiletto_Combat_GuardBreakStun(entity e)
+{
+	int breaks = userinfo.GetInteger(e, STILETTO_GUARDBREAK_COUNTKEY);
+
+	if (breaks >= 3i) {
+		return (STILETTO_GUARDBREAK_STUN3);
+	}
+	if (breaks == 2i) {
+		return (STILETTO_GUARDBREAK_STUN2);
+	}
+	return (STILETTO_GUARDBREAK_STUN);
+}
+
 /** Per-frame, AFTER physics (ground state is current). Starts the ground punish
  * on landing, expires it, and runs server-authoritative out-of-combat regen. */
 void
@@ -186,12 +210,21 @@ Stiletto_Combat_PostMove(entity e)
 			/* pending -> begin the landing punish once we touch ground */
 			if (pl.flags & FL_ONGROUND) {
 				pl.m_stilettoPunishTime = (pl.m_stilettoPunishState == STILETTO_PUNISH_GUARDBREAK)
-				    ? STILETTO_GUARDBREAK_STUN : STILETTO_PUNISH_STUN;
+				    ? Stiletto_Combat_GuardBreakStun(pl) : STILETTO_PUNISH_STUN;
 				pl.velocity = g_vec_null;
 			}
 		} else {
 			pl.m_stilettoPunishTime = max(0.0f, pl.m_stilettoPunishTime - input_timelength);
 			if (pl.m_stilettoPunishTime <= 0.0f) {
+#ifdef SERVER
+				/* Surviving a Guard Break refills Guard HP (sokky,
+				 * 2026-12-29): the attacker who didn't punish the
+				 * break gives the guard back. */
+				if (pl.m_stilettoPunishState == STILETTO_PUNISH_GUARDBREAK) {
+					pl.m_heroGuardHP = pl.m_heroGuardHPMax;
+					pl.SendFlags |= PLAYER_HERO_ACTIONS;
+				}
+#endif
 				pl.m_stilettoPunishState = STILETTO_PUNISH_NONE;
 				pl.m_stilettoPunishTime = 0.0f;
 			}
@@ -333,20 +366,21 @@ Stiletto_Combat_OnDamaged(entity e, float dmg)
 	pl.SendFlags |= (PLAYER_VELOCITY | PLAYER_STILETTO | PLAYER_FLAGS);
 }
 
-/** Guard Break: the hit that takes a raised guard's last Guard HP is still
- * blocked, then guard drops and the hero is stunned for 3 seconds (after
- * landing, if airborne). Uses the tool-punish movement lock. Bosses, which
- * never take a tool stun, don't get one either. */
-void
+/** Guard Break: a hit taken with guard up and no Guard HP left is blocked,
+ * then guard drops and the hero is stunned (3s, then 5s, then 8s for later
+ * breaks; after landing, if airborne). Uses the tool-punish movement lock. Guard HP refills to full
+ * when the stun ends (Stiletto_Combat_PostMove). Bosses, which never take a
+ * tool stun, don't get one either. Returns true if guard broke. */
+bool
 Stiletto_Combat_GuardBreak(entity e)
 {
 	ncPlayer pl = (ncPlayer)e;
 
 	if (!pl || pl.health <= 0) {
-		return;
+		return (false);
 	}
 	if (Stiletto_Combat_IsArenaBoss(pl) || pl.GetDefFloat("stiletto_arch_boss")) {
-		return;
+		return (false);
 	}
 	HeroActions_ClearGuard(pl);
 	/* One plain file sokky can swap out; skipped if it isn't installed. */
@@ -354,6 +388,8 @@ Stiletto_Combat_GuardBreak(entity e)
 		precache_sound(STILETTO_GUARDBREAK_SND);
 		sound(pl, CHAN_AUTO, STILETTO_GUARDBREAK_SND, 1.0f, ATTN_NORM);
 	}
+	userinfo.SetInteger(pl, STILETTO_GUARDBREAK_COUNTKEY,
+	    userinfo.GetInteger(pl, STILETTO_GUARDBREAK_COUNTKEY) + 1i);
 	pl.m_stilettoPunishState = STILETTO_PUNISH_GUARDBREAK;
 	pl.m_stilettoAirStallTime = 0;
 	pl.m_stilettoDashAddVel = g_vec_null;
@@ -363,13 +399,14 @@ Stiletto_Combat_GuardBreak(entity e)
 	pl.RemoveVFlags(VFL_STILETTO_WALL | VFL_FROZEN | VFL_WARP_CLING);
 	Stiletto_WallMoves_Clear(pl);
 	if (pl.flags & FL_ONGROUND) {
-		pl.m_stilettoPunishTime = STILETTO_GUARDBREAK_STUN;
+		pl.m_stilettoPunishTime = Stiletto_Combat_GuardBreakStun(pl);
 		pl.velocity = g_vec_null;
 	} else {
 		pl.m_stilettoPunishTime = 0.0f;
 		pl.velocity = [0, 0, -STILETTO_PUNISH_FALL_SPEED];
 	}
 	pl.SendFlags |= (PLAYER_VELOCITY | PLAYER_STILETTO | PLAYER_FLAGS | PLAYER_HERO_ACTIONS);
+	return (true);
 }
 
 /** Reset all combat-reaction state on (re)spawn and read the Arch flag from the
