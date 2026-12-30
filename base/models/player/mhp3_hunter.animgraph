@@ -1,0 +1,373 @@
+// Animgraph for ArchStiletto (mhp3_hunter.iqm, MHP3 hunter rig + Switch Axe).
+// Built by Tools/build_archstiletto_iqm.sh:
+//  - Native MHP3 idle (weapon_02_001). The axe swings (weapon_11_015 primary,
+//    weapon_11_018 ALT) are NOT graph actions: Player.qc plays them full-body
+//    on the server's attack clock over this graph ("fullBodyGestures"), so the
+//    drawn axe matches the socket sweeps that deal damage.
+//  - Clazy shared base clips retargeted with profile 'mhp3': torso, head and
+//    legs follow Clazy, the arms keep his two-handed axe grip (sokky
+//    2026-12-30: "his hands need to stay on it"). 8-way walk/jog/dash/boost,
+//    crouch, slide, jump/fall, wall run/hold/jump, air dodges, pain, death and
+//    the Guard Break stun.
+//  - Air stall = Arch_Twirl_L / Arch_Twirl_R, a full spin in the air
+//    (Tools/stiletto/make_arch_twirl.py), not Clazy's TurnAir clip.
+
+animgraph
+{
+	// Bone masks: upper = BD-00 subtree (chest, arms, Switch Axe, neck, head),
+	// lower = COG, hips and legs.
+	mask upper subtree BD-00
+	mask lower invert upper
+
+	// --- Idle, crouch & stance clips ---
+	clip c_idle         weapon_02_001     loop
+	clip c_crouch_idle  Idle_Wait_C       loop
+	clip c_crouch_ref   Land_Base_Wait    time 0.07
+	clip c_ref_land     Land_Base_Wait    time 0
+
+	// --- 8-way Walk clips ---
+	clip w_f            Mvm_Walk_Front     loop
+	clip w_fl           Mvm_Walk_Front_L45 loop
+	clip w_l            Mvm_Walk_Front_L   loop
+	clip w_fr           Mvm_Walk_Front_R45 loop
+	clip w_r            Mvm_Walk_Front_R   loop
+	clip w_b            Mvm_Walk_Back      loop
+	clip w_bl           Mvm_Walk_Back_L45  loop
+	clip w_br           Mvm_Walk_Back_R45  loop
+
+	// --- 8-way Jog clips ---
+	clip j_f            Mvm_Jog           loop
+	clip j_fl           Mvm_Jog_Front_L45 loop
+	clip j_l            Mvm_Jog_Front_L   loop
+	clip j_fr           Mvm_Jog_Front_R45 loop
+	clip j_r            Mvm_Jog_Front_R   loop
+	clip j_b            Mvm_Jog_Back      loop
+	clip j_bl           Mvm_Jog_Back_L45  loop
+	clip j_br           Mvm_Jog_Back_R45  loop
+
+	// --- 8-way Dash clips (normal run) ---
+	clip d_f            Mvm_Dash           loop
+	clip d_fl           Mvm_Dash_Front_L45 loop
+	clip d_l            Mvm_Dash_Front_L   loop
+	clip d_fr           Mvm_Dash_Front_R45 loop
+	clip d_r            Mvm_Dash_Front_R   loop
+	clip d_b            Mvm_Dash_Back      loop
+	clip d_bl           Mvm_Dash_Back_L45  loop
+	clip d_br           Mvm_Dash_Back_R45  loop
+
+	// --- 8-way Boost clips (sprint / momentum) ---
+	clip b_f            Mvm_Boost           loop
+	clip b_fl           Mvm_Boost_Front_L45 loop
+	clip b_l            Mvm_Boost_Front_L   loop
+	clip b_fr           Mvm_Boost_Front_R45 loop
+	clip b_r            Mvm_Boost_Front_R   loop
+	clip b_b            Mvm_Boost_Back      loop
+	clip b_bl           Mvm_Boost_Back_L45  loop
+	clip b_br           Mvm_Boost_Back_R45  loop
+
+	// --- Turn-in-place foot step clips ---
+	clip c_turn_l       Mvm_Walk_Front_L    oneshot
+	clip c_turn_r       Mvm_Walk_Front_R    oneshot
+
+	// --- Slide, Jump, Air, LoWall Wallrun, Death clips ---
+	clip c_slide_start  Esc_Slide_Start         oneshot
+	clip c_slide_loop   Esc_Slide_Loop          loop
+	clip c_slide_end    Esc_Slide_End           oneshot
+	clip c_jump_start   Jmp_Base_A_Start        oneshot
+	clip c_air_up       Jump_Up_A_Loop          loop
+	clip c_air_down     Jump_Down_A_Loop        loop
+	clip c_wall_l_dash  LoWall_LDash_Loop       loop
+	clip c_wall_l_boost LoWall_LBoost_Loop      loop
+	clip c_wall_r_dash  LoWall_RDash_Loop       loop
+	clip c_wall_r_boost LoWall_RBoost_Loop      loop
+	clip c_wall_vert    Wall_Vertical_Dash_Loop loop
+	clip c_wall_hold    Wall_Climb_Hold         oneshot
+	clip c_death        Dam_FlyDie_Left         oneshot
+
+	// --- Wall jump, air stall twirl & directional air-dodge clips ---
+	clip c_wj_l         Jmp_Move_Left_Keep          oneshot
+	clip c_wj_r         Jmp_Move_Right_Keep         oneshot
+	clip c_twirl_l      Arch_Twirl_L                oneshot
+	clip c_twirl_r      Arch_Twirl_R                oneshot
+	clip ad_side_c      Jmp_SideAir_C_Keep          oneshot
+	clip ad_f           Esc_BoostDash_Air_Front     oneshot
+	clip ad_fl          Esc_BoostDash_Air_Front_L45 oneshot
+	clip ad_fr          Esc_BoostDash_Air_Front_R45 oneshot
+	clip ad_b           Esc_BoostDash_Air_Back      oneshot
+	clip ad_bl          Esc_BoostDash_Air_Back_L45  oneshot
+	clip ad_br          Esc_BoostDash_Air_Back_R45  oneshot
+	clip ad_down        Esc_BoostDash_Down_Fwd      oneshot
+	clip ad_drop        Esc_BoostDash_Down          oneshot
+
+	// --- Additive delta clips ---
+	clip c_land         Land_Base_Wait    oneshot
+	clip c_pain         Dam_Stand_Stumble oneshot
+	clip c_ref_pain     Dam_Stand_Stumble time 0
+	// --- Guard Break stun (Tools/make_stun_clips.py; TF2-style begin / loop / end) ---
+	clip c_stun_begin  Stun_Begin oneshot
+	clip c_stun_loop   Stun_Loop  loop
+	clip c_stun_end    Stun_End   oneshot
+
+	// --- 2D directional phase-synced blendspaces ---
+	blend2d walk_2d move_x move_y
+	{
+		sample  0.000  1.000 w_f
+		sample -0.707  0.707 w_fl
+		sample -1.000  0.000 w_l
+		sample  0.707  0.707 w_fr
+		sample  1.000  0.000 w_r
+		sample  0.000 -1.000 w_b
+		sample -0.707 -0.707 w_bl
+		sample  0.707 -0.707 w_br
+	}
+
+	blend2d jog_2d move_x move_y
+	{
+		sample  0.000  1.000 j_f
+		sample -0.707  0.707 j_fl
+		sample -1.000  0.000 j_l
+		sample  0.707  0.707 j_fr
+		sample  1.000  0.000 j_r
+		sample  0.000 -1.000 j_b
+		sample -0.707 -0.707 j_bl
+		sample  0.707 -0.707 j_br
+	}
+
+	blend2d dash_2d move_x move_y
+	{
+		sample  0.000  1.000 d_f
+		sample -0.707  0.707 d_fl
+		sample -1.000  0.000 d_l
+		sample  0.707  0.707 d_fr
+		sample  1.000  0.000 d_r
+		sample  0.000 -1.000 d_b
+		sample -0.707 -0.707 d_bl
+		sample  0.707 -0.707 d_br
+	}
+
+	blend2d boost_2d move_x move_y
+	{
+		sample  0.000  1.000 b_f
+		sample -0.707  0.707 b_fl
+		sample -1.000  0.000 b_l
+		sample  0.707  0.707 b_fr
+		sample  1.000  0.000 b_r
+		sample  0.000 -1.000 b_b
+		sample -0.707 -0.707 b_bl
+		sample  0.707 -0.707 b_br
+	}
+
+	// Continuous speed-driven gait:
+	//   <=90 walk -> 175 jog -> 265 dash (100% Mvm_Dash at 280 normal run) -> 430 boost (sprint/momentum)
+	blend walk_jog    walk_2d  jog_2d   speed 90  175
+	blend jog_dash    walk_jog dash_2d  speed 195 265
+	blend ground_move jog_dash boost_2d speed 340 430
+
+	// Deep crouch stance blends (feet grounded, legs/torso crouched; the arms
+	// are locked to the axe grip in every clip, so no arms layer is needed)
+	blend crouch_idle_pose c_crouch_idle c_crouch_ref 0.80
+	blend crouch_move_pose walk_2d       c_crouch_ref 0.55
+
+	// Speed-driven LoWall wallrun blends
+	blend wall_l_run c_wall_l_dash c_wall_l_boost speed 340 440
+	blend wall_r_run c_wall_r_dash c_wall_r_boost speed 340 440
+
+	// --- Base locomotion & posture state machine ---
+	statemachine loco
+	{
+		state idle        c_idle           fade 0.16
+		state move        ground_move      fade 0.14
+		state crouch_idle crouch_idle_pose fade 0.14
+		state crouch_move crouch_move_pose fade 0.14
+		state slide_start c_slide_start    fade 0.08
+		state slide_loop  c_slide_loop     fade 0.10
+		state slide_end   c_slide_end      fade 0.12
+		state jump_start  c_jump_start     fade 0.06
+		state air_up      c_air_up         fade 0.12
+		state air_down    c_air_down       fade 0.15
+		state wall_left   wall_l_run       fade 0.10
+		state wall_right  wall_r_run       fade 0.10
+		state wall_vert   c_wall_vert      fade 0.10
+		state wall_hold   c_wall_hold      fade 0.12
+		state death       c_death          fade 0.12
+		state stun_begin  c_stun_begin     fade 0.08
+		state stun_loop   c_stun_loop      fade 0.12
+		state stun_end    c_stun_end       fade 0.15
+
+		// Death & respawn
+		transition *           death       dead > 0.5 fade 0.12
+		transition death       idle        dead < 0.5 fade 0.10
+
+		// Guard Break stun: Stun_End plays in the last second of the lock
+		transition *           stun_begin  trigger stun && dead < 0.5 fade 0.08
+		transition stun_begin  stun_end    stun_ending > 0.5 fade 0.18
+		transition stun_begin  stun_loop   done fade 0.12
+		transition stun_begin  idle        stunned < 0.5 fade 0.20
+		transition stun_loop   stun_end    stun_ending > 0.5 fade 0.15
+		transition stun_loop   idle        stunned < 0.5 fade 0.20
+		transition stun_end    idle        done fade 0.15
+
+		// Slide entry & exit
+		transition idle        slide_start slide > 0.5 && dead < 0.5 fade 0.08
+		transition move        slide_start slide > 0.5 && dead < 0.5 fade 0.08
+		transition crouch_idle slide_start slide > 0.5 && dead < 0.5 fade 0.08
+		transition crouch_move slide_start slide > 0.5 && dead < 0.5 fade 0.08
+		transition slide_end   slide_start slide > 0.5 && dead < 0.5 fade 0.08
+		transition slide_start slide_loop  done fade 0.08
+		transition slide_start slide_end   slide < 0.5 && onground > 0.5 fade 0.10
+		transition slide_loop  slide_end   slide < 0.5 && onground > 0.5 fade 0.12
+		transition slide_start air_down    onground < 0.5 fade 0.12
+		transition slide_loop  air_down    onground < 0.5 fade 0.12
+		transition slide_end   move        done && speed > 15 fade 0.12
+		transition slide_end   idle        done fade 0.14
+
+		// Wallrun & wall climb entry (LoWall left/right take priority over vertical/hold)
+		transition jump_start  wall_left   wall > 0.5 && wall_side > 0.3 fade 0.10
+		transition air_up      wall_left   wall > 0.5 && wall_side > 0.3 fade 0.10
+		transition air_down    wall_left   wall > 0.5 && wall_side > 0.3 fade 0.10
+
+		transition jump_start  wall_right  wall > 0.5 && wall_side < -0.3 fade 0.10
+		transition air_up      wall_right  wall > 0.5 && wall_side < -0.3 fade 0.10
+		transition air_down    wall_right  wall > 0.5 && wall_side < -0.3 fade 0.10
+
+		transition jump_start  wall_vert   wall > 0.5 && vel_z > 50 fade 0.10
+		transition air_up      wall_vert   wall > 0.5 && vel_z > 50 fade 0.10
+		transition air_down    wall_vert   wall > 0.5 && vel_z > 50 fade 0.10
+
+		transition jump_start  wall_hold   wall > 0.5 fade 0.10
+		transition air_up      wall_hold   wall > 0.5 fade 0.10
+		transition air_down    wall_hold   wall > 0.5 fade 0.10
+
+		// Switching wall orientations while staying on wall
+		transition wall_hold   wall_left   wall > 0.5 && wall_side > 0.35 fade 0.12
+		transition wall_hold   wall_right  wall > 0.5 && wall_side < -0.35 fade 0.12
+		transition wall_vert   wall_left   wall > 0.5 && wall_side > 0.35 fade 0.12
+		transition wall_vert   wall_right  wall > 0.5 && wall_side < -0.35 fade 0.12
+		transition wall_vert   wall_hold   wall > 0.5 && vel_z <= 20 fade 0.12
+		transition wall_left   wall_right  wall > 0.5 && wall_side < -0.35 fade 0.12
+		transition wall_right  wall_left   wall > 0.5 && wall_side > 0.35 fade 0.12
+
+		// Leaving wall (wall jump or land)
+		transition wall_left   move        onground > 0.5 && speed > 15 fade 0.10
+		transition wall_left   idle        onground > 0.5 fade 0.12
+		transition wall_left   air_up      wall < 0.5 && vel_z > 60 fade 0.10
+		transition wall_left   air_down    wall < 0.5 fade 0.12
+
+		transition wall_right  move        onground > 0.5 && speed > 15 fade 0.10
+		transition wall_right  idle        onground > 0.5 fade 0.12
+		transition wall_right  air_up      wall < 0.5 && vel_z > 60 fade 0.10
+		transition wall_right  air_down    wall < 0.5 fade 0.12
+
+		transition wall_vert   move        onground > 0.5 && speed > 15 fade 0.10
+		transition wall_vert   idle        onground > 0.5 fade 0.12
+		transition wall_vert   air_up      wall < 0.5 && vel_z > 60 fade 0.10
+		transition wall_vert   air_down    wall < 0.5 fade 0.12
+
+		transition wall_hold   move        onground > 0.5 && speed > 15 fade 0.10
+		transition wall_hold   idle        onground > 0.5 fade 0.12
+		transition wall_hold   air_up      wall < 0.5 && vel_z > 60 fade 0.10
+		transition wall_hold   air_down    wall < 0.5 fade 0.12
+
+		// Jump takeoff & leaving ground
+		transition idle        jump_start  trigger jump && dead < 0.5 fade 0.06
+		transition move        jump_start  trigger jump && dead < 0.5 fade 0.06
+		transition crouch_idle jump_start  trigger jump && dead < 0.5 fade 0.06
+		transition crouch_move jump_start  trigger jump && dead < 0.5 fade 0.06
+		transition slide_end   jump_start  trigger jump && dead < 0.5 fade 0.06
+
+		transition idle        air_up      onground < 0.5 && vel_z > 60 && dead < 0.5 fade 0.10
+		transition move        air_up      onground < 0.5 && vel_z > 60 && dead < 0.5 fade 0.10
+		transition idle        air_down    onground < 0.5 && dead < 0.5 fade 0.14
+		transition move        air_down    onground < 0.5 && dead < 0.5 fade 0.14
+		transition crouch_idle air_down    onground < 0.5 && dead < 0.5 fade 0.14
+		transition crouch_move air_down    onground < 0.5 && dead < 0.5 fade 0.14
+		transition slide_end   air_down    onground < 0.5 && dead < 0.5 fade 0.14
+
+		// Airborne rise / fall & landing
+		transition jump_start  air_up      done && onground < 0.5 && vel_z > 0 fade 0.10
+		transition jump_start  air_down    done && onground < 0.5 fade 0.12
+		transition jump_start  move        onground > 0.5 && speed > 15 fade 0.10
+		transition jump_start  idle        onground > 0.5 fade 0.12
+		transition air_up      air_down    vel_z <= 40 fade 0.15
+		transition air_down    air_up      vel_z > 100 fade 0.10
+		transition air_up      crouch_move onground > 0.5 && crouch > 0.5 && speed > 15 fade 0.10
+		transition air_up      crouch_idle onground > 0.5 && crouch > 0.5 fade 0.12
+		transition air_up      move        onground > 0.5 && speed > 15 fade 0.10
+		transition air_up      idle        onground > 0.5 fade 0.12
+		transition air_down    crouch_move onground > 0.5 && crouch > 0.5 && speed > 15 fade 0.10
+		transition air_down    crouch_idle onground > 0.5 && crouch > 0.5 fade 0.12
+		transition air_down    move        onground > 0.5 && speed > 15 fade 0.10
+		transition air_down    idle        onground > 0.5 fade 0.12
+
+		// Ground gait & crouch transitions
+		transition idle        crouch_move crouch > 0.5 && speed > 15 fade 0.12
+		transition idle        crouch_idle crouch > 0.5 fade 0.12
+		transition idle        move        speed > 15 fade 0.14
+
+		transition move        crouch_move crouch > 0.5 && speed > 10 fade 0.12
+		transition move        crouch_idle crouch > 0.5 fade 0.12
+		transition move        idle        speed < 8 fade 0.16
+
+		transition crouch_idle move        crouch < 0.5 && speed > 15 fade 0.12
+		transition crouch_idle idle        crouch < 0.5 fade 0.12
+		transition crouch_idle crouch_move speed > 15 fade 0.12
+
+		transition crouch_move move        crouch < 0.5 && speed >= 8 fade 0.12
+		transition crouch_move idle        crouch < 0.5 fade 0.12
+		transition crouch_move crouch_idle speed < 8 fade 0.12
+	}
+
+	// --- Turn-in-place foot stepping (lower body only so torso keeps camera tracking) ---
+	action turn_layer loco
+	{
+		on turn_left  c_turn_l mask lower fadein 0.08 fadeout 0.14 rate 1.8
+		on turn_right c_turn_r mask lower fadein 0.08 fadeout 0.14 rate 1.8
+	}
+
+	// --- Wall-jump, air-stall twirl & directional air-dodge action layer ---
+	// No attack/melee actions: the axe swings are drawn by Player.qc on top.
+	action combat_layer turn_layer
+	{
+		on wall_jump_l    c_wj_l    end 0.65   fadein 0.04 fadeout 0.16 rate 1.15
+		on wall_jump_r    c_wj_r    end 0.65   fadein 0.04 fadeout 0.16 rate 1.15
+		on air_stall_l    c_twirl_l            fadein 0.04 fadeout 0.16 rate 1.0
+		on air_stall_r    c_twirl_r            fadein 0.04 fadeout 0.16 rate 1.0
+		on air_dodge_l    ad_side_c yaw 90  end 0.55 fadein 0.04 fadeout 0.14 rate 1.10
+		on air_dodge_r    ad_side_c yaw -90 end 0.55 fadein 0.04 fadeout 0.14 rate 1.10
+		on air_dodge_f    ad_f                 fadein 0.04 fadeout 0.12 rate 1.10
+		on air_dodge_fl   ad_fl                fadein 0.04 fadeout 0.12 rate 1.10
+		on air_dodge_fr   ad_fr                fadein 0.04 fadeout 0.12 rate 1.10
+		on air_dodge_b    ad_b                 fadein 0.04 fadeout 0.12 rate 1.10
+		on air_dodge_bl   ad_bl                fadein 0.04 fadeout 0.12 rate 1.10
+		on air_dodge_br   ad_br                fadein 0.04 fadeout 0.12 rate 1.10
+		on air_dodge_down ad_down              fadein 0.04 fadeout 0.12 rate 1.10
+		on air_drop       ad_drop              fadein 0.04 fadeout 0.12 rate 1.10
+	}
+
+	// --- Additive / delta layer (hit flinch on upper body + touchdown impact) ---
+	action delta_layer combat_layer
+	{
+		on pain c_pain additive c_ref_pain mask upper fadein 0.04 fadeout 0.22 rate 1.3 weight 0.60
+		on land c_land additive c_ref_land            fadein 0.03 fadeout 0.20 rate 1.4 weight 0.35
+	}
+
+	// --- Model-space horizontal camera look tracking (+Z = CCW left) ---
+	aimoffset aim_yaw_pose delta_layer aim_yaw 0 0 1
+	{
+		bone BD-00 14
+		bone BD-01 22
+		bone NK-00 15
+		bone HD-00 25
+	}
+
+	// --- Model-space vertical camera look tracking (+Y = pitch down, -Y = pitch up) ---
+	aimoffset final_pose aim_yaw_pose aim_pitch 0 1 0
+	{
+		bone BD-00 12
+		bone BD-01 18
+		bone NK-00 14
+		bone HD-00 24
+	}
+
+	output final_pose
+}
