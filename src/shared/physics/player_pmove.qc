@@ -624,6 +624,23 @@ ncPlayer::Physics_InputPostMove(void)
 
 	/* player animation code */
 	UpdatePlayerAnimation(input_timelength);
+
+#ifdef SERVER
+	/* Weapons aim through m_xrInputRight, which reads its angles from
+	 * m_xrSpace. That space used to be set only after this frame's input
+	 * had run, so every shot left along the previous input frame's view:
+	 * shots trailed the crosshair whenever the view was moving. Point the
+	 * space at this frame's view before the weapons fire. */
+	if (m_xrSpace) {
+		if (ncXRManager::Available(this)) {
+			m_xrSpace.SetOrigin(origin);
+		} else {
+			m_xrSpace.SetOrigin(origin + view_ofs);
+		}
+		m_xrSpace.SetAngles(input_angles);
+	}
+#endif
+
 	ProcessInput();
 }
 
