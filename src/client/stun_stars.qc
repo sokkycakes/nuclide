@@ -9,7 +9,7 @@
 #define STUNSTARS_LIFT 11.0f    /* ring height above the head bone */
 #define STUNSTARS_SIZE 2.6f     /* outer radius of one star */
 #define STUNSTARS_SPEED 200.0f  /* ring rotation, degrees per second */
-#define STUNSTARS_FADE 0.25f    /* fade in at the start and out at the end */
+#define STUNSTARS_FADE 0.25f    /* fade out at the end of the lock */
 
 entity ssPlayers[128];
 vector ssCenter[128];
@@ -57,8 +57,7 @@ StunStars_Queue(ncPlayer pl, vector drawOrigin, bool visible)
 	}
 	v_forward = savedForward; v_right = savedRight; v_up = savedUp;
 
-	/* The stun timer counts down; only the end of the lock is known, so
-	 * fade in on a per-player clock and out on the time left. */
+	/* Fade out over the lock's last STUNSTARS_FADE seconds (time left). */
 	float alpha = bound(0.0f, pl.m_stilettoPunishTime / STUNSTARS_FADE, 1.0f);
 	for (int i = 0; i < ssCount; i++) {
 		if (ssPlayers[i] == pl) {
