@@ -108,6 +108,7 @@ in the game to spawn a projectile. Refer to ncEntity its own documentation for d
 - "trackDelay" : Delay between tracking position updates.
 - "def_planeImpact" : When set, will spawn an entity at the position of impact aligned towards the impact surface's normal.
 - "noFX" : Disable impact effects.
+- "actor_hit_radius" : When set, players and monsters are hit within this radius of the center. World and other projectiles still meet the collision box.
 
 # UNUSED
 - "mass" : Reserved.
@@ -371,6 +372,13 @@ private:
 	/* Non-blocking projectile damage volume; per-target cadence. */
 	nonvirtual void _VolumeDamageThink(void);
 	nonvirtual bool DamageVolumeContains(entity);
+	/* Round hit zone against players and monsters. */
+	nonvirtual void _ActorZoneThink(void);
+	nonvirtual bool _ActorZoneTouches(vector, entity);
+	float m_actorHitRadius;
+	vector m_actorZoneFrom;
+	vector m_actorZoneContact;
+	ncTimer m_actorZoneTimer;
 	float m_damageVolumeInterval;
 	ncTimer m_damageVolumeTimer;
 	entity m_damageVolumeTargets[64];
