@@ -138,5 +138,6 @@ zp/
 /base/parallel_*.png
 
 
-# Deadlock particle textures: Valve assets, generated locally (Tools/deadlock_vfx/README.md)
-/base/textures/particles/deadlock/
+# Deadlock particle textures converted from Valve's files (build_textures.py): private, never committed.
+# base/textures/particles/deadlock/ holds our own plain stand-ins (make_plain_textures.py).
+/deadlock_private/

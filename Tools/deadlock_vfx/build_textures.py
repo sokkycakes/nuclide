@@ -2,7 +2,9 @@
 """Convert the extracted Deadlock particle textures into Bulwark particle textures.
 
 usage: build_textures.py EXTRACT_DIR [GAME_DIR]
-Writes GAME_DIR/textures/particles/deadlock/*.png (GAME_DIR defaults to base).
+Writes GAME_DIR/textures/particles/deadlock/*.png (GAME_DIR defaults to
+deadlock_private, a gitignored overlay: add `-game deadlock_private` to
+game/launch-local.txt to load it over the plain stand-ins in base).
 
 Bulwark draws beams and (textured) sparks with texture S running along the
 length (S=0 at the tail, S=1 at the head) and T across. Source 2 trail and
@@ -16,7 +18,7 @@ import sys
 from PIL import Image, ImageChops
 
 SRC = sys.argv[1] if len(sys.argv) > 1 else 'extract'
-OUT = os.path.join(sys.argv[2] if len(sys.argv) > 2 else 'base', 'textures', 'particles', 'deadlock')
+OUT = os.path.join(sys.argv[2] if len(sys.argv) > 2 else 'deadlock_private', 'textures', 'particles', 'deadlock')
 M = os.path.join(SRC, 'materials')
 
 
