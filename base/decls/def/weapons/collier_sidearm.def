@@ -59,6 +59,7 @@ entityDef damage_collierDirect
 
 entityDef projectile_collier
 {
+	"limbHits"		"1"
 	"inherit"		"projectile_nail"
 	"model"			"models/projectiles/collier_bullet.iqm"
 	"smoke_fly"		"weapon_hltrail.trail"

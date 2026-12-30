@@ -97,6 +97,9 @@ ncPlayer::ncPlayer(void)
 	m_stilettoGrappleUsedInMidair = false;
 	m_stilettoWallNorm = g_vec_null;
 	m_stilettoWallJumpCooldown = 0.0f;
+	m_limbDisarmTime = 0.0f;
+	m_limbSlowTime = 0.0f;
+	m_limbSlowTotal = 0.0f;
 	m_stilettoAirDodgeCharges = 1.0f;
 	m_stilettoAirStallCharges = 1.0f;
 	m_stilettoDoubleJumpCharges = 0.0f;
@@ -1166,6 +1169,308 @@ AG_WrapAngle180(float a)
 	return a;
 }
 
+/* Wall-jump trail: a camera-facing ribbon through the torso's recent
+ * positions, drawn in QC so every point can fade on its own. Points are
+ * sampled while the trail runs (cg_dlWallJumpTrailTime); each fades over
+ * cg_dlWallJumpTrailFade seconds, and new points spawn dimmer over the last
+ * 40% of the run, so the trail thins and fades out instead of stopping.
+ * Drawn from a renderscene wrap, where the view origin is valid. */
+#define DLTRAIL_SLOTS 64
+#define DLTRAIL_POINTS 64
+vector g_dlTrailPos[4096];
+float g_dlTrailTime[4096];
+float g_dlTrailAmt[4096];
+float g_dlTrailCount[64];
+
+static void
+DeadlockTrail_Add(int slot, vector pos, float amount)
+{
+	int base = slot * DLTRAIL_POINTS;
+	int n = (int)g_dlTrailCount[slot];
+	if (n >= DLTRAIL_POINTS) {
+		for (int i = 1; i < n; i++) {
+			g_dlTrailPos[base + i - 1] = g_dlTrailPos[base + i];
+			g_dlTrailTime[base + i - 1] = g_dlTrailTime[base + i];
+			g_dlTrailAmt[base + i - 1] = g_dlTrailAmt[base + i];
+		}
+		n = DLTRAIL_POINTS - 1;
+	}
+	g_dlTrailPos[base + n] = pos;
+	g_dlTrailTime[base + n] = time;
+	g_dlTrailAmt[base + n] = amount;
+	g_dlTrailCount[slot] = n + 1;
+}
+
+/* The newest point is a live head that follows the body every frame; it is
+ * committed (and a new head started) once it is cg_dlWallJumpTrailSpacing
+ * units from the last committed point. Spacing is measured against the
+ * committed points, never per frame, so the trail is frame-rate independent. */
+static void
+DeadlockTrail_Sample(int slot, vector pos, float amount)
+{
+	int base = slot * DLTRAIL_POINTS;
+	int n = (int)g_dlTrailCount[slot];
+	float spacing = max(1.0f, autocvar(cg_dlWallJumpTrailSpacing, 6));
+
+	if (n < 2) {
+		/* need a tail point plus a head before anything can be drawn */
+		if (n == 0 || vlen(pos - g_dlTrailPos[base]) > 0.5f) {
+			DeadlockTrail_Add(slot, pos, amount);
+		}
+		return;
+	}
+
+	if (vlen(g_dlTrailPos[base + n - 1] - g_dlTrailPos[base + n - 2]) >= spacing) {
+		DeadlockTrail_Add(slot, pos, amount);
+	} else {
+		g_dlTrailPos[base + n - 1] = pos;
+		g_dlTrailTime[base + n - 1] = time;
+		g_dlTrailAmt[base + n - 1] = amount;
+	}
+}
+
+static void
+DeadlockTrail_Ribbon(int slot, string material, float width, vector colHead, vector colTail, float alphaScale)
+{
+	int base = slot * DLTRAIL_POINTS;
+	int n = (int)g_dlTrailCount[slot];
+	float life = max(0.05f, autocvar(cg_dlWallJumpTrailFade, 0.45));
+	vector eye = getproperty(VF_ORIGIN);
+	vector prevA = g_vec_null, prevB = g_vec_null;
+	vector prevCol = g_vec_null;
+	float prevAlpha = 0.0f, prevS = 0.0f;
+
+	for (int i = 0; i < n; i++) {
+		vector p = g_dlTrailPos[base + i];
+		vector dir;
+		if (i + 1 < n) {
+			dir = g_dlTrailPos[base + i + 1] - p;
+		} else {
+			dir = p - g_dlTrailPos[base + i - 1];
+		}
+		if (i > 0 && i + 1 < n) {
+			dir = g_dlTrailPos[base + i + 1] - g_dlTrailPos[base + i - 1];
+		}
+
+		float k = bound(0.0f, (time - g_dlTrailTime[base + i]) / life, 1.0f);
+		float fade = pow(1.0f - k, 1.5f) * g_dlTrailAmt[base + i];
+		vector side = crossproduct(dir, eye - p);
+		if (vlen(side) < 0.001f) {
+			side = [0, 0, 1];
+		}
+		side = normalize(side) * (width * 0.5f * (0.35f + 0.65f * (1.0f - k)));
+		vector col = colHead * (1.0f - k) + colTail * k;
+		float alpha = alphaScale * fade;
+		float sCoord = (n > 1) ? ((float)i / (float)(n - 1)) : 0.0f;
+
+		if (i > 0) {
+			R_BeginPolygon(material, 0, 0);
+			R_PolygonVertex(prevA, [prevS, 1], prevCol, prevAlpha);
+			R_PolygonVertex(prevB, [prevS, 0], prevCol, prevAlpha);
+			R_PolygonVertex(p + side, [sCoord, 0], col, alpha);
+			R_PolygonVertex(p - side, [sCoord, 1], col, alpha);
+			R_EndPolygon();
+		}
+		prevA = p - side;
+		prevB = p + side;
+		prevCol = col;
+		prevAlpha = alpha;
+		prevS = sCoord;
+	}
+}
+
+void
+DeadlockTrail_Render(void)
+{
+	float life = max(0.05f, autocvar(cg_dlWallJumpTrailFade, 0.45));
+	for (int slot = 0; slot < DLTRAIL_SLOTS; slot++) {
+		int n = (int)g_dlTrailCount[slot];
+		if (n <= 0) {
+			continue;
+		}
+		int base = slot * DLTRAIL_POINTS;
+		if (autocvar(cg_dlWallJumpFX_debug, 0) >= 3) {
+			printf("DL_TRAIL slot %i points %i rtime %f ptime %f cltime %f\n", slot, n, time, g_dlTrailTime[base + n - 1], cltime);
+		}
+		/* drop expired points from the tail */
+		int dead = 0;
+		while (dead < n && time - g_dlTrailTime[base + dead] >= life) {
+			dead++;
+		}
+		if (dead > 0) {
+			for (int i = dead; i < n; i++) {
+				g_dlTrailPos[base + i - dead] = g_dlTrailPos[base + i];
+				g_dlTrailTime[base + i - dead] = g_dlTrailTime[base + i];
+				g_dlTrailAmt[base + i - dead] = g_dlTrailAmt[base + i];
+			}
+			n -= dead;
+			g_dlTrailCount[slot] = n;
+		}
+		if (n < 2) {
+			continue;
+		}
+		float width = autocvar(cg_dlWallJumpTrailWidth, 14);
+		/* soft outer glow, then the bright core (air_jump_trail colours) */
+		DeadlockTrail_Ribbon(slot, "textures/particles/deadlock/walljump_trail_soft", width * 2.2f,
+			[0.52, 0.68, 0.94], [0.22, 0.46, 0.72], 0.22f);
+		DeadlockTrail_Ribbon(slot, "textures/particles/deadlock/walljump_trail", width,
+			[0.82, 0.88, 1.0], [0.25, 0.47, 0.78], 0.75f);
+	}
+}
+
+__wrap void renderscene(void) { if (autocvar(cg_dlWallJumpTrail, 1)) DeadlockTrail_Render(); prior(); }
+
+/* Wall-jump pulse ring: a quad lying on the wall (Bulwark particles always
+ * face the camera, so this is drawn as a polygon). Grows with an ease-out and
+ * fades like Deadlock's wall_jump dust ring. Tunables: cg_dlWallJumpRingSize
+ * (final radius), cg_dlWallJumpRingTime (life), cg_dlWallJumpRingAlpha. */
+static void
+DeadlockWallRing_Draw(vector org, vector norm, float roll, float age)
+{
+	float life = max(0.05f, autocvar(cg_dlWallJumpRingTime, 0.6));
+	float t = age / life;
+	if (t < 0.0f || t >= 1.0f) {
+		return;
+	}
+
+	float grow = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+	float radius = autocvar(cg_dlWallJumpRingSize, 96) * (0.12f + 0.88f * grow);
+	float fade = (t < 0.06f) ? (t / 0.06f) : pow(1.0f - (t - 0.06f) / 0.94f, 1.6f);
+	float alpha = autocvar(cg_dlWallJumpRingAlpha, 0.85) * fade;
+
+	/* Deadlock wall_jump_dust_ring: 142 131 118 fading to 80 65 51 */
+	vector col = [0.78, 0.73, 0.66] * (1.0f - t) + [0.42, 0.35, 0.28] * t;
+
+	vector u = crossproduct(norm, [0, 0, 1]);
+	if (vlen(u) < 0.01f) {
+		u = crossproduct(norm, [1, 0, 0]);
+	}
+	u = normalize(u);
+	vector v = crossproduct(u, norm);
+	float c = cos(roll) * radius;
+	float sn = sin(roll) * radius;
+	vector a = u * c + v * sn;
+	vector b = v * c - u * sn;
+
+	R_BeginPolygon("textures/particles/deadlock/walljump_ring", 0, 0);
+	R_PolygonVertex(org - a - b, [0, 1], col, alpha);
+	R_PolygonVertex(org - a + b, [0, 0], col, alpha);
+	R_PolygonVertex(org + a + b, [1, 0], col, alpha);
+	R_PolygonVertex(org + a - b, [1, 1], col, alpha);
+	R_EndPolygon();
+}
+
+/* Deadlock's wall-jump burst (particles/generic/wall_jump.vpcf) and an
+ * air-jump style trail, from particles/deadlock_move.cfg. Client-side, keyed
+ * on the networked wall-jump cooldown jumping up (as the animgraph's
+ * wall_jump trigger is), so the local player sees it without waiting for the
+ * server and remote players see it too. Stiletto_WallJump clears the wall
+ * normal in the same frame it jumps, so the last normal seen is kept. */
+void
+ncPlayer::UpdateDeadlockMoveFX(void)
+{
+	vector wallNorm = [m_stilettoWallNorm[0], m_stilettoWallNorm[1], 0.0f];
+	vector away;
+	/* torso: cg_dlWallJumpTrailHeight of the way up the hull from the feet */
+	vector trailPos = origin + [0.0f, 0.0f, mins[2] + (maxs[2] - mins[2]) * autocvar(cg_dlWallJumpTrailHeight, 0.72)];
+	if (maxs[2] - mins[2] < 8.0f) {
+		trailPos = origin + [0.0f, 0.0f, 8.0f];
+	}
+
+	if (vlen(wallNorm) > 0.1f) {
+		m_dlLastWallNorm = normalize(wallNorm);
+		m_dlLastWallTime = time;
+	}
+
+	if (m_stilettoWallJumpCooldown > m_dlPrevWallJumpCd + 0.05f) {
+		away = m_dlLastWallNorm;
+
+		if (time - m_dlLastWallTime > 0.5f || vlen(away) < 0.1f) {
+			away = [velocity[0], velocity[1], 0.0f];
+
+			if (vlen(away) > 1.0f) {
+				away = normalize(away);
+			} else {
+				away = anglesToForward([0.0f, angles[1], 0.0f]) * -1.0f;
+			}
+		}
+
+		if (autocvar(cg_dlWallJumpFX, 1)) {
+			/* find the wall surface itself: the player can be up to
+			 * STILETTO_WALL_CONTACT_DIST away from it */
+			vector ringOrg = origin - (away * 16.0f);
+			vector ringNorm = away;
+			traceline(origin, origin - (away * 64.0f), MOVE_NOMONSTERS, this);
+			if (trace_fraction < 1.0f && fabs(trace_plane_normal[2]) < 0.7f) {
+				ringNorm = trace_plane_normal;
+				ringOrg = trace_endpos + ringNorm * 0.75f;
+			}
+
+			if (m_dlRingSlot == 0) {
+				m_dlRingTime0 = time; m_dlRingOrg0 = ringOrg; m_dlRingNorm0 = ringNorm;
+				m_dlRingRoll0 = random() * 6.2832f;
+			} else {
+				m_dlRingTime1 = time; m_dlRingOrg1 = ringOrg; m_dlRingNorm1 = ringNorm;
+				m_dlRingRoll1 = random() * 6.2832f;
+			}
+			m_dlRingSlot = 1 - m_dlRingSlot;
+
+			pointparticles(particleeffectnum("deadlock_move.wall_jump"), ringOrg, ringNorm, 1);
+		}
+
+		if (autocvar(cg_dlWallJumpFX_debug, 0)) {
+			printf("DL_WALLJUMP ent %d at %v away %v\n", entnum, origin, away);
+		}
+
+		m_dlTrailEnd = time + autocvar(cg_dlWallJumpTrailTime, 0.6);
+		m_dlTrailPrev = trailPos;
+	}
+	m_dlPrevWallJumpCd = m_stilettoWallJumpCooldown;
+
+	/* tuning aid: cg_dlWallJumpTrailPreview 1 restarts the local player's
+	 * trail every second, so its shape and fade can be watched while moving */
+	if (autocvar(cg_dlWallJumpTrailPreview, 0) && entnum == player_localnum + 1
+		&& time > m_dlTrailEnd + 0.4f) {
+		m_dlTrailEnd = time + autocvar(cg_dlWallJumpTrailTime, 0.6);
+	}
+
+	if (time < m_dlTrailEnd && autocvar(cg_dlWallJumpTrail, 1) && entnum >= 1 && entnum <= DLTRAIL_SLOTS) {
+		int slot = (int)entnum - 1;
+		float runTime = max(0.05f, autocvar(cg_dlWallJumpTrailTime, 0.6));
+		float left = (m_dlTrailEnd - time) / runTime;
+		/* full strength for the first 60% of the run, then ease to nothing */
+		float amount = bound(0.0f, left / 0.4f, 1.0f);
+		/* teleports/respawns: start a fresh trail instead of a long streak */
+		if (vlen(trailPos - m_dlTrailPrev) > 256.0f) {
+			g_dlTrailCount[slot] = 0;
+		}
+		DeadlockTrail_Sample(slot, trailPos, amount);
+	}
+	m_dlTrailPrev = trailPos;
+
+	/* tuning aid: cg_dlWallJumpRingPreview 1 pulses a ring on whatever wall
+	 * the local player is looking at, every ring lifetime */
+	if (autocvar(cg_dlWallJumpRingPreview, 0) && entnum == player_localnum + 1
+		&& time - m_dlRingTime0 > autocvar(cg_dlWallJumpRingTime, 0.6) + 0.15f) {
+		/* VF_ORIGIN is not set yet during predraw: use the player's own eye */
+		vector viewOrg = GetEyePos();
+		traceline(viewOrg, viewOrg + anglesToForward(v_angle) * 512.0f, MOVE_NOMONSTERS, this);
+		if (trace_fraction < 1.0f) {
+			m_dlRingTime0 = time;
+			m_dlRingNorm0 = trace_plane_normal;
+			m_dlRingOrg0 = trace_endpos + trace_plane_normal * 0.75f;
+			m_dlRingRoll0 = random() * 6.2832f;
+		}
+	}
+
+	if (m_dlRingTime0 > 0.0f) {
+		DeadlockWallRing_Draw(m_dlRingOrg0, m_dlRingNorm0, m_dlRingRoll0, time - m_dlRingTime0);
+	}
+	if (m_dlRingTime1 > 0.0f) {
+		DeadlockWallRing_Draw(m_dlRingOrg1, m_dlRingNorm1, m_dlRingRoll1, time - m_dlRingTime1);
+	}
+}
+
 void
 ncPlayer::UpdatePlayerAnimGraph(float dt)
 {
@@ -1830,6 +2135,7 @@ ncPlayer::predraw(void)
 	/* Advance pose blending / runtime .animgraph once per render frame for both local and remote players. */
 	RenderPoseBlend();
 	UpdatePlayerAnimGraph(clframetime);
+	UpdateDeadlockMoveFX();
 
 	/* Models whose clips keep feet at standing mins.z (-36) sink by
 	 * (crouchMins.z - standMins.z) (+18) when pm_boxcenter=1 drops origin.z on
@@ -2329,6 +2635,9 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_COORD(m_stilettoWallNorm[1], PLAYER_STILETTO)
 	READENTITY_COORD(m_stilettoWallNorm[2], PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoWallJumpCooldown, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_limbDisarmTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_limbSlowTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_limbSlowTotal, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoAirDodgeCharges, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoAirStallCharges, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoAirStallTime, PLAYER_STILETTO)
@@ -2559,6 +2868,9 @@ ncPlayer::PredictPreFrame(void)
 	SAVE_STATE(m_stilettoGrappleUsedInMidair)
 	SAVE_STATE(m_stilettoWallNorm)
 	SAVE_STATE(m_stilettoWallJumpCooldown)
+	SAVE_STATE(m_limbDisarmTime)
+	SAVE_STATE(m_limbSlowTime)
+	SAVE_STATE(m_limbSlowTotal)
 	SAVE_STATE(m_stilettoAirDodgeCharges)
 	SAVE_STATE(m_stilettoAirStallCharges)
 	SAVE_STATE(m_stilettoAirStallTime)
@@ -2667,6 +2979,9 @@ ncPlayer::PredictPostFrame(void)
 	ROLL_BACK(m_stilettoGrappleUsedInMidair)
 	ROLL_BACK(m_stilettoWallNorm)
 	ROLL_BACK(m_stilettoWallJumpCooldown)
+	ROLL_BACK(m_limbDisarmTime)
+	ROLL_BACK(m_limbSlowTime)
+	ROLL_BACK(m_limbSlowTotal)
 	ROLL_BACK(m_stilettoAirDodgeCharges)
 	ROLL_BACK(m_stilettoAirStallCharges)
 	ROLL_BACK(m_stilettoAirStallTime)
@@ -2813,6 +3128,9 @@ ncPlayer::Save(float handle)
 	SaveInt(handle, "m_stilettoGrappleUsedInMidair", m_stilettoGrappleUsedInMidair);
 	SaveVector(handle, "m_stilettoWallNorm", m_stilettoWallNorm);
 	SaveFloat(handle, "m_stilettoWallJumpCooldown", m_stilettoWallJumpCooldown);
+	SaveFloat(handle, "m_limbDisarmTime", m_limbDisarmTime);
+	SaveFloat(handle, "m_limbSlowTime", m_limbSlowTime);
+	SaveFloat(handle, "m_limbSlowTotal", m_limbSlowTotal);
 	SaveFloat(handle, "m_stilettoAirDodgeCharges", m_stilettoAirDodgeCharges);
 	SaveFloat(handle, "m_stilettoAirStallCharges", m_stilettoAirStallCharges);
 	SaveFloat(handle, "m_stilettoAirStallTime", m_stilettoAirStallTime);
@@ -2987,6 +3305,15 @@ ncPlayer::Restore(string keyName, string setValue)
 		break;
 	case "m_stilettoWallJumpCooldown":
 		m_stilettoWallJumpCooldown = ReadFloat(setValue);
+		break;
+	case "m_limbDisarmTime":
+		m_limbDisarmTime = ReadFloat(setValue);
+		break;
+	case "m_limbSlowTime":
+		m_limbSlowTime = ReadFloat(setValue);
+		break;
+	case "m_limbSlowTotal":
+		m_limbSlowTotal = ReadFloat(setValue);
 		break;
 	case "m_stilettoAirDodgeCharges":
 		m_stilettoAirDodgeCharges = ReadFloat(setValue);
@@ -3581,6 +3908,9 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_VECTOR(m_stilettoWallNorm, 1, PLAYER_STILETTO)
 	EVALUATE_VECTOR(m_stilettoWallNorm, 2, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoWallJumpCooldown, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_limbDisarmTime, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_limbSlowTime, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_limbSlowTotal, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoAirDodgeCharges, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoAirStallCharges, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoAirStallTime, PLAYER_STILETTO)
@@ -3769,6 +4099,9 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_COORD(m_stilettoWallNorm[1], PLAYER_STILETTO)
 	SENDENTITY_COORD(m_stilettoWallNorm[2], PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoWallJumpCooldown, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_limbDisarmTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_limbSlowTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_limbSlowTotal, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoAirDodgeCharges, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoAirStallCharges, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoAirStallTime, PLAYER_STILETTO)
