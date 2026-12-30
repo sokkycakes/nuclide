@@ -1864,7 +1864,7 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 
 var float autocvar_cg_archMeleeHitbox = 1;
 
-/* Draw the same axis-aligned swept hulls used by the server's pommel trace.
+/* Draw the same axis-aligned swept hulls used by the server's ALT melee trace.
  * The two socket poses bracket the latest 120 Hz damage sample. */
 void
 ArchMelee_DrawHitbox(ncPlayer pl, vector drawOrigin)
@@ -1898,6 +1898,16 @@ ArchMelee_DrawHitbox(ncPlayer pl, vector drawOrigin)
 		pose.frame1time = elapsed * (pl.MeleeGestureSpeed(anim) / clock);
 		skel_build(pose.skeletonindex, pose, pose.modelindex, 0, 0, 0, 1);
 		vector a = gettaginfo(pose, tagA), b = gettaginfo(pose, tagB);
+		float bladeLength = stof(EntityDef_GetKeyValue(attack, "melee_sweep_length"));
+		if (bladeLength > 0) {
+			float tipOffset = stof(EntityDef_GetKeyValue(attack, "melee_sweep_tip_offset"));
+			vector dir = normalize(prevB - prevA);
+			prevA = prevB + dir * tipOffset;
+			prevB = prevA + dir * bladeLength;
+			dir = normalize(b - a);
+			a = b + dir * tipOffset;
+			b = a + dir * bladeLength;
+		}
 		float steps = max(1, ceil(vlen(b-a) / radius));
 		vector extent = [1,1,1] * radius;
 		for (float i = 0; i <= steps; i++) {
@@ -2183,7 +2193,10 @@ ncPlayer::predraw(void)
 		}
 	}
 
-	ArchMelee_DrawHitbox(this, renderOrigin);
+	/* The claw's hull starts at the hand, so it would fill your own
+	 * first-person view. */
+	if (entnum != player_localentnum || autocvar_pm_thirdPerson == TRUE)
+		ArchMelee_DrawHitbox(this, renderOrigin);
 
 	/* looping idle noise */
 	if (sndindex_idle != 0) {

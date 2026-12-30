@@ -1,5 +1,6 @@
 // Collier always-available ALT melee — axe swing feel (weapon_axe / Arch),
-// with CSO knife third-person gestures from weapon_melee_base act_attack.
+// with a left-hand backhand claw in third person (Collier_Claw, authored by
+// Tools/stiletto/make_claw_clips.py; its contact frame is melee_hit_delay).
 entityDef hero_collier_melee
 {
 	"inherit"				"weapon_melee_base"
@@ -27,7 +28,6 @@ entityDef hero_collier_melee
 	"snd_hit"				"Weapon_Axe.Melee_Hit"
 	"snd_failed"			"Weapon_Axe.Miss"
 
-	/* CSO torso slash (jennifer2-family). */
-	"act_attack"			"ref_shoot_knife"
-	"act_attack_crouch"		"crouch_shoot_knife"
+	"act_attack"			"Collier_Claw"
+	"act_attack_crouch"		"Collier_Claw"
 }

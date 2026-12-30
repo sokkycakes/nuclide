@@ -47,6 +47,7 @@ static void MhpRun(void) {
     ncPlayer p = spawn(ncPlayer);
     p.declclass = "hero_archstiletto";
     p.health = 20;
+    p.movetype = MOVETYPE_WALK; /* MOVETYPE_NONE is a Freeze Tag statue */
     p.origin = '256 256 3072';
     p.v_angle = '0 0 0';
     precache_model("models/player/mhp3_hunter.iqm");
@@ -126,27 +127,38 @@ static void MhpRun(void) {
     time = 52;
     w=spawn(ncWeaponBaseMelee);w.declclass=w.classname="hero_archstiletto_melee";
     MhpStart(p,w);
-    MhpExpect(p.anim_top == 3, "ALT melee selects 018 independently");
-    MhpExpect(fabs(w.m_meleeSweepRadius-18)<0.001, "pommel damage sweep uses enlarged hull");
-    MhpExpect(fabs(p.MeleeGestureSpeed(3)-1.5)<0.001, "ALT animation runs at 1.5x");
-    MhpExpect(fabs(p.anim_top_delay-77.0/90.0)<0.001, "ALT gesture ends with recovery");
+    float claw = frameforname(p.modelindex,"Arch_Claw");
+    MhpExpect(claw > 3 && p.anim_top == claw, "ALT melee plays the claw");
+    MhpExpect(w.m_meleeSweepTagA > 0 && w.m_meleeSweepTagB > 0, "claw sockets exported");
+    MhpExpect(fabs(p.MeleeGestureSpeed(claw)-1)<0.001, "claw runs in real time");
     MhpExpect(fabs(p.m_timeUntilNextAttack-77.0/90.0)<0.001, "ALT recovery duration");
-    p.anim_top_time=18.0/90.0;
-    p.UpdatePlayerAnimation_Skeletal(0);
-    MhpExpect(fabs(p.frame1time-18.0/60.0)<0.001, "ALT visible pose follows accelerated damage clock");
-    p.anim_top_time=0;
-    hit=(MhpSocket(p,3,18.0/60.0,"axe_pommel_a")+MhpSocket(p,3,18.0/60.0,"axe_pommel_b"))*0.5;
-    print(sprintf("MHP3_ATTACKS_SAMPLE pommel=%v\n",hit-p.origin));
-    target=MhpVictim(hit);
-    traceline(p.origin+'0 0 20',hit,MOVE_NOMONSTERS,p);
-    print(sprintf("MHP3_ATTACKS_POMMEL wall=%g solid=%g tags=%g,%g window=%g..%g\n",trace_fraction,trace_startsolid,w.m_meleeSweepTagA,w.m_meleeSweepTagB,w.m_meleeSweepSample,w.m_meleeSweepEnd));
-    tracebox(hit,'-5 -5 -5','5 5 5',hit,MOVE_NORMAL,p);
-    print(sprintf("MHP3_ATTACKS_OVERLAP frac=%g start=%g all=%g ent=%d target=%d\n",trace_fraction,trace_startsolid,trace_allsolid,num_for_edict(trace_ent),num_for_edict(target)));
-    time+=0.27;w._MeleeSweepThink();
-    print(sprintf("MHP3_ATTACKS_POMMEL hits=%i samples=%g previous=%v owner=%d guard=%g\n",target.hits,w.m_meleeSweepSample,w.m_meleeSweepPreviousA-p.origin,num_for_edict(w.owner),p.m_heroGuardState));
-    MhpExpect(target.hits==1, "pommel initial overlap hits once during thrust window");
-    MhpExpect(w.nextthink==0, "melee window closes");
-    target.Destroy();w.Destroy();
+    MhpExpect(p.anim_top_delay <= 77.0/90.0, "claw ends within recovery");
+    /* The axe stays in the right hand for the whole claw. */
+    float grip = vlen(MhpSocket(p,claw,0,"axe_pommel_a")-MhpSocket(p,claw,0,"AR-03"));
+    for (float g = 0; g < 0.7; g += 0.05)
+        MhpExpect(fabs(vlen(MhpSocket(p,claw,g,"axe_pommel_a")-MhpSocket(p,claw,g,"AR-03"))-grip)<0.5, "axe stays in right hand");
+    w.Destroy();
+
+    /* Player-sized targets: touching, at range, at range crouched, behind,
+     * and beyond reach. */
+    vector at[5] = {[34,0,0],[90,0,0],[90,0,-18],[-50,0,0],[125,0,0]};
+    float half[5] = {36,36,18,36,36};
+    float expected[5] = {1,1,1,0,0};
+    for (int c = 0; c < 5; c++) {
+        time += 4;
+        w=spawn(ncWeaponBaseMelee);w.declclass=w.classname="hero_archstiletto_melee";
+        MhpStart(p,w);
+        target=MhpVictim(p.origin+at[c]);
+        setsize(target,[-16,-16,-half[c]],[16,16,half[c]]);
+        float start=time;
+        time=start+0.15;w._MeleeSweepThink();
+        MhpExpect(target.hits==0, "claw wind-up cannot damage");
+        for (float k=0.18;k<0.3;k+=0.02) {time=start+k;w._MeleeSweepThink();}
+        print(sprintf("MHP3_ATTACKS_CLAW at=%v hits=%i swept=%v sample=%g\n",at[c],target.hits,w.m_meleeSweepPreviousA-p.origin,w.m_meleeSweepSample));
+        MhpExpect(target.hits==expected[c], sprintf("claw case %i", c));
+        MhpExpect(w.nextthink==0, "melee window closes");
+        target.Destroy();w.Destroy();
+    }
     if (p.skeletonindex) skel_delete(p.skeletonindex);
     p.skeletonindex=0;p.Destroy();time=savedTime;
     print(sprintf("MHP3_ATTACKS_PASS: %i native assertions\n",mhpChecks));

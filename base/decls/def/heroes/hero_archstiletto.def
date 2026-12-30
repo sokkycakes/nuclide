@@ -5,7 +5,7 @@
 // freeze. Archstiletto mode uses the internal hero_archstiletto_boss child def
 // for 100 HP and double airborne damage; this roster pick stays at 6 HP.
 //
-// Primary uses weapon_11_015; ALT melee uses weapon_11_018. The first-person
+// Primary uses weapon_11_015; ALT melee uses Arch_Claw. The first-person
 // skullaxe viewmodel follows the same attack clock with a slash and handle jab.
 // Third-person: custom MHP3 hunter with the displayed Switch Axe.
 entityDef hero_archstiletto

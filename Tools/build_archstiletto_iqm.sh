@@ -38,4 +38,8 @@ python3 Tools/retarget_iqm.py --profile mhp3 \
 	Dam_Stand_Stumble Dam_FlyDie_Left \
 	Stun_Begin Stun_Loop Stun_End
 
-python3 Tools/stiletto/make_arch_twirl.py --iqm "$TMP/retarget.iqm" --out $P/mhp3_hunter.iqm
+python3 Tools/stiletto/make_arch_twirl.py --iqm "$TMP/retarget.iqm" --out "$TMP/twirl.iqm"
+
+# Left-hand claw melee: free the hand from the axe, then author the clip.
+python3 Tools/stiletto/add_axe_bone.py --iqm "$TMP/twirl.iqm" --out "$TMP/axe.iqm"
+python3 Tools/stiletto/make_claw_clips.py --hero arch --iqm "$TMP/axe.iqm" --out $P/mhp3_hunter.iqm
