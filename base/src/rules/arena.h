@@ -258,6 +258,7 @@ int Arena_SlotForPlayer(int match, entity pl);
 
 /* set play */
 bool Arena_SetPlay(int match);
+void Arena_SetSets(int match, int firstTo);	/* a mode's own default; arena_setFirstTo set at Configure wins */
 bool Arena_HeroLocked(int match, entity pl);
 int Arena_TeamForSlot(int match, int slot);
 bool Arena_SlotsShareScore(int match, int first, int second);

@@ -21,6 +21,7 @@
    implements Duel-only sudden-death policy through Arena hooks. */
 
 var int autocvar_duel_roundLimit = 3;
+var float autocvar_duel_setFirstTo = 2;	/* every duel is a first-to-N set (arena_setFirstTo > 0 wins); 0 = winner stays */
 var float autocvar_duel_roundTime = 0.0f;	/* seconds per round before sudden death; 0 = arena_roundTime */
 var bool autocvar_g_parallelPlay = false;
 var float autocvar_duel_reaperSpeed = 100.0f;	/* below this speed = "stalled" */
@@ -172,11 +173,6 @@ void
 CodeCallback_StartGameType(void)
 {
 	int match = 0;
-	/* no message box over a set (or a training map, g_nomotd): the
-	   match flow's own screens are up */
-	if (autocvar_arena_setFirstTo <= 0 && cvar("g_nomotd") == 0) {
-		motd.LoadDefault();
-	}
 	game.SetSpawnPoint("info_intermission");
 
 	/* both duelist slots are marked closed so the client team picker hides
@@ -202,11 +198,19 @@ CodeCallback_StartGameType(void)
     serverinfo.SetInteger("parallel_play", g_parallelPlay ? 1 : 0);
     for (match = 0; match < g_arenaMatchCount; match++) {
         Arena_Configure(match, ARENASHAPE_1V1, ARENAPROMO_WINNERSTAYS, autocvar_duel_roundLimit);
+        /* sets need Bulwark's set view, which reads serverinfo: not under Parallel Play */
+        if (!g_parallelPlay && Arena_SetPlay(match) == false)
+            Arena_SetSets(match, (int)autocvar_duel_setFirstTo);
         Arena_SetRoundCountdown(match, autocvar_duel_roundCountdown, autocvar_duel_roundCountdownStep);
         Arena_SetAutoJoin(match, false);
         Arena_SetRoundTimeCvar(match, "duel_roundTime");
     }
     match = 0;
+	/* no message box over a set (or a training map, g_nomotd): the
+	   match flow's own screens are up */
+	if (Arena_SetPlay(match) == false && cvar("g_nomotd") == 0) {
+		motd.LoadDefault();
+	}
 	Arena_SetHooks(match, __NULL__, __NULL__, __NULL__, Duel_RoundEnd,
 		Duel_SuddenDeath, Duel_SuddenDeathTick, Duel_PlayerPain);
 	Arena_SetTimeUpHook(Duel_TimeUp);

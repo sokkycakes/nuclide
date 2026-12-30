@@ -81,6 +81,8 @@ typedef struct {
 	int SetGamesWon[ARENA_MAXSLOTS];
 	entity SetSeat[ARENA_MAXSLOTS];	/* who sat in each slot this set (survives a departure) */
 	int DepartSlot;
+	int SetSettleCount;	/* players in the match when it last changed */
+	float SetSettleAt;	/* a set may start once that count has held until then */
 } arenaMatch_t;
 var arenaMatch_t g_arena[ARENA_MAXMATCHES];
 var int g_arenaMatchCount = 1;
@@ -230,6 +232,12 @@ Arena_SetAutoJoin(int match, bool enabled)
 {
 	/* set play is always matchmade: whoever connects is there to play */
 	g_arena[match].AutoJoin = enabled || (g_arena[match].SetFirstTo > 0i);
+}
+
+void
+Arena_SetSets(int match, int firstTo)
+{
+	g_arena[match].SetFirstTo = max(0i, firstTo);
 }
 
 bool
@@ -762,7 +770,9 @@ void Arena_BroadcastState(int match)
     Arena_Publish(match, "arena_result", Arena_ResultName(match, g_arena[match].Result));
     Arena_Publish(match, "arena_winner", itos(g_arena[match].WinnerSlot));
     Arena_Publish(match, "arena_minready", itos(g_arena[match].MinReady));
-    if (g_arena[match].SetFirstTo > 0i)
+    /* the set keys appear once a set has started on this map, so a lone
+       player (Training) gets no set view */
+    if (g_arena[match].SetFirstTo > 0i && (g_arena[match].SetGame > 0i || g_arena[match].SetSerial > 0i))
         Arena_BroadcastSet(match);
     for (int i = 0; i < g_arena[match].SlotCount; i++) {
         entity c = g_arena[match].Competitor[i];
@@ -2039,6 +2049,57 @@ Arena_TickWarmup(int match)
 				continue;
 			}
 			Arena_ChangeParticipation(match, p, ARENASTATE_READY, ARENAREASON_NORMAL);
+		}
+		/* a set is for the players: bots alone don't start one, and the
+		   players are seated ahead of bots. A lobby's server seats its bots
+		   before the host's client is in, and the bot quota then drops one of
+		   them for the player: a set between those two would forfeit before
+		   the player ever saw it */
+		bool human = false;
+		for (int q = g_arena[match].QueueCount - 1i; q >= 0i; q--) {
+			entity h = g_arena[match].Queue[q];
+			if (h && clienttype(h) != CLIENTTYPE_BOT) {
+				human = true;
+			}
+		}
+		if (human == false) {
+			return;
+		}
+		/* and the server's player list has settled: the bot quota drops a
+		   bot a moment after a player joins, and that bot may be the one a
+		   set would seat */
+		int inMatch = 0i;
+		for (entity m = world; (m = next.Player(m));) {
+			if (Arena_PlayerMatch(m) == match) {
+				inMatch++;
+			}
+		}
+		if (inMatch != g_arena[match].SetSettleCount) {
+			g_arena[match].SetSettleCount = inMatch;
+			g_arena[match].SetSettleAt = time + 1.5;
+			return;
+		}
+		if (time < g_arena[match].SetSettleAt) {
+			return;
+		}
+		/* stable: bots move behind the players, each side keeps its order */
+		int nq = g_arena[match].QueueCount;
+		entity sorted[ARENA_MAXQUEUE];
+		int n = 0i;
+		for (int a = 0i; a < nq; a++) {
+			if (g_arena[match].Queue[a] && clienttype(g_arena[match].Queue[a]) != CLIENTTYPE_BOT) {
+				sorted[n] = g_arena[match].Queue[a];
+				n++;
+			}
+		}
+		for (int b = 0i; b < nq; b++) {
+			if (!g_arena[match].Queue[b] || clienttype(g_arena[match].Queue[b]) == CLIENTTYPE_BOT) {
+				sorted[n] = g_arena[match].Queue[b];
+				n++;
+			}
+		}
+		for (int c = 0i; c < nq; c++) {
+			g_arena[match].Queue[c] = sorted[c];
 		}
 	}
 
