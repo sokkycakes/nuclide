@@ -49,6 +49,16 @@ reproduces the focused export against a disposable copy of `senkosp.gpr`.
 Neither the original extraction nor its saved Ghidra project was modified.
 Source/atlas hashes are in `source.json`.
 
+## Update, 2026-12-30
+
+The decoded atlas named above was never committed, so builds from this
+repository drew the engine's missing-texture checkerboard. The trail and hit
+materials now use original images painted by `Tools/vfx/make_melee_vfx.py`;
+no source game texture is used. The hero swing also changed: the blade plane
+no longer rolls from +70 to -70 degrees. It stays level with the aim, sixteen
+units below the eye, and sweeps 70 degrees around the player from right to
+left. That replaces the roll, hand travel and nine-unit offset described below.
+
 ## Nuclide adaptation
 
 `src/client/senko_weapon_trail.qc` is a separate renderer, selected only by

@@ -53,20 +53,26 @@ vector SenkoWeaponTrail_World(vector point, vector eye, vector angles, float uni
 {
     vector savedForward=v_forward, savedRight=v_right, savedUp=v_up;
     // Use the engine basis directly, including a zero-angle first submission.
-    makevectors(angles);
+    // Drop view roll: the blade plane must stay level with the aim.
+    makevectors([angles[0],angles[1],0]);
     vector forward=v_forward, right=v_right, up=v_up;
     v_forward=savedForward;v_right=savedRight;v_up=savedUp;
-    // Put the source's X/Z blade plane into the forward trace envelope.
-    // Cancel the twin blade's hand offset for one centered hero swing.
     // Senko transforms the blade through an animated arm matrix. Extension
     // alone leaves the base fixed and cannot generate a full weapon trail.
-    // Supply a hero swing around the attack axis even at a stationary pose.
-    float swing=(70-140*bound(0,phase,1))*M_PI/180;
-    vector side=right*cos(swing)+up*sin(swing);
-    vector pivot=eye-up*9+forward*(reach-(3-2.5+0.3419399857521057)*units)
-        +side*(0.9397220015525818*units)
-        +right*((1-2*phase)*units*2.5);
-    return pivot+(side*point[0]+forward*point[2])*units;
+    // Hero adapter: keep the source's X/Z blade plane flat in the aim plane
+    // (X across, Z forward) and sweep the whole blade horizontally around
+    // the player, right to left. Rolling the plane instead made the ribbon
+    // twist through the swing.
+    float sweep=(-35+70*bound(0,phase,1))*M_PI/180;
+    vector across=right*cos(sweep)+forward*sin(sweep);
+    vector ahead=forward*cos(sweep)-right*sin(sweep);
+    // Cancel the twin blade's hand offset for one centered hero swing.
+    vector local=ahead*(reach-(3-2.5+0.3419399857521057)*units)
+        +across*(0.9397220015525818*units)
+        +(across*point[0]+ahead*point[2])*units;
+    // A level blade is edge-on to its own player's eye. Sixteen units down is
+    // still inside the 18-unit half-height hull and shows its surface.
+    return eye-up*16+local;
 }
 
 // 8c06f130: half-way Hermite with one-sided endpoint derivatives.
