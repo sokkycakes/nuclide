@@ -12,7 +12,8 @@
  *          inside reach, thrown-weapon volleys with gravity lead, reactive
  *          jumps / wall jumps / air dashes, stuck recovery, spawn roaming.
  * Phase 2: threat reads (incoming projectiles, melee lunges) that raise guard
- *          timed for the parry window, only while guard HP can still absorb
+ *          after a human-like reaction time, only sometimes timed for the
+ *          parry window, and only while guard HP can still absorb
  *          a hit (guard HP is per-life, no regen); per-hero kits — Vagrant warpknife
  *          throw/teleport/charge, Collier reloads + grapple, Archstiletto
  *          lunge charge + axe, Juliet stored charge with dodge cancel;
@@ -27,6 +28,14 @@
  *   bot_stiletto_orbit      260 preferred fighting distance for strafing
  *   bot_stiletto_useTool    1   hero tool use (warpknife / grapple / lunge)
  *   bot_stiletto_guard      1   guard / parry reads
+ *   bot_stiletto_guardChance   -1  chance to guard a projectile it sees coming
+ *                                  (-1 = by bot_skill: 0.55 / 0.75 / 0.9)
+ *   bot_stiletto_parryChance   -1  chance a guard is timed for a Perfect Guard;
+ *                                  the rest go up early and only block
+ *                                  (-1 = by bot_skill: 0.05 / 0.15 / 0.3)
+ *   bot_stiletto_guardReaction -1  seconds before the bot can react to a new
+ *                                  projectile, +-30% per threat
+ *                                  (-1 = by bot_skill: 0.32 / 0.22 / 0.15)
  *   bot_stiletto_stomp      1   goomba stomp attempts
  *   bot_stiletto_debug      0   console trace
  *   bot_skill               1-3 reaction time, aim error, parry timing
@@ -40,6 +49,9 @@ var float autocvar_bot_stiletto_rangedMax = 900.0f;
 var float autocvar_bot_stiletto_orbit = 260.0f;
 var bool autocvar_bot_stiletto_useTool = true;
 var bool autocvar_bot_stiletto_guard = true;
+var float autocvar_bot_stiletto_guardChance = -1.0f;
+var float autocvar_bot_stiletto_parryChance = -1.0f;
+var float autocvar_bot_stiletto_guardReaction = -1.0f;
 var bool autocvar_bot_stiletto_stomp = true;
 var bool autocvar_bot_stiletto_debug = false;
 
@@ -112,19 +124,98 @@ StilettoBot_AimError(void)
 	}
 }
 
-/* skill 1..3 -> how far ahead of impact guard goes up. The perfect-parry
-   window is the first HERO_GUARD_PARRY_TIME (0.1 s) after raising guard, so a
-   lead near that lands parries; a longer lead still blocks for guard HP. */
+/* Guard timing (sokky 2026-12-30: the bot Perfect Guarded far too often and
+   too consistently). It used to raise guard a fixed lead before every
+   projectile it could see, with no reaction time, so most shots landed in the
+   HERO_GUARD_PARRY_TIME (0.1 s) window. Now each new threat gets one plan:
+   whether to guard at all, how soon it can react, and whether this guard is
+   timed for a Perfect Guard or goes up early and just blocks. */
+
+/* chance to guard a projectile at all */
 static float
-StilettoBot_GuardLead(void)
+StilettoBot_GuardChance(void)
 {
+	if (autocvar_bot_stiletto_guardChance >= 0.0f) {
+		return (bound(0.0f, autocvar_bot_stiletto_guardChance, 1.0f));
+	}
 	switch (cvar("bot_skill")) {
 	case 1:
-		return (0.30f);
+		return (0.55f);
 	case 3:
-		return (0.09f);
+		return (0.9f);
 	default:
-		return (0.16f);
+		return (0.75f);
+	}
+}
+
+/* chance a guard is timed to land inside the perfect-parry window */
+static float
+StilettoBot_ParryChance(void)
+{
+	if (autocvar_bot_stiletto_parryChance >= 0.0f) {
+		return (bound(0.0f, autocvar_bot_stiletto_parryChance, 1.0f));
+	}
+	switch (cvar("bot_skill")) {
+	case 1:
+		return (0.05f);
+	case 3:
+		return (0.3f);
+	default:
+		return (0.15f);
+	}
+}
+
+/* seconds from first seeing a projectile to being able to react */
+static float
+StilettoBot_GuardReaction(void)
+{
+	if (autocvar_bot_stiletto_guardReaction >= 0.0f) {
+		return (autocvar_bot_stiletto_guardReaction);
+	}
+	switch (cvar("bot_skill")) {
+	case 1:
+		return (0.32f);
+	case 3:
+		return (0.15f);
+	default:
+		return (0.22f);
+	}
+}
+
+/* Roll the plan for a newly seen threat. The predicted impact is to the
+   bot's centre, a little after the real touch, so the parry lead (0.04 to
+   0.09 s) lands inside the 0.1 s window and the early lead (0.17 to 0.4 s)
+   lands outside it. */
+static void
+StilettoBot_PlanGuard(ncBot me, float eta, bool meleeRead)
+{
+	me.m_stbPlanEnt = me.m_stbThreatEnt;
+	me.m_stbPlanImpact = time + eta;
+	me.m_stbPlanDone = 0.0f;
+
+	/* melee reads are already a gamble on position, not a reaction to a
+	   swing, so they go up at once and are not timed for a parry */
+	if (meleeRead) {
+		me.m_stbPlanReactAt = time;
+		me.m_stbPlanLead = 1.0f;
+		return;
+	}
+
+	if (random() >= StilettoBot_GuardChance()) {
+		me.m_stbPlanDone = 1.0f;
+		if (autocvar_bot_stiletto_debug) {
+			print(sprintf("%f ^xF50stiletto-bot^7 %s: guard: letting projectile through (eta %.2fs)\n",
+				time, me.netname, eta));
+		}
+		return;
+	}
+
+	me.m_stbPlanReactAt = time + StilettoBot_GuardReaction() * random(0.7f, 1.3f);
+
+	if (random() < StilettoBot_ParryChance()) {
+		me.m_stbPlanLead = random(0.04f, 0.09f);
+	} else {
+		me.m_stbPlanLead = random(0.17f, 0.4f);
 	}
 }
 
@@ -432,6 +523,7 @@ StilettoBot_ThreatETA(ncBot me, entity target, float meleeReachOfEnemy)
 		if (best < 0.0f || eta < best) {
 			best = eta;
 			me.m_stbThreatFrom = e.origin;
+			me.m_stbThreatEnt = e;
 		}
 	}
 
@@ -463,6 +555,7 @@ StilettoBot_ThreatETA(ncBot me, entity target, float meleeReachOfEnemy)
 			if (facing > 0.8f && (closingSpeed > 60.0f || dist < meleeReachOfEnemy) && random() < gamble) {
 				best = (dist < meleeReachOfEnemy) ? 0.08f : 0.2f;
 				me.m_stbThreatFrom = target.origin;
+				me.m_stbThreatEnt = target;
 				me.m_stbThreatMelee = 1.0f;
 			}
 		}
@@ -508,6 +601,7 @@ ncBot::StilettoRunAI(void)
 		m_stbStuckTime = 0.0f;
 		m_stbGoalTime = 0.0f;
 		m_stbGuardUntil = 0.0f;
+		m_stbPlanImpact = 0.0f;
 		m_stbToolHoldUntil = 0.0f;
 		m_stbJulietState = 0;
 		if (m_stbGuardActive) {
@@ -624,24 +718,43 @@ ncBot::StilettoRunAI(void)
 
 		eta = StilettoBot_ThreatETA(this, target, enemyReach);
 
-		if (eta >= 0.0f && eta <= StilettoBot_GuardLead() && time >= m_stbNextGuard
-			&& m_stbGuardUntil <= time && !m_stbToolHoldUntil
-			&& pl.m_julietDashRecovery <= 0.0f) {
-			/* commit to a short guard only while a block can still absorb the
-			   hit; with guard HP gone the parry gamble just costs attack time */
-			/* do not guard a melee read when our own swing is ready: trade instead */
-			bool ownSwingReady = (m_stbThreatMelee > 0.0f && meleeReach > 0.0f
-				&& dist >= 0.0f && dist <= meleeReach && time >= m_stbNextMelee);
+		if (eta < 0.0f) {
+			m_stbPlanImpact = 0.0f;
+		} else if (m_stbPlanImpact <= 0.0f || m_stbThreatEnt != m_stbPlanEnt
+			|| m_stbThreatMelee > 0.0f) {
+			/* a new threat (melee reads are re-rolled every scan) */
+			StilettoBot_PlanGuard(this, eta, m_stbThreatMelee > 0.0f);
+		} else {
+			/* same projectile: refresh the impact estimate */
+			m_stbPlanImpact = time + eta;
+		}
+	}
 
-			if (StilettoBot_CanBlock(pl) && !ownSwingReady) {
-				m_stbGuardUntil = time + min(STB_GUARD_MAX_HOLD, eta + 0.25f);
-				m_stbNextGuard = m_stbGuardUntil + 0.35f + (3 - bound(1, cvar("bot_skill"), 3)) * 0.2f;
-				/* melee reads are guesses; space them out */
-				if (m_stbThreatMelee > 0.0f) {
-					m_stbNextGuard += 1.0f;
-				}
-				STBLog("guard: %s threat in %.2fs", m_stbThreatMelee > 0.0f ? "melee" : "projectile", eta);
+	/* act on the plan every frame, not only on scans: the parry window is
+	   shorter than the scan interval */
+	if (autocvar_bot_stiletto_guard && m_stbPlanImpact > 0.0f && !m_stbPlanDone
+		&& time >= m_stbPlanReactAt && time >= m_stbPlanImpact - m_stbPlanLead
+		&& time >= m_stbNextGuard && m_stbGuardUntil <= time && !m_stbToolHoldUntil
+		&& pl.m_julietDashRecovery <= 0.0f) {
+		bool meleeThreat = (m_stbThreatMelee > 0.0f);
+		/* do not guard a melee read when our own swing is ready: trade instead */
+		bool ownSwingReady = (meleeThreat && meleeReach > 0.0f
+			&& dist >= 0.0f && dist <= meleeReach && time >= m_stbNextMelee);
+
+		/* commit to a short guard only while a block can still absorb the
+		   hit; with guard HP gone the gamble just costs attack time */
+		if (StilettoBot_CanBlock(pl) && !ownSwingReady) {
+			float toImpact = max(0.0f, m_stbPlanImpact - time);
+
+			m_stbPlanDone = 1.0f;
+			m_stbGuardUntil = time + min(STB_GUARD_MAX_HOLD, toImpact + random(0.18f, 0.32f));
+			m_stbNextGuard = m_stbGuardUntil + 0.35f + (3 - bound(1, cvar("bot_skill"), 3)) * 0.2f;
+			/* melee reads are guesses; space them out */
+			if (meleeThreat) {
+				m_stbNextGuard += 1.0f;
 			}
+			STBLog("guard: %s threat in %.2fs (lead %.2f)", meleeThreat ? "melee" : "projectile",
+				toImpact, m_stbPlanLead);
 		}
 	}
 

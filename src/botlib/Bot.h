@@ -150,6 +150,12 @@ private:
 	float m_stbNextThreatScan;
 	vector m_stbThreatFrom;
 	float m_stbThreatMelee;
+	entity m_stbThreatEnt;		/* what m_stbThreatFrom came from */
+	entity m_stbPlanEnt;		/* threat the current guard plan is for */
+	float m_stbPlanImpact;		/* predicted impact time, 0 = no plan */
+	float m_stbPlanReactAt;		/* earliest time the bot can react to it */
+	float m_stbPlanLead;		/* raise guard this long before impact */
+	float m_stbPlanDone;		/* plan spent (raised, or chose to let it through) */
 	float m_stbGuardUntil;
 	float m_stbNextGuard;
 	float m_stbGuardActive;

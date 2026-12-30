@@ -54,6 +54,12 @@ ncBot::ncBot(void)
 	m_stbNextThreatScan = 0.0f;
 	m_stbThreatFrom = g_vec_null;
 	m_stbThreatMelee = 0.0f;
+	m_stbThreatEnt = __NULL__;
+	m_stbPlanEnt = __NULL__;
+	m_stbPlanImpact = 0.0f;
+	m_stbPlanReactAt = 0.0f;
+	m_stbPlanLead = 0.0f;
+	m_stbPlanDone = 0.0f;
 	m_stbGuardUntil = 0.0f;
 	m_stbNextGuard = 0.0f;
 	m_stbGuardActive = 0.0f;
