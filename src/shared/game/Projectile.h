@@ -108,6 +108,9 @@ in the game to spawn a projectile. Refer to ncEntity its own documentation for d
 - "trackDelay" : Delay between tracking position updates.
 - "def_planeImpact" : When set, will spawn an entity at the position of impact aligned towards the impact surface's normal.
 - "noFX" : Disable impact effects.
+- "clash_size" : Size when meeting other projectiles. 0/unset = ordinary bullet, 1 = small charge shot, 2 and up = ball. 2 is the largest a plain "can_cut" or reflect affects; 3 needs "can_cut" "2"; 4 is immune to bullets and melee.
+- "clash_absorb" : How many smaller projectiles a ball destroys and survives.
+- "no_reflect" : When 1, melee can't reflect it.
 
 # UNUSED
 - "mass" : Reserved.
@@ -266,6 +269,24 @@ public:
 	nonvirtual void EnableStickToActor(bool);
 	nonvirtual void EnableThrustHoming(bool);
 	nonvirtual void EnableInheritVelocity(bool);
+
+	/* Bullet clashes and melee reflects (ProjectileClash.qc). */
+	nonvirtual bool ClashWith(entity);
+	nonvirtual void ClashDestroyed(entity);
+	nonvirtual void ClashHitscan(entity);
+	nonvirtual bool ClashAbsorb(void);
+	nonvirtual void _VolumeClash(void);
+	nonvirtual bool CanBeReflected(void);
+	nonvirtual bool CanBeCut(float);
+	nonvirtual void ReflectBy(entity, ncWeapon);
+	nonvirtual void _ReflectHomingThink(void);
+	float m_clashSize;
+	float m_clashAbsorb;
+	int m_reflectCount;
+	entity m_reflectTarget;
+	ncTimer m_reflectTimer;
+	/* Undisturbed flight velocity: physics clips the real one on contact. */
+	vector m_flightVelocity;
 #endif
 
 private:

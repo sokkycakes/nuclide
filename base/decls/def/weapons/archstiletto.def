@@ -2,6 +2,10 @@
 // First-person slash2 is retimed to the same windup/contact/recovery windows.
 entityDef weapon_archstiletto
 {
+	// Cuts bullets, and Juliet's second largest ball (strength 2).
+	"can_cut"				"2"
+	"deflect_cooldown"		"1.75"
+	"snd_cut"				"weapon_vagrant_knife.cut"
 	"melee_impact"		"2"
 	"inherit"			"weapon_axe"
 

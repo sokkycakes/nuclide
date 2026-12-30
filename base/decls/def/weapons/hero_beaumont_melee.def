@@ -1,0 +1,6 @@
+// Beaumont ALT melee: same swing, damage and bullet reflect as Collier's.
+entityDef hero_beaumont_melee
+{
+	"inherit"				"hero_collier_melee"
+	"inv_name"				"Beaumont Melee"
+}

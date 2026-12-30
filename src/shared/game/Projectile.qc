@@ -565,6 +565,8 @@ ncProjectile::Spawned(void)
 		m_outputOnDetonate = CreateOutput(m_outputOnDetonate);
 	}
 		
+	m_clashSize = GetDefFloat("clash_size");
+	m_clashAbsorb = GetDefFloat("clash_absorb");
 	m_damageVolumeInterval = max(0, GetDefFloat("damage_volume_interval"));
 	SetMovetype(m_damageVolumeInterval > 0 ? MOVETYPE_FLY : MOVETYPE_FLYMISSILE);
 	SetSolid(m_damageVolumeInterval > 0 ? SOLID_TRIGGER : SOLID_BBOX);
@@ -609,6 +611,16 @@ ncProjectile::Touch(entity eToucher)
 
 	if (m_warpAttachedPlayer) return;
 
+	/* Juliet's balls absorb smaller shots instead of trading one for one.
+	 * The engine touches both sides, so a ball can still hear from a shot it
+	 * has just destroyed. */
+	if (m_clashSize >= 2 && eToucher != world && (wasfreed(eToucher) || eToucher.removed)) {
+		return;
+	}
+	if (ClashWith(eToucher)) {
+		return;
+	}
+
 	/* Damage volumes pass through actors. World/brush contact still ends them. */
 	if (m_damageVolumeInterval > 0) {
 		if (eToucher == world || eToucher.solid == SOLID_BSP) {
@@ -642,7 +654,7 @@ ncProjectile::Touch(entity eToucher)
 	if (eToucher.takedamage != DAMAGE_NO) {
 		m_hitLocation = m_vecImpactPos;
 		m_eMultiTarget = (ncSurfacePropEntity)eToucher;
-		m_iMultiValue = GetSubDefInt(m_defDamage, "damage");
+		m_iMultiValue = GetSubDefInt(m_defDamage, "damage") + m_reflectCount;
 		_ApplyDamage();
 	}
 
@@ -1070,7 +1082,7 @@ ncProjectile::_ApplyDamage(void)
 		vector rayDir = (vlen(velocity) > 1.0f) ? velocity
 			: (m_hitLocation - (owner.origin + owner.view_ofs));
 		if (Limb_ApplyBulletHit(m_eMultiTarget, m_hitLocation, rayDir)) {
-			damageDecl.AddKey("damage", "1");
+			damageDecl.AddKey("damage", itos(1i + m_reflectCount));
 			dmgMultiplier = 1.0f;
 		}
 	}
@@ -1128,6 +1140,12 @@ ncProjectile::_FireSingle(vector vecPos, vector vecAngles, float flDamage, float
 	}
 
 	if (trace_fraction >= 1.0f) {
+		return;
+	}
+
+	/* a charge shot in the way takes the bullet */
+	if (Projectile_ClashSize(impactTarget) > 0) {
+		((ncProjectile)impactTarget).ClashHitscan(this);
 		return;
 	}
 
@@ -1292,6 +1310,8 @@ void
 ncProjectile::_VolumeDamageThink(void)
 {
 	if (!owner || wasfreed(owner) || m_damageVolumeInterval <= 0) return;
+	_VolumeClash();
+	if (wasfreed(this) || removed) return;
 	for (entity target = world; (target = nextent(target));) {
 		if (!DamageVolumeContains(target)) continue;
 		int slot = -1;
@@ -1309,7 +1329,7 @@ ncProjectile::_VolumeDamageThink(void)
 		m_damageVolumeNextHit[slot] = time + m_damageVolumeInterval;
 		m_hitLocation = target.origin;
 		m_eMultiTarget = (ncSurfacePropEntity)target;
-		m_iMultiValue = GetSubDefInt(m_defDamage, "damage");
+		m_iMultiValue = GetSubDefInt(m_defDamage, "damage") + m_reflectCount;
 		_ApplyDamage();
 	}
 }
@@ -1339,6 +1359,10 @@ ncProjectile::OnRemoveEntity(void)
 	if (m_thrustHandler) {
 		m_thrustHandler.Destroy(); /* invalidate */
 		m_thrustHandler = 0;
+	}
+	if (m_reflectTimer) {
+		Projectile_DestroyVolumeTimer(m_reflectTimer);
+		m_reflectTimer = __NULL__;
 	}
 }
 
@@ -1466,6 +1490,7 @@ ncProjectile::Launch(vector startPos, vector launchDir, float fuseOffset, float 
 		SetVelocity(moveVel);
 	}
 
+	m_flightVelocity = velocity;
 	SetAngularVelocity(avelocity);
 	SetHealth(health);
 	SetSolid(SOLID_BBOX);

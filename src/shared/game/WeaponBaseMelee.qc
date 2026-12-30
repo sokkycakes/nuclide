@@ -67,7 +67,8 @@ ncWeaponBaseMelee::Spawned(void)
 	if (snd) { precache.Sound(snd); }
 
 	/* Read deflect/cut config from def */
-	m_bCanCut = GetDefBool("can_cut");
+	m_flCutStrength = GetDefFloat("can_cut");
+	m_bReflectBullets = GetDefBool("reflect_bullets");
 	m_flDeflectCooldown = max(0, GetDefFloat("deflect_cooldown"));
 	m_flDeflectCooldownEnd = 0;
 
@@ -92,7 +93,8 @@ ncWeaponBaseMelee::PrimaryAttack(void)
 		return;
 	}
 
-	if (m_bCanCut && time < m_flDeflectCooldownEnd) {
+	/* locked after cutting or reflecting bullets */
+	if (time < m_flDeflectCooldownEnd) {
 		Idle();
 		return;
 	}
@@ -316,6 +318,7 @@ ncWeaponBaseMelee::_MeleeSweepThink(void)
 			m_meleeSweepPreviousB = b;
 			m_meleeSweepHasPrevious = true;
 		}
+		_MeleeBulletsInSweep(m_meleeSweepPreviousA, m_meleeSweepPreviousB, a, b, m_meleeSweepRadius);
 		/* Overlapping hulls cover the blade segment and sweep its travel.
 		 * Half-frame steps avoid tunnelling even when a server tick is late. */
 		float steps = max(1, ceil(vlen(b-a) / m_meleeSweepRadius));
@@ -338,6 +341,7 @@ ncWeaponBaseMelee::_MeleeSweepThink(void)
 				m_meleeShaftPreviousB = sb;
 				m_meleeShaftHasPrevious = true;
 			}
+			_MeleeBulletsInSweep(m_meleeShaftPreviousA, m_meleeShaftPreviousB, sa, sb, m_meleeShaftRadius);
 			float shaftSteps = max(1, ceil(vlen(sb-sa) / m_meleeShaftRadius));
 			m_meleeSweepOnShaft = true;
 			for (float j = 0; j <= shaftSteps; j++) {
@@ -429,6 +433,17 @@ ncWeaponBaseMelee::DoSwingTrace(void)
 	if (!pPlayer)
 		return;
 
+	/* Reflect first: a reflected bullet belongs to the swinger, so it no
+	 * longer blocks the swing itself. The window then stays open briefly for
+	 * bullets still flying into the volume. */
+	if (m_bReflectBullets) {
+		m_bulletWindowEnd = time + GetDefFloat("reflect_window");
+		_MeleeBulletsInSwing();
+		if (!m_bulletWindowTimer && m_bulletWindowEnd > time) {
+			m_bulletWindowTimer = ncTimer::TemporaryTimer(this, _MeleeBulletWindowThink, 0.0f, true);
+		}
+	}
+
 	float fRange = GetMeleeRange();
 	vector vecMins = GetDefVector("melee_bounds_mins");
 	vector vecMaxs = GetDefVector("melee_bounds_maxs");
@@ -489,17 +504,13 @@ ncWeaponBaseMelee::DoSwingTrace(void)
 
 	vecHitDir = normalize(vecHitPos - vecStart);
 
-	/* Cut projectiles only. FTE class casts are not instanceof — casting a
-	 * player to ncProjectile still yields a non-null pointer, which wrongly
-	 * triggered deflect cooldown + snd_cut instead of damage. */
-	if (m_bCanCut && eTarget && eTarget.spawnclass == "ncProjectile") {
-		remove(eTarget);
-		m_flDeflectCooldownEnd = time + m_flDeflectCooldown;
-		string sndCut = GetDefString("snd_cut");
-		if (sndCut && pPlayer) {
-			pPlayer.StartSoundDef(sndCut, CHAN_WEAPON, true);
+	/* Cut bullets anywhere in the swing volume, unless a victim is in front
+	 * of them. As before, a cut spends the swing. */
+	if (m_flCutStrength > 0) {
+		ncSurfacePropEntity spFirst = (ncSurfacePropEntity)eTarget;
+		if (!(spFirst && spFirst.IsVulnerable && spFirst.IsVulnerable()) && _MeleeBulletsInSwing()) {
+			return;
 		}
-		return;
 	}
 
 	ncSurfacePropEntity spTarget = (ncSurfacePropEntity)eTarget;

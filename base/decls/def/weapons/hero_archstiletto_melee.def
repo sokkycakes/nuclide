@@ -1,6 +1,10 @@
 // Archstiletto ALT melee: weapon_11_018 pommel thrust with its own hit window.
 entityDef hero_archstiletto_melee
 {
+	// Cuts bullets, and Juliet's second largest ball (strength 2).
+	"can_cut"				"2"
+	"deflect_cooldown"		"1.75"
+	"snd_cut"				"weapon_vagrant_knife.cut"
 	"melee_impact"		"2"
 	// The shipped "stab" sequence duplicates idle. Pose a short handle thrust
 	// on the held axe instead; offsets are forward/right/up in camera space.

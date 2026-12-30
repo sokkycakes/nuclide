@@ -56,7 +56,16 @@ public:
 	virtual bool GetMeleeCleave(void);
 
 	/* Deflect / cut support */
-	bool m_bCanCut;
+	float m_flCutStrength;
+	bool m_bReflectBullets;
+	float m_bulletWindowEnd;
+	ncTimer m_bulletWindowTimer;
+	nonvirtual bool _MeleeBulletEligible(entity);
+	nonvirtual bool _MeleeBulletHit(entity);
+	nonvirtual bool _MeleeBulletsInSwing(void);
+	nonvirtual void _MeleeBulletsInSweep(vector, vector, vector, vector, float);
+	nonvirtual void _MeleeBulletWindowThink(void);
+	nonvirtual void _MeleeBulletLock(void);
 	float m_flDeflectCooldown;
 	float m_flDeflectCooldownEnd;
 #endif

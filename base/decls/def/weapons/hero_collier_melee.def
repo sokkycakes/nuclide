@@ -2,6 +2,10 @@
 // with CSO knife third-person gestures from weapon_melee_base act_attack.
 entityDef hero_collier_melee
 {
+	// Reflects bullets in the swing volume, then locks the swing.
+	"reflect_bullets"		"1"
+	"deflect_cooldown"		"1.2"
+	"snd_cut"				"weapon_vagrant_knife.cut"
 	"inherit"				"weapon_melee_base"
 	"spawnclass"			"ncWeaponBaseMelee"
 

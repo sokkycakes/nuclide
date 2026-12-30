@@ -144,6 +144,8 @@ entityDef damage_vagrant_throw
 // Player-owned: one active knife; hold tool nearby to retrieve a wall knife.
 entityDef projectile_vagrant_warpknife
 {
+	// Her teleport anchor: it can be cut, never turned against her.
+	"no_reflect"			"1"
 	"inherit"				"projectile_vagrant_knife_base"
 
 	"detonate_on_world"		"0"

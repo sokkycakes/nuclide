@@ -22,6 +22,7 @@ game/LimbHits.qc
 ai/Monster.qc
 ai/SquadMonster.qc
 ai/TalkMonster.qc
+game/ProjectileClash.qc
 game/Projectile.qc
 game/SpawnPoint.qc
 audio/SoundScape.qc
@@ -29,6 +30,7 @@ game/Item.qc
 game/Dispenser.qc
 game/Weapon.qc
 game/WeaponBaseMelee.qc
+game/MeleeBullets.qc
 game/WeaponVagrantKnife.qc
 game/WeaponArchstiletto.qc
 game/HeroGuardImpact.qc
