@@ -20,4 +20,27 @@ void MeleeImpact_Send(entity victim, vector contact, vector direction, float var
     multicast(contact, MULTICAST_PVS_R);
     self = previousSelf;
 }
+
+/* Guard Break shatter: one burst at the victim's chest, facing where the
+ * victim looks. Sent from Stiletto_Combat_GuardBreak. */
+void GuardBreakShatter_Send(entity victim)
+{
+    vector center = victim.origin + (victim.mins+victim.maxs)*0.5;
+    center[2] = victim.origin[2] + victim.mins[2] + (victim.maxs[2]-victim.mins[2])*0.68;
+    makevectors([0, victim.v_angle[1], 0]);
+    vector outward = v_forward;
+    center += outward*12;
+    WriteByte(MSG_MULTICAST, SVC_CGAMEPACKET);
+    WriteByte(MSG_MULTICAST, EV_GUARDBREAK_SHATTER);
+    WriteCoord(MSG_MULTICAST, center[0]);
+    WriteCoord(MSG_MULTICAST, center[1]);
+    WriteCoord(MSG_MULTICAST, center[2]);
+    WriteFloat(MSG_MULTICAST, outward[0]);
+    WriteFloat(MSG_MULTICAST, outward[1]);
+    WriteFloat(MSG_MULTICAST, outward[2]);
+    entity previousSelf = self;
+    self = victim;
+    multicast(center, MULTICAST_PVS_R);
+    self = previousSelf;
+}
 #endif
