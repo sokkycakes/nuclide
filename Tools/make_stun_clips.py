@@ -324,8 +324,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[1])
     ap.add_argument('--src', required=True)
     ap.add_argument('--out', required=True)
+    ap.add_argument('--force', action='store_true',
+                    help='re-author the clips even if the IQM already has them')
     args = ap.parse_args()
     iqm = IQMFile(args.src)
+    if not args.force and all(c in iqm.amap for c in CLIPS):
+        print(f'{args.src} already has {", ".join(CLIPS)} (use --force to re-author)')
+        return
     clips = build_frames(iqm)
     all_frames = [iqm.decode_frame(i) for i in range(iqm.num_frames)]
     all_bounds = list(iqm.bounds)

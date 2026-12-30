@@ -1152,6 +1152,10 @@ ncPlayer::PlayGesture(float gestureAnim, float overrideTime)
 }
 
 #ifdef CLIENT
+/* Length of Stun_End (Tools/make_stun_clips.py END_LEN): it plays inside the
+ * lock, so the stun lasts exactly as long as the rules say. */
+#define AG_STUN_END_TIME 1.0f
+
 static float
 AG_WrapAngle180(float a)
 {
@@ -1198,6 +1202,13 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	bool sliding = HasVFlags(VFL_SLIDING);
 	bool crouching = (IsCrouching() && !sliding);
 	bool onWall = (HasVFlags(VFL_STILETTO_WALL) && !onGround);
+	/* Guard Break stun (TF2 control-stun structure): Stun_Begin on the stun's
+	 * first frame, Stun_Loop while it lasts, Stun_End in the last
+	 * AG_STUN_END_TIME of the lock. The lock starts on landing, so an airborne
+	 * break plays nothing until the hero is down. */
+	bool agStunned = (health > 0 && m_stilettoPunishState == STILETTO_PUNISH_GUARDBREAK
+	    && m_stilettoPunishTime > 0.0f);
+	bool agStunEnding = (agStunned && m_stilettoPunishTime <= AG_STUN_END_TIME);
 
 	if (!m_agInit) {
 		m_agBodyYaw = lookYaw;
@@ -1234,6 +1245,10 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	bool psycho = Juliet_IsPsychoMelee(this);
 	if (psycho || (health > 0 && juliet && m_julietDashRecovery > 0)) {
 		m_agBodyYaw = lookYaw;
+		yawDelta = 0;
+	} else if (agStunned) {
+		/* Dazed: feet stay planted and the body ignores the camera. */
+		m_agTurnTimer = 0.0f;
 		yawDelta = 0;
 	} else if (health > 0) {
 		if (faceMove) {
@@ -1338,7 +1353,10 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	bool sprinting = ((IsSprinting() && CanSprint() && horizSpeed > 290.0f) || horizSpeed > 330.0f);
 	float aimPitch = bound(-1.0f, lookPitch / 85.0f, 1.0f);
 	float aimYaw = bound(-1.0f, yawDelta / 85.0f, 1.0f);
-	if (faceMove) {
+	if (agStunned) {
+		aimPitch = 0.0f;
+		aimYaw = 0.0f;
+	} else if (faceMove) {
 		if (horizSpeed > 15.0f || !onGround) {
 			/* Smoothly twist head, torso, and upper-body throw toward camera aim
 			 * without snapping across the +-180 deg seam when running backwards. */
@@ -1367,6 +1385,8 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	animgraph_setparam(skeletonindex, "wall_side", wallSide);
 	animgraph_setparam(skeletonindex, "air_stall", (m_stilettoAirStallTime > 0.0f) ? 1.0f : 0.0f);
 	animgraph_setparam(skeletonindex, "dead", (health <= 0) ? 1.0f : 0.0f);
+	animgraph_setparam(skeletonindex, "stunned", agStunned ? 1.0f : 0.0f);
+	animgraph_setparam(skeletonindex, "stun_ending", agStunEnding ? 1.0f : 0.0f);
 	if (juliet)
 		animgraph_setparam(skeletonindex, "charging", (health > 0 && m_julietCharging) ? 1.0f : 0.0f);
 
@@ -1379,6 +1399,9 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 		}
 		if (health > 0 && health < m_agPrevHealth) {
 			animgraph_trigger(skeletonindex, "pain");
+		}
+		if (agStunned && !m_agPrevStunned) {
+			animgraph_trigger(skeletonindex, "stun");
 		}
 
 		/* Wall jump trigger: Jmp_Move_Left / Jmp_Move_Right away from the wall. */
@@ -1479,6 +1502,7 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	m_agInit = true;
 	m_agPrevHealth = health;
 	m_agPrevOnGround = onGround;
+	m_agPrevStunned = agStunned;
 	m_agPrevVelZ = velocity[2];
 	m_agPrevTop = anim_top;
 	m_agPrevTopTime = anim_top_time;

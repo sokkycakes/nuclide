@@ -102,6 +102,10 @@ animgraph
 	clip c_melee        Attack_Kick_A     oneshot
 	clip c_land         Land_Base_Wait    oneshot
 	clip c_pain         Dam_Stand_Stumble oneshot
+	// --- Guard Break stun (Tools/make_stun_clips.py; TF2-style begin / loop / end) ---
+	clip c_stun_begin  Stun_Begin oneshot
+	clip c_stun_loop   Stun_Loop  loop
+	clip c_stun_end    Stun_End   oneshot
 	clip c_ref_pain     Dam_Stand_Stumble time 0
 
 	// --- 2D directional phase-synced blendspaces ---
@@ -187,10 +191,22 @@ animgraph
 		state wall_vert   c_wall_vert      fade 0.10
 		state wall_hold   c_wall_hold      fade 0.12
 		state death       c_death          fade 0.12
+		state stun_begin  c_stun_begin     fade 0.08
+		state stun_loop   c_stun_loop      fade 0.12
+		state stun_end    c_stun_end       fade 0.15
 
 		// Death & respawn
 		transition *           death       dead > 0.5 fade 0.12
 		transition death       idle        dead < 0.5 fade 0.10
+
+		// Guard Break stun: Stun_End plays in the last second of the lock
+		transition *           stun_begin  trigger stun && dead < 0.5 fade 0.08
+		transition stun_begin  stun_end    stun_ending > 0.5 fade 0.18
+		transition stun_begin  stun_loop   done fade 0.12
+		transition stun_begin  idle        stunned < 0.5 fade 0.20
+		transition stun_loop   stun_end    stun_ending > 0.5 fade 0.15
+		transition stun_loop   idle        stunned < 0.5 fade 0.20
+		transition stun_end    idle        done fade 0.15
 
 		// Slide entry & exit
 		transition idle        slide_start slide > 0.5 && dead < 0.5 fade 0.08
