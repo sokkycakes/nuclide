@@ -22,3 +22,4 @@
 #include weapons/archstiletto.def
 #include weapons/juliet_charge.def
 #include weapons/ex_double_laser.def
+#include weapons/deadlock.def
