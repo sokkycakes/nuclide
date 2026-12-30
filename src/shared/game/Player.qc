@@ -1948,6 +1948,9 @@ ncPlayer::predraw(void)
 
 	ArchBossEyes_Queue(this, renderOrigin,
 		autocvar_pm_thirdPerson == TRUE || !localplayer);
+	if (m_stilettoPunishState == STILETTO_PUNISH_GUARDBREAK)
+		StunStars_Queue(this, renderOrigin,
+			autocvar_pm_thirdPerson == TRUE || !localplayer);
 	JulietChargeFX_Queue(this, this, renderOrigin,
 		false, autocvar_pm_thirdPerson == TRUE || !localplayer);
 
