@@ -175,6 +175,7 @@ var void(int match, entity victim) g_arenaHook_PlayerPain;
 var string(int match, entity pl, int slot) g_arenaHook_SpawnClass;
 var string(int match, int slot) g_arenaHook_SpawnPoint;
 var void(int match) g_arenaHook_MatchReady;
+var int(int match) g_arenaHook_TimeUp;
 
 /* --- public director API (called by the mode progs) --- */
 void Arena_Configure(int match, int teamShape, int promotionPolicy, int roundLimit);
@@ -194,6 +195,9 @@ void Arena_SetSpawnClassHook(string(int, entity, int) spawnClass);
 void Arena_SetSpawnPointHook(string(int, int) spawnPoint);
 /* Called with the finalized roster, before the first countdown starts. */
 void Arena_SetMatchReadyHook(void(int) matchReady);
+/* Called when a LIVE round's timer runs out: return a winning slot (1-based)
+   or -1 for a draw to resolve the round, or 0 to go to sudden death. */
+void Arena_SetTimeUpHook(int(int) timeUp);
 
 /* Inter-round COUNTDOWN (after the match has gone live). Prints count..1
    at `step` seconds per number (e.g. 3 at 0.5s → "3","2","1" over 1.5s).
