@@ -19,13 +19,24 @@ ArchHud_Text(vector pos, string text, float size, vector rgb, float alpha)
 	drawstring(pos, text, [size, size], rgb, alpha, DRAWFLAG_NORMAL);
 }
 
-static vector
-ArchHud_DoomColor(ncPlayer pl)
+/** Doom is drawn in the Groove gauge and countdown face, black with a white
+ * outline (sokky, 2026-12-31). */
+static void
+ArchHud_DoomNumber(vector pos, int count, float size)
 {
-	if (pl.m_doomInfo & ARCHDOOM_PAUSED) {
-		return [0.85, 0.85, 0.9];
+	string text = itos(count);
+	vector cell = [size, size];
+	float edge = max(1.5f, size * 0.05f);
+
+	drawfont = Font_GetID(FONT_GROOVENUMBER);
+	pos[0] -= stringwidth(text, false, cell) * 0.5f;
+	pos[1] -= size * 0.5f;
+	pos[2] = 0;
+	for (float i = 0; i < 16; i++) {
+		float turn = i * (6.2831853f / 16);
+		drawstring(pos + [cos(turn), sin(turn)] * edge, text, cell, [1, 1, 1], 1.0f, DRAWFLAG_NORMAL);
 	}
-	return (ARCHDOOM_COUNT(pl.m_doomInfo) <= 3i) ? [1.0, 0.15, 0.1] : [1.0, 0.55, 0.2];
+	drawstring(pos, text, cell, [0, 0, 0], 1.0f, DRAWFLAG_NORMAL);
 }
 
 /** postdraw: the number over a marked player's head, for everyone. */
@@ -58,10 +69,10 @@ ArchHud_DrawDoom(ncPlayer pl)
 	if (trace_fraction < 1.0) {
 		return;
 	}
-	float size = bound(20, 12000 / dist, 48);
+	float size = bound(28, 16000 / dist, 72);
 	vector pos = project(head);
 	pos[1] -= size * 0.6f;
-	ArchHud_Text(pos, itos(ARCHDOOM_COUNT(pl.m_doomInfo)), size, ArchHud_DoomColor(pl), 1.0f);
+	ArchHud_DoomNumber(pos, ARCHDOOM_COUNT(pl.m_doomInfo), size);
 }
 
 static void
@@ -189,9 +200,7 @@ ArchHud_Draw(ncPlayer pl)
 	ArchHud_DrawCharge(pl, mid);
 	if (pl.m_doomInfo) {
 		vector at = [mid[0], g_hudmins[1] + g_hudres[1] * 0.2f];
-		ArchHud_Text(at, itos(ARCHDOOM_COUNT(pl.m_doomInfo)), 56, ArchHud_DoomColor(pl), 1.0f);
-		ArchHud_Text(at + [0, 40], (pl.m_doomInfo & ARCHDOOM_PAUSED) ? "DOOM PAUSED" : "DOOM: GET CLOSER, STOP SHOOTING",
-			16, [1, 1, 1], 0.9f);
+		ArchHud_DoomNumber(at, ARCHDOOM_COUNT(pl.m_doomInfo), 96);
 	}
 }
 #endif

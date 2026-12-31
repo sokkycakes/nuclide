@@ -153,6 +153,7 @@ CSQC_RendererRestarted(string rstr)
 	/* Fonts */
 	Font_Load("fonts/font16.font", FONT_16);
 	Font_Load("fonts/font20.font", FONT_20);
+	Font_Load("fonts/groove_number.font", FONT_GROOVENUMBER);
 	Font_Load("fonts/gamemessage.font", FONT_GAMEMESSAGE);
 	Font_Load("fonts/console.font", FONT_CON);
 	Font_Load("fonts/centerprint.font", FONT_CENTERPRINT);
