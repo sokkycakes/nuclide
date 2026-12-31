@@ -173,6 +173,8 @@ public:
 	virtual void Physics_InputPreMove(void);
 	virtual void Physics_InputPostMove(void);
 	virtual void Physics_Run(void);
+	/** Our model's head height next to a Deadlock hero's, for camera distances. */
+	nonvirtual float ThirdPersonCameraScale(void);
 	virtual void Physics_InputSprint(void);
 	
 	virtual bool IsFakeSpectator(void);
@@ -221,7 +223,6 @@ public:
 	virtual vector CalculateLean(vector);
 	virtual void UpdateAliveCam(void);
 	nonvirtual vector ThirdPersonCameraOrigin(vector);
-	nonvirtual float ThirdPersonCameraScale(void);
 
 	/** Empty. Updates the bone controller responsible for mouth movement. */
 	virtual void UpdatePlayerJaw(float);

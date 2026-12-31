@@ -30,9 +30,9 @@ typedef enumflags
 string g_specmodes[] = {
 	"Death Cam",
 	"Locked Chase Cam",
-	"Free Chase Cam",
-	"Free Look",
-	"First Person",
+	"Chase Cam",
+	"Free Cam",
+	"Player View",
 	"Free Overview",
 	"Chase Overview"
 };
@@ -44,9 +44,33 @@ enumflags
 	SPECFLAG_TARGET_RELEASED,
 };
 
-/* client scroll-wheel impulses relayed through input_impulse (see entry.qc) */
+/* client impulses relayed through input_impulse (see entry.qc) */
 #define IMPULSE_SPEC_NEXT	210
 #define IMPULSE_SPEC_PREV	211
+#define IMPULSE_SPEC_PLAYERVIEW	212	/* zoomed all the way in */
+#define IMPULSE_SPEC_CHASE	213	/* zoomed out of the player view */
+/* toggle the free camera; the chase zoom step (0-5) is added on top so the
+ * free camera starts where the chase camera was */
+#define IMPULSE_SPEC_FREE	214
+
+#define SPEC_KEY_FREECAM	99	/* C, Deadlock's default */
+
+/* Deadlock's observer camera, see docs/spectator-camera.md. The distances are
+ * for a Deadlock-sized hero and get scaled by ncPlayer::ThirdPersonCameraScale. */
+#define SPEC_DOLLY_STEPS	5		/* zoom steps past the player view */
+#define SPEC_CHASE_DIST_MIN	80		/* distance at step 1 */
+#define SPEC_CHASE_DIST_MAX	330		/* distance at the last step */
+#define SPEC_CHASE_PIVOT_MIN	0.75	/* of the pivot height, at step 1 */
+#define SPEC_CHASE_NEARBACK	10		/* the wall trace starts here */
+#define SPEC_EASE_ACCEL		20		/* zoom and player view blend */
+#define SPEC_FREE_SPEED		600
+#define SPEC_FREE_ACCEL		5
+#define SPEC_FREE_FRICTION	4
+
+/** Distance behind the pivot at a (fractional) zoom step, for a Deadlock-sized hero. */
+float Spectator_ChaseDistance(float dollyStep);
+/** Moves a spectator's free camera by one input frame. */
+void Spectator_FreeMove(entity spectator);
 
 /** True when target is an alive in-game ncPlayer (not an observer or round-spectator). */
 bool Spectator_TargetIsPlayablePlayer(entity target);
@@ -90,6 +114,8 @@ public:
 	virtual void InputMode(void);
 	/** Call to cycle spectating mode backward. */
 	virtual void InputModePrevious(void);
+	/** Call to switch between the free camera and following a player. */
+	virtual void InputToggleFree(float dollyStep);
 	/** Call to forcefully un-spectate a thing. */
 	nonvirtual void Unspectate(void);
 	virtual void OnRemoveEntity(void);
@@ -127,6 +153,7 @@ private:
 	float m_flDeathCam;
 	float m_flLastSpecTargetChange;
 	vector spec_org;
+	float m_spectatingLast;	/* who we followed before the free camera */
 	int sequence;
 };
 

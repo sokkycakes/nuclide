@@ -234,6 +234,30 @@ ncPlayer::CanPickupEntity(ncEntity toPickUp, float massLimit, float sizeLimit)
 	return (true);
 }
 
+/* Head bone height of the stock player models, for defs without a
+ * camera_head_height. */
+#define THIRDPERSON_STOCK_HEADHEIGHT 61
+
+var float autocvar_pm_thirdPersonHeadHeight = 88;
+
+/* The camera distances are for a Deadlock-sized hero. Shrink or grow the rig
+ * with our model, so every hero fills about the same part of the screen. */
+float
+ncPlayer::ThirdPersonCameraScale(void)
+{
+	float headHeight = 0;
+
+	if (autocvar_pm_thirdPersonHeadHeight <= 0)
+		return 1;
+	if (STRING_SET(declclass))
+		headHeight = GetDefFloat("camera_head_height");
+	if (headHeight <= 0)
+		headHeight = THIRDPERSON_STOCK_HEADHEIGHT;
+	if (scale > 0)
+		headHeight *= scale;
+	return headHeight / autocvar_pm_thirdPersonHeadHeight;
+}
+
 void
 ncPlayer::SharedInputFrame(void)
 {
@@ -2396,33 +2420,25 @@ ncPlayer::CalculateLean(vector viewAngle)
 	return output * trace_fraction + (shift * -1.0) + [0, 0, heightChange];
 }
 
+/* Moves a value toward its goal so that it decelerates into it; 0 = snap */
+float
+Camera_DecelEase(float value, float goal, float accel)
+{
+	float remain, left;
+
+	if (accel <= 0)
+		return goal;
+
+	remain = max(0, sqrt(fabs(goal - value) / accel) - clframetime);
+	left = accel * remain * remain;
+	return (goal > value) ? goal - left : goal + left;
+}
+
 /* Cosine ease between two camera poses, 0..1 */
 static float
 ThirdPerson_PoseEase(float t)
 {
 	return 0.5 * (1 - cos(t * M_PI));
-}
-
-/* Head bone height of the stock player models, for defs without a
- * camera_head_height. */
-#define THIRDPERSON_STOCK_HEADHEIGHT 61
-
-/* The camera distances are for a Deadlock-sized hero. Shrink or grow the rig
- * with our model, so every hero fills about the same part of the screen. */
-float
-ncPlayer::ThirdPersonCameraScale(void)
-{
-	float headHeight = 0;
-
-	if (autocvar_pm_thirdPersonHeadHeight <= 0)
-		return 1;
-	if (STRING_SET(declclass))
-		headHeight = GetDefFloat("camera_head_height");
-	if (headHeight <= 0)
-		headHeight = THIRDPERSON_STOCK_HEADHEIGHT;
-	if (scale > 0)
-		headHeight *= scale;
-	return headHeight / autocvar_pm_thirdPersonHeadHeight;
 }
 
 /* Over-the-shoulder camera with Deadlock's rig (docs/thirdperson-camera.md).
@@ -2437,8 +2453,6 @@ ncPlayer::ThirdPersonCameraOrigin(vector camAngles)
 	vector upv = anglesToUp(camAngles);
 	vector box = [autocvar_pm_thirdPersonRadius, autocvar_pm_thirdPersonRadius, autocvar_pm_thirdPersonRadius];
 	float pitch = camAngles[0];
-	float crouchGoal = HasVFlags(VFL_CROUCHING) ? 1 : 0;
-	float accel = autocvar_pm_thirdPersonCrouchAccel;
 	float rig = ThirdPersonCameraScale();
 	float dist, full, frac;
 	vector pivot, near, want;
@@ -2450,15 +2464,8 @@ ncPlayer::ThirdPersonCameraOrigin(vector camAngles)
 		pitch += 360;
 	pitch = bound(-90, pitch, 90);
 
-	/* standing to crouching pivot: decelerate into the goal */
-	if (accel <= 0) {
-		pSeat->m_flThirdPersonCrouch = crouchGoal;
-	} else {
-		float remain = sqrt(fabs(crouchGoal - pSeat->m_flThirdPersonCrouch) / accel);
-		remain = max(0, remain - clframetime);
-		frac = accel * remain * remain;
-		pSeat->m_flThirdPersonCrouch = (crouchGoal > pSeat->m_flThirdPersonCrouch) ? crouchGoal - frac : crouchGoal + frac;
-	}
+	pSeat->m_flThirdPersonCrouch = Camera_DecelEase(pSeat->m_flThirdPersonCrouch,
+	    HasVFlags(VFL_CROUCHING) ? 1 : 0, autocvar_pm_thirdPersonCrouchAccel);
 
 	dist = (pitch > 0) ? autocvar_pm_thirdPersonDistDown : autocvar_pm_thirdPersonDistUp;
 	dist = autocvar_pm_thirdPersonDist + (dist - autocvar_pm_thirdPersonDist) * ThirdPerson_PoseEase(fabs(pitch) / 90);
