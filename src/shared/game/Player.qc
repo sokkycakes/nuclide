@@ -3670,6 +3670,18 @@ ncPlayer::MakeTempSpectator(void)
 	m_itemList = __NULL__;
 	HeroActions_Reset(this);
 
+	/* Dying mid-air in a tool punish or Guard Break left its forced fall
+	 * running, and a spectator never lands to end it. */
+#ifdef SERVER
+	Stiletto_Combat_Respawn(this);
+#endif
+	Stiletto_WallMoves_Clear(this);
+	m_archSlam = ARCH_SLAM_NONE;
+	m_stilettoAirStallTime = 0.0f;
+	m_stilettoDashAddVel = g_vec_null;
+	m_pmoveHookVelocity = g_vec_null;
+	velocity = g_vec_null;
+
 	effects = 0;
 	alpha = 0.0f;
 	scale = 1.0f;
