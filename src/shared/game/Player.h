@@ -579,6 +579,10 @@ private:
 	float m_agPrevMeleeHolster;
 	float m_agPrevAirDodge;
 	float m_agPrevAirStall;
+	/* fullBodyGestures over an animgraph (ArchStiletto's axe swings) */
+	float m_agGestureWeight;
+	float m_agGestureFrame;
+	float m_agGestureTime;
 #endif
 
 	virtual void Event_DrawWeapon(void);

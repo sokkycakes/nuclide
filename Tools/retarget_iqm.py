@@ -574,6 +574,40 @@ PROFILES['collier'] = {
     ],
 }
 
+# ArchStiletto: MHP3 hunter (mhp3_hunter.iqm, 36 joints, Monster Hunter rig).
+# Both binds face +X. Only the torso, head and legs follow the Clazy clip:
+# the arms and the Switch Axe (parented to AL-03) keep the native
+# weapon_02_001 two-handed grip relative to the chest, so both hands stay on
+# the axe in every retargeted clip (sokky 2026-12-30).
+# The bind stands with its soles at -87.1 while gameplay feet sit at -36, so
+# the pelvis is raised 51.1 in world space. Leg scale is thigh-to-sole
+# (42.1) over Clazy's thigh height (38.8), not COG height.
+PROFILES['mhp3'] = {
+    'src_pelvis': 'pelvis',
+    'dst_pelvis': 'COG',
+    'src_foot_z': 0.0,
+    'dst_foot_z': -87.1,
+    'hip_scale': 42.1 / 38.8,
+    'pelvis_offset': (0.0, 0.0, 51.1),
+    'rest_anim': 'weapon_02_001',
+    'rest_frame': 0,
+    'keep_bind': ['Bone.255', 'Armature', 'NULL', 'WST-00'],
+    'verify_bones': ('HD-00', 'AR-03', 'LL-02', 'LR-02'),
+    'bone_map': [
+        ('pelvis',   'COG',   None),
+        ('spine_01', 'BD-00', None),
+        ('spine_03', 'BD-01', None),
+        ('neck_01',  'NK-00', None),
+        ('head',     'HD-00', None),
+        ('thigh_l',  'LL-00', ('calf_l', 'LL-01', (1.0, 0.0, 0.0))),
+        ('thigh_r',  'LR-00', ('calf_r', 'LR-01', (1.0, 0.0, 0.0))),
+        ('calf_l',   'LL-01', ('foot_l', 'LL-02', (1.0, 0.0, 0.0))),
+        ('calf_r',   'LR-01', ('foot_r', 'LR-02', (1.0, 0.0, 0.0))),
+        ('foot_l',   'LL-02', 'parent'),
+        ('foot_r',   'LR-02', 'parent'),
+    ],
+}
+
 DEFAULT_VAGRANT_CLIPS = [
     # Throw / Combat / Ready
     'WpAttack_Hand_1R',
@@ -629,7 +663,7 @@ def build_retarget_tables(src_iqm, dst_iqm, profile):
 
     src_hip_h = src_bind_wp[src_pelvis_i][2] - profile['src_foot_z']
     dst_hip_h = dst_bind_wp[dst_pelvis_i][2] - profile['dst_foot_z']
-    hip_scale = dst_hip_h / src_hip_h
+    hip_scale = profile.get('hip_scale') or dst_hip_h / src_hip_h
 
     # For each mapped bone, compute Q_src_ref = R_align * Q_src_bind, and
     # precompute Q_conv = inv(Q_src_ref) * Q_dst_bind? No:
@@ -694,6 +728,7 @@ def build_retarget_tables(src_iqm, dst_iqm, profile):
         'src_pelvis_bind_wp': src_bind_wp[src_pelvis_i],
         'dst_bind_local': dst_iqm.bind_local(),
         'hip_scale': hip_scale,
+        'pelvis_offset': tuple(profile.get('pelvis_offset', (0.0, 0.0, 0.0))),
         'contacts': damus_contacts(dst_iqm) if profile is PROFILES['damus'] else None,
         'layer_hip': dst_bind_wq[dst_pelvis_i] if profile is PROFILES['damus'] else None,
         'mappings': mappings,
@@ -836,7 +871,7 @@ def retarget_clip(src_iqm, dst_iqm, tables, clip_name, existing_ref_quats):
 
         # Compute pelvis translation delta in world space, scaled to target height
         d_world = vsub(src_wp[src_pelvis_i], src_pelvis_bind_wp)
-        d_scaled = vscale(d_world, hip_scale)
+        d_scaled = vadd(vscale(d_world, hip_scale), tables['pelvis_offset'])
         # Convert world delta into dst pelvis parent's local frame
         d_local = qrot(pelvis_parent_wq_inv, d_scaled)
         d_local = (

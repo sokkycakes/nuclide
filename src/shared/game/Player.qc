@@ -1471,6 +1471,9 @@ ncPlayer::UpdateDeadlockMoveFX(void)
 	}
 }
 
+#define AG_GESTURE_FADEIN 0.06f
+#define AG_GESTURE_FADEOUT 0.18f
+
 void
 ncPlayer::UpdatePlayerAnimGraph(float dt)
 {
@@ -1548,7 +1551,12 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	bool juliet = GetDefString("hero_tool") == "juliet";
 	bool strike = Juliet_IsCannonStrike(this);
 	bool psycho = Juliet_IsPsychoMelee(this);
-	if (psycho || (health > 0 && juliet && m_julietDashRecovery > 0)) {
+	/* Full-body gestures drawn over the graph (below) face the aim, as the
+	 * server's weapon-socket traces do. */
+	bool bodyGesture = (health > 0 && !HasVFlags(VFL_INCAPACITATED)
+	    && GetDefBool("fullBodyGestures")
+	    && anim_top_delay > 0.0f && anim_top != ACTIVITY_NOTFOUND);
+	if (psycho || bodyGesture || (health > 0 && juliet && m_julietDashRecovery > 0)) {
 		m_agBodyYaw = lookYaw;
 		yawDelta = 0;
 	} else if (agStunned) {
@@ -1825,6 +1833,30 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 		frame = psycho ? anim_top : anim_bottom;
 		frame1time = psycho ? MeleeGestureTime(anim_top, anim_top_time) : anim_bottom_time;
 		skel_build(skeletonindex, this, modelindex, 0, 0, 0, 1);
+		return;
+	}
+
+	/* fullBodyGestures heroes with a graph (ArchStiletto): the attack clip is
+	 * sampled on the networked attack clock, exactly as without a graph, so
+	 * the drawn axe matches the server's socket sweeps. It fades in over
+	 * AG_GESTURE_FADEIN and its last pose fades back into the graph over
+	 * AG_GESTURE_FADEOUT instead of snapping. */
+	if (bodyGesture) {
+		m_agGestureFrame = anim_top;
+		m_agGestureTime = MeleeGestureTime(anim_top, anim_top_time);
+		m_agGestureWeight = min(1.0f, m_agGestureWeight + dt / AG_GESTURE_FADEIN);
+	} else if (m_agGestureWeight > 0.0f) {
+		m_agGestureWeight = (health > 0)
+		    ? max(0.0f, m_agGestureWeight - dt / AG_GESTURE_FADEOUT) : 0.0f;
+	}
+	if (m_agGestureWeight > 0.0f) {
+		float w = m_agGestureWeight;
+		w = w * w * (3.0f - 2.0f * w);
+		frame = m_agGestureFrame;
+		frame1time = m_agGestureTime;
+		skel_build(skeletonindex, this, modelindex, 1.0f - w, 0, 0, w);
+		frame = anim_bottom;
+		frame1time = anim_bottom_time;
 	}
 }
 
@@ -1832,7 +1864,7 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 
 var float autocvar_cg_archMeleeHitbox = 1;
 
-/* Draw the same axis-aligned swept hulls used by the server's pommel trace.
+/* Draw the same axis-aligned swept hulls used by the server's ALT melee trace.
  * The two socket poses bracket the latest 120 Hz damage sample. */
 void
 ArchMelee_DrawHitbox(ncPlayer pl, vector drawOrigin)
@@ -1866,6 +1898,16 @@ ArchMelee_DrawHitbox(ncPlayer pl, vector drawOrigin)
 		pose.frame1time = elapsed * (pl.MeleeGestureSpeed(anim) / clock);
 		skel_build(pose.skeletonindex, pose, pose.modelindex, 0, 0, 0, 1);
 		vector a = gettaginfo(pose, tagA), b = gettaginfo(pose, tagB);
+		float bladeLength = stof(EntityDef_GetKeyValue(attack, "melee_sweep_length"));
+		if (bladeLength > 0) {
+			float tipOffset = stof(EntityDef_GetKeyValue(attack, "melee_sweep_tip_offset"));
+			vector dir = normalize(prevB - prevA);
+			prevA = prevB + dir * tipOffset;
+			prevB = prevA + dir * bladeLength;
+			dir = normalize(b - a);
+			a = b + dir * tipOffset;
+			b = a + dir * bladeLength;
+		}
 		float steps = max(1, ceil(vlen(b-a) / radius));
 		vector extent = [1,1,1] * radius;
 		for (float i = 0; i <= steps; i++) {
@@ -2151,7 +2193,10 @@ ncPlayer::predraw(void)
 		}
 	}
 
-	ArchMelee_DrawHitbox(this, renderOrigin);
+	/* The claw's hull starts at the hand, so it would fill your own
+	 * first-person view. */
+	if (entnum != player_localentnum || autocvar_pm_thirdPerson == TRUE)
+		ArchMelee_DrawHitbox(this, renderOrigin);
 
 	/* looping idle noise */
 	if (sndindex_idle != 0) {

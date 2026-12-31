@@ -5,7 +5,7 @@
 // freeze. Archstiletto mode uses the internal hero_archstiletto_boss child def
 // for 100 HP and double airborne damage; this roster pick stays at 6 HP.
 //
-// Primary uses weapon_11_015; ALT melee uses weapon_11_018. The first-person
+// Primary uses weapon_11_015; ALT melee uses Arch_Claw. The first-person
 // skullaxe viewmodel follows the same attack clock with a slash and handle jab.
 // Third-person: custom MHP3 hunter with the displayed Switch Axe.
 entityDef hero_archstiletto
@@ -20,10 +20,13 @@ entityDef hero_archstiletto
 	"anim_blend_locomotion"	"0.26"
 	"anim_blend_attack"		"0.14"
 	"anim_blend_recovery"	"0.24"
-	/* Scale and foot placement are baked into the IQM. Locomotion clips are
-	   exported: 0 = weapon_02_001 (idle), 1 = weapon_02_004 (run).
-	   Walking shares the run clip. Leave unsupported actions inherited;
-	   aliasing jump/crouch to idle/run would make those loops one-shots. */
+	/* Bulwark drives him with models/player/mhp3_hunter.animgraph (Clazy base
+	   clips retargeted by Tools/build_archstiletto_iqm.sh, arms locked to the
+	   axe grip, Arch_Twirl air stall). The axe swings stay full-body on the
+	   server's attack clock (fullBodyGestures), drawn over the graph.
+	   Fallback bindings for engines without animgraph (FTE): scale and foot
+	   placement are baked into the IQM. 0 = weapon_02_001 (idle),
+	   1 = weapon_02_004 (run). Walking shares the run clip. */
 	"act_idle"				"0"
 	"act_walk"				"1"
 	"act_run"				"1"

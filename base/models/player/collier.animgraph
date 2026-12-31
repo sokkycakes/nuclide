@@ -34,7 +34,7 @@ animgraph
 	clip c_crouch_aim   crouch_aim_onehanded   loop
 	clip c_attack       ref_shoot_onehanded    oneshot
 	clip c_reload       ref_reload_onehanded   oneshot
-	clip c_melee        ref_shoot_knife        oneshot
+	clip c_melee        Collier_Claw           oneshot
 
 	// --- Retargeted Clazy base clips: turn-in-place ---
 	clip c_turn_l       Mvm_Walk_Front_L       oneshot
@@ -245,7 +245,7 @@ animgraph
 		on attack         c_attack  mask upper fadein 0.03 fadeout 0.12 rate 1.0
 		on reload         c_reload  mask upper fadein 0.08 fadeout 0.15 rate 1.45
 		on draw           c_aim     mask upper fadein 0.06 fadeout 0.12 rate 1.0
-		on melee          c_melee   mask upper fadein 0.05 fadeout 0.14 rate 1.95
+		on melee          c_melee   mask upper fadein 0.05 fadeout 0.14 rate 1.0
 		on wall_jump_l    c_wj_l    end 0.65   fadein 0.04 fadeout 0.16 rate 1.15
 		on wall_jump_r    c_wj_r    end 0.65   fadein 0.04 fadeout 0.16 rate 1.15
 		on air_stall_l    c_stall_l end 0.62   fadein 0.05 fadeout 0.18 rate 1.10
