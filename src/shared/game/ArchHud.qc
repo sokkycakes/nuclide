@@ -351,7 +351,9 @@ ArchHud_Draw(ncPlayer pl)
 	vector mid = g_hudmins + g_hudres * 0.5f;
 
 	if (pl.m_archMove == ARCHMOVE_HOLD || pl.m_archMove == ARCHMOVE_GRABBED) {
-		ArchHud_DrawGame(pl, mid);
+		if (!(pl.m_grabInfo & GRABINFO_CHOKE)) {
+			ArchHud_DrawGame(pl, mid);
+		}
 		return;
 	}
 	ArchHud_DrawCharge(pl, mid);

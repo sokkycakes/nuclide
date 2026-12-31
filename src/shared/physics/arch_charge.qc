@@ -775,8 +775,15 @@ ArchGrab_ValidPrey(ncPlayer pl, entity hit)
 static void
 ArchGrab_Carry(ncPlayer arch, ncPlayer prey)
 {
-	vector pos = arch.origin + anglesToForward([0, arch.m_archMoveYaw, 0]) * ARCHGRAB_HOLD_FORWARD;
+	vector dir = anglesToForward([0, arch.m_archMoveYaw, 0]);
+	vector pos = arch.origin + dir * ARCHGRAB_HOLD_FORWARD;
 	pos[2] += ARCHGRAB_HOLD_UP;
+	if (arch.m_grabInfo & GRABINFO_SLAM) {
+		/* down with his arm, never into the floor */
+		float down = 1.0f - bound(0.0f, (arch.m_grabBeatEnd - time) / ARCHGRAB_SLAM, 1.0f);
+		pos[2] -= ARCHGRAB_HOLD_UP * down * down;
+		pos += dir * ARCHGRAB_SLAM_FORWARD * down;
+	}
 	prey.solid = SOLID_NOT;
 	setorigin(prey, pos);
 	prey.velocity = g_vec_null;
@@ -843,28 +850,10 @@ static void
 ArchGrab_Begin(ncPlayer arch, ncPlayer prey)
 {
 	int stacks = userinfo.GetInteger(arch, ARCHGRAB_STACKKEY);
-	bool doomed = (prey.m_doomInfo != 0i);
+	/* Doom, or death if they already carry it, comes with the slam */
+	bool choke = (prey.m_doomInfo != 0i || stacks < ARCHGRAB_GAME_STACKS);
 	ArchGrab_AddStack(arch);
 
-	if (doomed || stacks < ARCHGRAB_GAME_STACKS) {
-		vector dir = anglesToForward([0, arch.m_archMoveYaw, 0]);
-		ArchCharge_SetMove(arch, ARCHMOVE_NONE);
-		arch.velocity = g_vec_null;
-		arch.m_timeUntilNextAttack = max(arch.m_timeUntilNextAttack, ARCHDOOM_RECOVER);
-		ArchCharge_Gesture(arch, "Arch_GrabFinish");
-		if (doomed) {
-			ArchDoom_Clear(prey);
-			ArchGrab_Kill(arch, prey, dir);
-			return;
-		}
-		ArchGrab_Interrupt(prey);
-		ArchDoom_Place(arch, prey);
-		prey.velocity = dir * ARCHDOOM_PUSH + [0, 0, 160];
-		prey.RemoveFlags(FL_ONGROUND);
-		prey.SendFlags |= PLAYER_VELOCITY | PLAYER_FLAGS;
-		arch.StartSoundDef("Player.ArchGrab", CHAN_AUTO, true);
-		return;
-	}
 	/* the sudden death rules leave both alone while this is set */
 	userinfo.SetString(arch, ARCHGRAB_BUSYKEY, "1");
 	userinfo.SetString(prey, ARCHGRAB_BUSYKEY, "1");
@@ -874,13 +863,18 @@ ArchGrab_Begin(ncPlayer arch, ncPlayer prey)
 
 	ArchCharge_SetMove(arch, ARCHMOVE_HOLD);
 	ArchCharge_SetMove(prey, ARCHMOVE_GRABBED);
+	prey.m_archMoveYaw = anglemod(arch.m_archMoveYaw + 180.0f);
 	arch.velocity = g_vec_null;
 	arch.m_archPartner = prey;
 	prey.m_archPartner = arch;
 	ArchCharge_Gesture(arch, "Arch_GrabHold");
+	if (choke) {
+		ArchGrab_SetInfo(arch, prey, stacks | GRABINFO_CHOKE, ARCHGRAB_CHOKE);
+	} else {
+		ArchGrab_SetInfo(arch, prey, stacks | (ArchGrab_RollMask(stacks, 0) << 9i),
+		    ARCHGRAB_LEAD + ArchGrab_BeatTime(stacks));
+	}
 	ArchGrab_Carry(arch, prey);
-	ArchGrab_SetInfo(arch, prey, stacks | (ArchGrab_RollMask(stacks, 0) << 9i),
-	    ARCHGRAB_LEAD + ArchGrab_BeatTime(stacks));
 	arch.StartSoundDef("Player.ArchGrab", CHAN_AUTO, true);
 	if (autocvar_arch_charge_debug) {
 		print(sprintf("[arch_grab] player=%d holds %d, stack %i\n", num_for_edict(arch), num_for_edict(prey), stacks));
@@ -1006,6 +1000,41 @@ ArchGrab_FinalPick(ncPlayer pl)
 	return pl.m_grabPick;
 }
 
+/* The hold without a mini game: his arm comes down, then the result. */
+static void
+ArchGrab_Choke(ncPlayer arch, ncPlayer prey)
+{
+	float left = arch.m_grabBeatEnd - time;
+
+	if (left <= ARCHGRAB_SLAM && !(arch.m_grabInfo & GRABINFO_SLAM)) {
+		arch.m_grabInfo |= GRABINFO_SLAM;
+		prey.m_grabInfo |= GRABINFO_SLAM;
+		arch.SendFlags |= PLAYER_HERO_ACTIONS;
+		prey.SendFlags |= PLAYER_HERO_ACTIONS;
+		ArchCharge_Gesture(arch, "Arch_GrabFinish");
+	}
+	if (left > 0.0f) {
+		return;
+	}
+
+	vector dir = anglesToForward([0, arch.m_archMoveYaw, 0]);
+	/* letting go stops his gesture; this one still has its follow-through */
+	float follow = arch.anim_top_delay;
+	ArchGrab_Release(arch);
+	arch.anim_top_delay = follow;
+	arch.m_timeUntilNextAttack = max(arch.m_timeUntilNextAttack, ARCHDOOM_RECOVER);
+	if (prey.m_doomInfo) {
+		ArchDoom_Clear(prey);
+		ArchGrab_Kill(arch, prey, dir);
+		return;
+	}
+	ArchDoom_Place(arch, prey);
+	prey.velocity = dir * ARCHDOOM_PUSH + [0, 0, 160];
+	prey.RemoveFlags(FL_ONGROUND);
+	prey.SendFlags |= PLAYER_VELOCITY | PLAYER_FLAGS;
+	prey.StartSoundDef("Player.ArchPiledrive", CHAN_AUTO, true);
+}
+
 /* Beats run on server time. Either player's commands may turn the page, so a
  * silent connection on one side cannot hold the other forever. */
 void
@@ -1022,6 +1051,10 @@ ArchGrab_Tick(entity archEnt, entity callerEnt)
 		return;
 	}
 	ArchGrab_Carry(arch, prey);
+	if (arch.m_grabInfo & GRABINFO_CHOKE) {
+		ArchGrab_Choke(arch, prey);
+		return;
+	}
 	if (arch.anim_top_delay <= input_timelength && caller == arch) {
 		ArchCharge_Gesture(arch, "Arch_GrabHold");
 	}

@@ -1546,6 +1546,13 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	vector lookAng = (entnum == player_localentnum) ? view_angles : v_angle;
 	float lookPitch = AG_WrapAngle180(lookAng[0]);
 	float lookYaw = lookAng[1];
+	/* In a grab both bodies face each other; only the camera is free. */
+	if (health > 0 && (m_archMove == ARCHMOVE_GRAB || m_archMove == ARCHMOVE_HOLD || m_archMove == ARCHMOVE_GRABBED)) {
+		lookYaw = AG_WrapAngle180(m_archMoveYaw);
+		if (m_archMove == ARCHMOVE_GRABBED) {
+			m_agBodyYaw = lookYaw;
+		}
+	}
 
 	vector velH = [velocity[0], velocity[1], 0.0f];
 	float horizSpeed = vlen(velH);

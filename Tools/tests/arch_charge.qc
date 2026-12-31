@@ -115,6 +115,11 @@ void AC_GrabNow(void) {
     ArchCharge_ToolPress(acArch);
     AC_Step(acArch, 0i, 0.02);
 }
+/* the rest of a grab without the mini game */
+void AC_Slam(void) {
+    acArch.m_grabBeatEnd = time;
+    ArchGrab_Tick(acArch, acArch);
+}
 int AC_Stacks(void) { return userinfo.GetInteger(acArch, ARCHGRAB_STACKKEY); }
 
 void AC_Tiers(void) {
@@ -250,7 +255,14 @@ void AC_Flurry(void) {
 void AC_Doom(void) {
     /* first grab: Doom */
     ACPair(50); AC_GrabNow();
-    AC(ARCHDOOM_COUNT(acFoe.m_doomInfo) == 10i && acFoe.health == 100, "the first grab dooms at 10");
+    AC(acArch.m_archMove == ARCHMOVE_HOLD && acFoe.m_archMove == ARCHMOVE_GRABBED && acFoe.m_doomInfo == 0i,
+        "the first grab holds them before anything else");
+    AC((acFoe.m_nuclideFlags & VFL_FROZEN) && acFoe.origin[2] > acArch.origin[2] + 8, "lifted and frozen");
+    acArch.m_grabBeatEnd = time + ARCHGRAB_SLAM * 0.25; ArchGrab_Tick(acArch, acArch); ArchGrab_Tick(acArch, acArch);
+    AC(acFoe.origin[2] < acArch.origin[2] + ARCHGRAB_HOLD_UP * 0.5 && acFoe.origin[2] >= acArch.origin[2] && acFoe.m_doomInfo == 0i, "then slams them down");
+    AC_Slam();
+    AC(acFoe.m_archMove == ARCHMOVE_NONE && !(acFoe.m_nuclideFlags & VFL_FROZEN) && acFoe.solid != SOLID_NOT, "and lets go");
+    AC(ARCHDOOM_COUNT(acFoe.m_doomInfo) == 10i && acFoe.health == 100, "the slam dooms at 10");
     AC(AC_Stacks() == 1i && acArch.m_archMove == ARCHMOVE_NONE, "adds a stack, no mini game");
     AC_Step(acFoe, 0i, 0.02);
     acFoe.Event_FireWeapon();
@@ -271,7 +283,7 @@ void AC_Doom(void) {
     AC(acFoe.m_doomInfo == 0i, "a Guard Break removes Doom");
 
     /* runs out */
-    ACPair(50); AC_GrabNow();
+    ACPair(50); AC_GrabNow(); AC_Slam();
     setorigin(acFoe, acArch.origin + '2500 0 0');
     AC_Hold(acFoe, 0i, 8);
     AC(acFoe.health == 100 && ARCHDOOM_COUNT(acFoe.m_doomInfo) == 2i,
@@ -280,7 +292,9 @@ void AC_Doom(void) {
     AC(acFoe.health <= 0, "zero kills");
 
     /* again while doomed */
-    ACPair(50); AC_GrabNow(); setorigin(acFoe, acArch.origin + '50 0 0'); AC_GrabNow();
+    ACPair(50); AC_GrabNow(); AC_Slam(); setorigin(acFoe, acArch.origin + '50 0 0'); AC_GrabNow();
+    AC(acFoe.health > 0 && acFoe.m_archMove == ARCHMOVE_GRABBED, "a second grab holds them too");
+    AC_Slam();
     AC(acFoe.health <= 0, sprintf("a second grab while doomed kills (%g)", acFoe.health));
 }
 

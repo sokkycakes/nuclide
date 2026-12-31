@@ -321,9 +321,12 @@ void Stiletto_PredReplayCheck(entity pl);
 #define ARCHGRAB_WHIFF		0.5f
 #define ARCHGRAB_SPEED		700.0f
 #define ARCHGRAB_GUARD_WINDOW	1.2f	/* after a blocked hit */
-#define ARCHGRAB_HOLD_FORWARD	44.0f
-#define ARCHGRAB_HOLD_UP	14.0f
+#define ARCHGRAB_HOLD_FORWARD	34.0f	/* their neck in his hand (Arch_GrabHold) */
+#define ARCHGRAB_HOLD_UP	23.0f
+#define ARCHGRAB_SLAM_FORWARD	8.0f	/* his arm straightens on the way down */
 #define ARCHGRAB_LEAD		0.7f	/* to read the screen before beat one */
+#define ARCHGRAB_CHOKE		0.85f	/* a grab without the mini game: caught, lifted, slammed */
+#define ARCHGRAB_SLAM		0.22f	/* the last part of it */
 #define ARCHGRAB_ESCAPE_PUSH	320.0f
 #define ARCHGRAB_ESCAPE_SAFE	0.6f
 #define ARCHGRAB_MAX_STACKS	5
@@ -351,6 +354,8 @@ float ArchDoom_Rate(float dist);
 #define GRABINFO_MASK(x)	(((x) >> 9i) & 15i)
 #define GRABINFO_LASTARCH(x)	(((x) >> 13i) & 7i)
 #define GRABINFO_LASTPREY(x)	(((x) >> 16i) & 7i)
+#define GRABINFO_CHOKE		(1i << 19i)	/* held without the mini game */
+#define GRABINFO_SLAM		(1i << 20i)	/* and on the way down */
 
 int ArchCharge_FilterPrimary(entity pl, int buttons, bool canFire);
 bool ArchCharge_ToolPress(entity pl);

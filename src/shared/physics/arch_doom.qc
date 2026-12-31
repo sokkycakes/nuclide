@@ -1,8 +1,8 @@
 /*
  * ArchStiletto's Doom Counter (sokky, 2026-12-31).
  *
- * With fewer than three grab stacks, his command grab marks the victim
- * instead of starting the mini game. The counter starts at 10 and everyone
+ * With fewer than three grab stacks, his command grab lifts the victim,
+ * slams them down and marks them instead of starting the mini game. The counter starts at 10 and everyone
  * sees it over the victim's head. It drops for every shot the victim fires
  * and runs down while they are away from him, faster the farther they are.
  * Close to him the clock is paused and shots cost nothing. Landing a hit on
