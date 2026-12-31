@@ -181,7 +181,6 @@ var float autocvar_pm_thirdPersonPivotCrouch = 63;
 var float autocvar_pm_thirdPersonCrouchAccel = 80;
 var float autocvar_pm_thirdPersonNearBack = 15;
 var float autocvar_pm_thirdPersonNearSide = 19;
-var float autocvar_pm_thirdPersonHeadHeight = 88;
 var float autocvar_pm_thirdPersonRadius = 8;
 var float autocvar_pm_thirdPersonReturnSpeed = 300;
 var int autocvar_pm_thirdPersonAimConverge = TRUE;
@@ -384,6 +383,14 @@ struct
 	/* third-person camera smoothing (Player.qc ThirdPersonCameraOrigin) */
 	float m_flThirdPersonCrouch;
 	float m_flThirdPersonOut;
+
+	/* spectator chase camera (View.qc Spectator_UpdateChaseCam) */
+	int m_iSpecDolly;		/* zoom step, 0 = the player's own view */
+	float m_flSpecDolly;		/* the same, eased */
+	float m_flSpecChase;		/* 0 = player's own view, 1 = chase camera */
+	float m_flSpecDollyInput;	/* when the wheel last moved */
+	float m_flSpecLastMode;
+	float m_flSpecLastTarget;
 	
 	/* camera fields */
 	vector m_vecCameraOrigin;
@@ -456,7 +463,7 @@ struct
 
 	bool m_bInterfaceFocused;
 	bool m_bSpecInput;
-	int m_iSpecWheelPending;	/* 1=next target, -1=prev, set by scroll wheel */
+	float m_flSpecImpulse;	/* camera impulse for the next input frame */
 
 	int m_iLeanDir;
 	float m_flLeaning;

@@ -133,13 +133,15 @@ Spectator_HintKey(string cmd, bool pad)
 }
 
 /** The hint line, following the device the player used last (in_lastdevice:
- * an engine without it reads 0, keyboard and mouse). */
+ * an engine without it reads 0, keyboard and mouse). The zoom and free camera
+ * keys are fixed, see CSQC_InputEvent. */
 static string
 Spectator_HintLine(void)
 {
 	bool pad = (cvar("in_lastdevice") == 1);
 	string next = Spectator_HintKey("+attack", pad);
 	string prev = Spectator_HintKey("+hero_tool", pad);
+	string freeKey = pad ? "X" : "C";
 
 	if (prev == "")
 		prev = Spectator_HintKey("+attack2", pad);
@@ -148,10 +150,14 @@ Spectator_HintLine(void)
 	if (prev == "")
 		prev = "?";
 
-	if (pad)
-		return sprintf("%s Mode+   %s Mode-   LB/RB Target", next, prev);
+	if (CLPF_spectating_Mode() == SPECMODE_FREE) {
+		string up = Spectator_HintKey("+jump", pad);
+		string down = Spectator_HintKey("+duck", pad);
 
-	return sprintf("%s Mode+   %s Mode-   Wheel Target", next, prev);
+		return sprintf("%s/%s Up/Down   %s Follow", up == "" ? "?" : up, down == "" ? "?" : down, freeKey);
+	}
+
+	return sprintf("%s/%s Player   %s Zoom   %s Free Cam", next, prev, pad ? "LB/RB" : "Wheel", freeKey);
 }
 
 /** Bottom bar: compact key hints (left), watched name (center), mode (right). */

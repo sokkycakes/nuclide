@@ -797,15 +797,19 @@ CSQC_InputEvent(float fEventType, float fKey, float fCharacter, float fDeviceID)
 	   engine also reports absolute mouse positions (IE_MOUSEABS) */
 	Client_UpdateCursorMode(true);
 
-	/* spectator scroll wheel cycles players (not view modes) */
+	/* Deadlock's spectator controls: the wheel zooms between the player's own
+	 * view and the chase camera, C toggles the free camera. A controller has
+	 * its bumpers and X for that. */
 	if (!vgui_pressed && fEventType == IE_KEYDOWN
 		&& Client_LocalUsesSpectatorControls()) {
-		/* a controller's bumpers do what the wheel does */
 		if (fKey == K_MWHEELUP || fKey == K_GP_RSHOULDER) {
-			pSeat->m_iSpecWheelPending = 1;
+			Spectator_Zoom(-1);
 			return true;
 		} else if (fKey == K_MWHEELDOWN || fKey == K_GP_LSHOULDER) {
-			pSeat->m_iSpecWheelPending = -1;
+			Spectator_Zoom(1);
+			return true;
+		} else if (fKey == SPEC_KEY_FREECAM || fKey == K_GP_X) {
+			pSeat->m_flSpecImpulse = IMPULSE_SPEC_FREE + pSeat->m_iSpecDolly;
 			return true;
 		}
 	}
@@ -874,18 +878,15 @@ CSQC_Input_Frame(void)
 
 	if (Client_LocalUsesSpectatorControls()) {
 		/* Stiletto binds the right mouse button and the left trigger to
-		 * the hero tool: for a spectator that is the "mode-" button */
+		 * the hero tool: for a spectator that is "previous player" */
 		if (pSeat->m_iInputHeroTool || pSeat->m_iInputAttack2) {
 			input_buttons |= INPUT_SECONDARY;
 		}
 
-		/* relay scroll-wheel target changes via impulse (handled server-side) */
-		if (pSeat->m_iSpecWheelPending > 0) {
-			input_impulse = IMPULSE_SPEC_NEXT;
-			pSeat->m_iSpecWheelPending = 0;
-		} else if (pSeat->m_iSpecWheelPending < 0) {
-			input_impulse = IMPULSE_SPEC_PREV;
-			pSeat->m_iSpecWheelPending = 0;
+		/* relay camera changes via impulse (handled server-side) */
+		if (pSeat->m_flSpecImpulse) {
+			input_impulse = pSeat->m_flSpecImpulse;
+			pSeat->m_flSpecImpulse = 0;
 		}
 	}
 

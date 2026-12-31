@@ -670,6 +670,14 @@ ncPlayer::Physics_Run(void)
 		Physics_InputPostMove();
 		return;
 	}
+	/* a spectating player flies the same free camera as a real spectator */
+	if (IsFakeSpectator() && !Client_InIntermission()) {
+		Physics_SetViewParms();
+		if (m_spectatingMode == SPECMODE_FREE)
+			Spectator_FreeMove(this);
+		Physics_InputPostMove();
+		return;
+	}
 	float flFallVel = (flags & FL_ONGROUND) ? 0 : -velocity[2];
 	float flBaseVel =  m_pmoveBaseVelocity[2];
 	bool wasOnGround = (flags & FL_ONGROUND) ? true : false;

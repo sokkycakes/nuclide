@@ -93,25 +93,31 @@ ncSpectator::ProcessInput(void)
 	 * targets and can replace the authoritative selection. */
 	if (serverinfo.GetInteger("parallel_play")) return;
 #endif
-	if (input_buttons & INPUT_PRIMARY) {
-		InputMode();
-	} else if (input_buttons & INPUT_SECONDARY) {
-		InputModePrevious();
-	} else {
-		m_spectatingFlags &= ~SPECFLAG_MODE_RELEASED;
+	/* the camera impulses are independent of the target buttons */
+	if (input_impulse == IMPULSE_SPEC_PLAYERVIEW) {
+		if (m_spectatingMode == SPECMODE_THIRDPERSON || m_spectatingMode == SPECMODE_LOCKEDCHASE)
+			m_spectatingMode = SPECMODE_FIRSTPERSON;
+		input_impulse = 0;
+	} else if (input_impulse == IMPULSE_SPEC_CHASE) {
+		if (m_spectatingMode == SPECMODE_FIRSTPERSON)
+			m_spectatingMode = SPECMODE_THIRDPERSON;
+		input_impulse = 0;
+	} else if (input_impulse >= IMPULSE_SPEC_FREE
+	    && input_impulse <= IMPULSE_SPEC_FREE + SPEC_DOLLY_STEPS) {
+		InputToggleFree(input_impulse - IMPULSE_SPEC_FREE);
+		input_impulse = 0;
 	}
 
-	if (!(input_buttons & (INPUT_PRIMARY | INPUT_SECONDARY))) {
-		if (input_impulse == IMPULSE_SPEC_NEXT) {
-			InputNext();
-			input_impulse = 0;
-		} else if (input_impulse == IMPULSE_SPEC_PREV) {
-			InputPrevious();
-			input_impulse = 0;
-		} else {
-			m_spectatingFlags &= ~SPECFLAG_TARGET_RELEASED;
-		}
+	if ((input_buttons & INPUT_PRIMARY) || input_impulse == IMPULSE_SPEC_NEXT) {
+		InputNext();
+	} else if ((input_buttons & INPUT_SECONDARY) || input_impulse == IMPULSE_SPEC_PREV) {
+		InputPrevious();
+	} else {
+		m_spectatingFlags &= ~SPECFLAG_TARGET_RELEASED;
 	}
+
+	if (input_impulse == IMPULSE_SPEC_NEXT || input_impulse == IMPULSE_SPEC_PREV)
+		input_impulse = 0;
 }
 
 entity
@@ -122,6 +128,50 @@ Spectator_EntityForPlayerSlot(float slotEntnum)
 #else
 	return edict_num(slotEntnum);
 #endif
+}
+
+float
+Spectator_ChaseDistance(float dollyStep)
+{
+	float t = bound(0, (dollyStep - 1) / (SPEC_DOLLY_STEPS - 1), 1);
+	return SPEC_CHASE_DIST_MIN + (SPEC_CHASE_DIST_MAX - SPEC_CHASE_DIST_MIN) * t;
+}
+
+/* Deadlock's roaming camera: the move keys fly level whatever the pitch, jump
+ * and crouch go straight up and down, with noclip acceleration and friction.
+ * Runs on both VMs, so the free camera predicts exactly. */
+void
+Spectator_FreeMove(entity spectator)
+{
+	vector yaw = [0, input_angles[1], 0];
+	vector wish = anglesToForward(yaw) * input_movevalues[0] + anglesToRight(yaw) * input_movevalues[1];
+	float speed, drop, add;
+
+	if (vlen(wish) > 0)
+		wish = normalize(wish);
+	if (input_buttons & INPUT_JUMP)
+		wish[2] += 1;
+	if (input_buttons & INPUT_CROUCH)
+		wish[2] -= 1;
+
+	if (vlen(wish) > 0) {
+		wish = normalize(wish);
+		add = SPEC_FREE_SPEED - (spectator.velocity * wish);
+		if (add > 0)
+			spectator.velocity += wish * min(add, SPEC_FREE_ACCEL * SPEC_FREE_SPEED * input_timelength);
+	}
+
+	speed = vlen(spectator.velocity);
+	if (speed < 1) {
+		spectator.velocity = g_vec_null;
+	} else {
+		drop = max(SPEC_FREE_SPEED * 0.25, speed) * SPEC_FREE_FRICTION * input_timelength;
+		spectator.velocity *= max(0, speed - drop) / speed;
+	}
+
+	spectator.angles = input_angles;
+	spectator.v_angle = input_angles;
+	setorigin(spectator, spectator.origin + spectator.velocity * input_timelength);
 }
 
 void
@@ -335,7 +385,7 @@ ncSpectator::ServerInputFrame(void)
 	movetype = MOVETYPE_NOCLIP;
 
 	if (m_spectatingMode == SPECMODE_FREE) {
-		runstandardplayerphysics(this);
+		Spectator_FreeMove(this);
 	} else {
 		WarpToTarget();
 	}
@@ -363,15 +413,9 @@ ncSpectator::ClientInputFrame(void)
 		return;
 	}
 
-	vector movementDir = vectorNormalize(input_movevalues);
-
-	/* normalize movement values */
-	if (movementDir[0] > 0)
-		input_movevalues[0] = movementDir[0] * GetForwardSpeed();
-	else
-		input_movevalues[0] = movementDir[0] * GetBackSpeed();
-
-	input_movevalues[1] = movementDir[1] * GetSideSpeed();
+	/* the free camera has one speed in every direction */
+	input_movevalues[2] = 0;
+	input_movevalues = vectorNormalize(input_movevalues) * SPEC_FREE_SPEED;
 }
 
 void
@@ -394,7 +438,8 @@ ncSpectator::ReceiveEntity(float new, float flChanged)
 					break;
 				}
 				input_sequence = i;
-				runstandardplayerphysics(this);
+				if (m_spectatingMode == SPECMODE_FREE)
+					Spectator_FreeMove(this);
 				ProcessInput();
 			}
 
@@ -496,8 +541,12 @@ ncSpectator::InputNext(void)
 		}
 	}
 
-	if (best == 0)
+	if (best == 0) {
+		/* nobody to follow: don't stay stuck in a finished death cam */
+		if (m_spectatingMode == SPECMODE_DEATHCAM)
+			m_spectatingMode = SPECMODE_THIRDPERSON;
 		return;
+	}
 
 	m_spectatingEntity = best;
 
@@ -576,8 +625,12 @@ ncSpectator::InputPrevious(void)
 		}
 	}
 
-	if (best == 0)
+	if (best == 0) {
+		/* nobody to follow: don't stay stuck in a finished death cam */
+		if (m_spectatingMode == SPECMODE_DEATHCAM)
+			m_spectatingMode = SPECMODE_THIRDPERSON;
 		return;
+	}
 
 	m_spectatingEntity = best;
 
@@ -597,6 +650,50 @@ ncSpectator::InputPrevious(void)
 	/* overview entry disabled: stay in the locked chase camera instead of
 	   snapping to the map overview. The overview rendering path is left
 	   intact, it just isn't reachable from spectator input anymore. */
+}
+
+void
+ncSpectator::InputToggleFree(float dollyStep)
+{
+	entity target;
+
+	if (m_flDeathCam > time)
+		return;
+
+	if (m_spectatingMode == SPECMODE_FREE) {
+		/* back to whoever we followed last, or else the first player */
+		target = m_spectatingLast ? Spectator_EntityForPlayerSlot(m_spectatingLast) : world;
+
+		if (target && IsValidChaseTarget(target)) {
+			m_spectatingEntity = m_spectatingLast;
+			m_spectatingMode = (dollyStep > 0) ? SPECMODE_THIRDPERSON : SPECMODE_FIRSTPERSON;
+			WarpToTarget();
+		} else {
+			m_spectatingFlags &= ~SPECFLAG_TARGET_RELEASED;
+			InputNext();
+		}
+		return;
+	}
+
+	target = m_spectatingEntity ? Spectator_EntityForPlayerSlot(m_spectatingEntity) : world;
+
+	/* start where the camera was, not inside the player */
+	if (target && m_spectatingMode != SPECMODE_DEATHCAM && IsValidChaseTarget(target)) {
+		ncPlayer pl = (ncPlayer)target;
+		vector start = pl.GetEyePos();
+
+		if (dollyStep > 0) {
+			traceline(start, start - anglesToForward(input_angles)
+			    * Spectator_ChaseDistance(dollyStep) * pl.ThirdPersonCameraScale(), MOVE_NOMONSTERS, target);
+			start = trace_endpos;
+		}
+		setorigin(this, start - view_ofs);
+	}
+
+	m_spectatingLast = m_spectatingEntity;
+	m_spectatingEntity = 0;
+	m_spectatingMode = SPECMODE_FREE;
+	velocity = g_vec_null;
 }
 
 void
@@ -703,7 +800,8 @@ ncSpectator::PreFrame(void)
 		input_sequence = i;
 
 		/* run our custom physics */
-		runstandardplayerphysics(this);
+		if (m_spectatingMode == SPECMODE_FREE)
+			Spectator_FreeMove(this);
 		ProcessInput();
 	}
 #endif
@@ -732,6 +830,7 @@ ncSpectator::SpectatorTrackPlayer(void)
 			b = 0;
 #ifdef SERVER
 			/* server is authoritative — drop invalid chase targets */
+			m_spectatingLast = m_spectatingEntity;
 			m_spectatingEntity = 0;
 			m_spectatingMode = SPECMODE_FREE;
 #endif
