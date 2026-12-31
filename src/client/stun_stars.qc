@@ -23,7 +23,7 @@ int ssCount;
 .float ssStartStars;
 .float ssPrevLeft;
 
-/* Caller (ncPlayer::predraw) only queues heroes in a Guard Break stun. */
+/* Caller (ncPlayer::predraw) only queues heroes in a Guard Break or Doom slam stun. */
 bool
 StunStars_Visible(ncPlayer pl)
 {

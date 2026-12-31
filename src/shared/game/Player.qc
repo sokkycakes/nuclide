@@ -1564,7 +1564,7 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	 * first frame, Stun_Loop while it lasts, Stun_End in the last
 	 * AG_STUN_END_TIME of the lock. The lock starts on landing, so an airborne
 	 * break plays nothing until the hero is down. */
-	bool agStunned = (health > 0 && m_stilettoPunishState == STILETTO_PUNISH_GUARDBREAK
+	bool agStunned = (health > 0 && m_stilettoPunishState >= STILETTO_PUNISH_GUARDBREAK
 	    && m_stilettoPunishTime > 0.0f);
 	/* held by ArchStiletto's grab: the same dazed pose */
 	if (health > 0 && m_archMove == ARCHMOVE_GRABBED) {
@@ -2390,7 +2390,7 @@ ncPlayer::predraw(void)
 
 	ArchBossEyes_Queue(this, renderOrigin,
 		autocvar_pm_thirdPerson == TRUE || !localplayer);
-	if (m_stilettoPunishState == STILETTO_PUNISH_GUARDBREAK)
+	if (m_stilettoPunishState >= STILETTO_PUNISH_GUARDBREAK)
 		StunStars_Queue(this, renderOrigin,
 			autocvar_pm_thirdPerson == TRUE || !localplayer);
 	JulietChargeFX_Queue(this, this, renderOrigin,

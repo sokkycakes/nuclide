@@ -33,6 +33,8 @@
 #define STILETTO_PUNISH_NONE		0
 #define STILETTO_PUNISH_STANDARD	1	/* straight-down crash, then stun */
 #define STILETTO_PUNISH_GUARDBREAK	2	/* guard HP ran out: same lock, longer stun */
+#define STILETTO_PUNISH_DOOMSLAM	3	/* ArchStiletto's Doom slam: same lock, fixed stun */
+#define STILETTO_DOOMSLAM_STUN	1.7f	/* sokky, 2026-12-31 */
 /* Successive Guard Breaks stun longer, so a stalled round ends (sokky,
  * 2026-12-29): 3s, then 5s, then 8s for every later break. The count is the
  * player's *gbreaks userinfo key; the arena rules clear it each round (cvar
@@ -209,8 +211,13 @@ Stiletto_Combat_PostMove(entity e)
 		if (pl.m_stilettoPunishTime <= 0.0f) {
 			/* pending -> begin the landing punish once we touch ground */
 			if (pl.flags & FL_ONGROUND) {
-				pl.m_stilettoPunishTime = (pl.m_stilettoPunishState == STILETTO_PUNISH_GUARDBREAK)
-				    ? Stiletto_Combat_GuardBreakStun(pl) : STILETTO_PUNISH_STUN;
+				if (pl.m_stilettoPunishState == STILETTO_PUNISH_GUARDBREAK) {
+					pl.m_stilettoPunishTime = Stiletto_Combat_GuardBreakStun(pl);
+				} else if (pl.m_stilettoPunishState == STILETTO_PUNISH_DOOMSLAM) {
+					pl.m_stilettoPunishTime = STILETTO_DOOMSLAM_STUN;
+				} else {
+					pl.m_stilettoPunishTime = STILETTO_PUNISH_STUN;
+				}
 				pl.velocity = g_vec_null;
 			}
 		} else {

@@ -22,14 +22,15 @@
  * grab.
  *
  * Grab stacks: one per landed grab and per axe swing that does damage, up to
- * 5; each new round takes one off (base/src/rules/arena.qc). A grab with fewer
- * than three places a Doom Counter (arch_doom.qc), and a grab on someone who
- * still has one kills. From three stacks on:
+ * 5; each new round takes one off (base/src/rules/arena.qc). Every grab plays
+ * the mini game below, except on someone who still has a Doom Counter
+ * (arch_doom.qc): that kills at once.
  *
  * Grab mini game: every beat both players pick a direction with their
  * movement keys. The prey wants to match, Arch does not. Matching often
- * enough escapes; otherwise the prey dies. More stacks make it faster and
- * shorter.
+ * enough escapes. Otherwise he slams them down: with fewer than three stacks
+ * that places a Doom Counter and stuns them for 1.7 s, from three on it kills. More stacks leave fewer
+ * directions and make it faster and shorter.
  *
  * Heroes opt in with "arch_charge" "1" (the arena boss does not). State is on
  * ncPlayer (Player.h) and predicted; damage, grabs and beats are server-only.
@@ -38,19 +39,26 @@
 
 var float autocvar_arch_charge_debug = 0;
 
-/* Grab stacks 1..5 (1 and 2 only matter if ARCHGRAB_GAME_STACKS is lowered):
- * directions, beats, matches needed to escape, seconds a
- * beat. From three stacks on, two random directions are drawn every beat.
- * If both pick at random, the prey escapes 90, 87, 81, 69 and 50% of them. */
+/* Grab stacks before this grab, 0..5: directions, beats, matches needed to
+ * escape, seconds a beat. From three stacks on, two random directions are
+ * drawn every beat. If both pick at random, the prey escapes 90, 91, 87, 81,
+ * 69 and 50% of them. */
 int
 ArchGrab_Directions(int stacks)
 {
-	return (stacks <= 1i) ? 4i : ((stacks == 2i) ? 3i : 2i);
+	return (stacks <= 0i) ? 4i : ((stacks <= 2i) ? 3i : 2i);
 }
 int
 ArchGrab_Beats(int stacks)
 {
-	return (stacks <= 1i) ? 8i : ((stacks <= 3i) ? 5i : ((stacks == 4i) ? 4i : 3i));
+	switch (stacks) {
+	case 0i: return 8i;
+	case 1i: return 6i;
+	case 2i:
+	case 3i: return 5i;
+	case 4i: return 4i;
+	}
+	return 3i;
 }
 int
 ArchGrab_Needed(int stacks)
@@ -553,6 +561,12 @@ ArchCharge_EndFrame(entity e)
 	if (pl.m_archMove == ARCHMOVE_HOLD || pl.m_archMove == ARCHMOVE_GRABBED) {
 		pl.m_grabBeatLeft = max(0.0f, pl.m_grabBeatLeft - input_timelength);
 		int dir = ArchGrab_InputDirection(input_movevalues);
+#ifdef SERVER
+		/* a bot's walking is not a pick (ArchGrab_FinalPick draws one) */
+		if (clienttype(pl) == CLIENTTYPE_BOT) {
+			dir = 0i;
+		}
+#endif
 		if (dir && (GRABINFO_MASK(pl.m_grabInfo) & (1i << (dir - 1i)))) {
 			pl.m_grabPick = dir;
 		}
@@ -850,8 +864,8 @@ static void
 ArchGrab_Begin(ncPlayer arch, ncPlayer prey)
 {
 	int stacks = userinfo.GetInteger(arch, ARCHGRAB_STACKKEY);
-	/* Doom, or death if they already carry it, comes with the slam */
-	bool choke = (prey.m_doomInfo != 0i || stacks < ARCHGRAB_GAME_STACKS);
+	/* already doomed: no mini game, the slam kills */
+	bool choke = (prey.m_doomInfo != 0i);
 	ArchGrab_AddStack(arch);
 
 	/* the sudden death rules leave both alone while this is set */
@@ -955,17 +969,6 @@ ArchGrab_Kill(entity archEnt, entity preyEnt, vector dir)
 }
 
 static void
-ArchGrab_Win(ncPlayer arch, ncPlayer prey)
-{
-	vector dir = anglesToForward([0, arch.m_archMoveYaw, 0]);
-
-	ArchGrab_Release(arch);
-	ArchCharge_Gesture(arch, "Arch_GrabFinish");
-	arch.m_timeUntilNextAttack = max(arch.m_timeUntilNextAttack, 0.6f);
-	ArchGrab_Kill(arch, prey, dir);
-}
-
-static void
 ArchGrab_Escape(ncPlayer arch, ncPlayer prey)
 {
 	vector away = anglesToForward([0, arch.m_archMoveYaw, 0]);
@@ -1000,7 +1003,7 @@ ArchGrab_FinalPick(ncPlayer pl)
 	return pl.m_grabPick;
 }
 
-/* The hold without a mini game: his arm comes down, then the result. */
+/* Won, or no mini game to play: his arm comes down, then the result. */
 static void
 ArchGrab_Choke(ncPlayer arch, ncPlayer prey)
 {
@@ -1023,15 +1026,20 @@ ArchGrab_Choke(ncPlayer arch, ncPlayer prey)
 	ArchGrab_Release(arch);
 	arch.anim_top_delay = follow;
 	arch.m_timeUntilNextAttack = max(arch.m_timeUntilNextAttack, ARCHDOOM_RECOVER);
-	if (prey.m_doomInfo) {
+	if (prey.m_doomInfo || GRABINFO_STACKS(arch.m_grabInfo) >= ARCHGRAB_KILL_STACKS) {
 		ArchDoom_Clear(prey);
 		ArchGrab_Kill(arch, prey, dir);
 		return;
 	}
 	ArchDoom_Place(arch, prey);
-	prey.velocity = dir * ARCHDOOM_PUSH + [0, 0, 160];
+	if (!Stiletto_Combat_IsArenaBoss(prey) && !prey.GetDefFloat("stiletto_arch_boss")) {
+		/* stays where he put them; the clock starts on the floor */
+		prey.m_stilettoPunishState = STILETTO_PUNISH_DOOMSLAM;
+		prey.m_stilettoPunishTime = 0.0f;
+		prey.velocity = [0, 0, -STILETTO_PUNISH_FALL_SPEED];
+	}
 	prey.RemoveFlags(FL_ONGROUND);
-	prey.SendFlags |= PLAYER_VELOCITY | PLAYER_FLAGS;
+	prey.SendFlags |= PLAYER_VELOCITY | PLAYER_FLAGS | PLAYER_STILETTO | PLAYER_HERO_ACTIONS;
 	prey.StartSoundDef("Player.ArchPiledrive", CHAN_AUTO, true);
 }
 
@@ -1082,7 +1090,8 @@ ArchGrab_Tick(entity archEnt, entity callerEnt)
 	}
 	/* out of beats, or too few left to still get away */
 	if (matches + ArchGrab_Beats(stacks) - beat < ArchGrab_Needed(stacks)) {
-		ArchGrab_Win(arch, prey);
+		ArchGrab_SetInfo(arch, prey, stacks | GRABINFO_CHOKE, ARCHGRAB_SLAM);
+		ArchGrab_Choke(arch, prey);
 		return;
 	}
 	ArchGrab_SetInfo(arch, prey, stacks | (beat << 3i) | (matches << 7i)

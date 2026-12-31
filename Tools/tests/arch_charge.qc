@@ -120,6 +120,25 @@ void AC_Slam(void) {
     acArch.m_grabBeatEnd = time;
     ArchGrab_Tick(acArch, acArch);
 }
+void AC_Beat(int archPick, int preyPick) {
+    acArch.m_grabPick = archPick; acFoe.m_grabPick = preyPick;
+    acArch.m_grabBeatEnd = time;
+    ArchGrab_Tick(acArch, acFoe);
+}
+int AC_Dir(int info, int skip) {
+    for (int d = 1i; d <= 4i; d++) if (d != skip && (GRABINFO_MASK(info) & (1i << (d - 1i)))) return d;
+    return 0i;
+}
+/* both pick, never the same: he wins and the slam starts */
+void AC_WinGame(void) {
+    for (int i = 0i; i < 9i && acArch.m_archMove == ARCHMOVE_HOLD && !(acArch.m_grabInfo & GRABINFO_CHOKE); i++) {
+        int one = AC_Dir(acArch.m_grabInfo, 0i);
+        AC_Beat(one, AC_Dir(acArch.m_grabInfo, one));
+    }
+}
+/* a grab that leaves Doom */
+void AC_DoomNow(void) { AC_GrabNow(); AC_WinGame(); AC_Slam(); }
+int AC_Count(int mask) { int n = 0i; for (int b = 0i; b < 4i; b++) if (mask & (1i << b)) n++; return n; }
 int AC_Stacks(void) { return userinfo.GetInteger(acArch, ARCHGRAB_STACKKEY); }
 
 void AC_Tiers(void) {
@@ -258,12 +277,22 @@ void AC_Doom(void) {
     AC(acArch.m_archMove == ARCHMOVE_HOLD && acFoe.m_archMove == ARCHMOVE_GRABBED && acFoe.m_doomInfo == 0i,
         "the first grab holds them before anything else");
     AC((acFoe.m_nuclideFlags & VFL_FROZEN) && acFoe.origin[2] > acArch.origin[2] + 8, "lifted and frozen");
+    AC(!(acArch.m_grabInfo & GRABINFO_CHOKE) && AC_Count(GRABINFO_MASK(acArch.m_grabInfo)) == 4i, "no stacks: the mini game with four directions");
+    AC_WinGame();
+    AC((acArch.m_grabInfo & GRABINFO_CHOKE) && acFoe.m_archMove == ARCHMOVE_GRABBED && acFoe.health == 100, "winning it starts the slam");
     acArch.m_grabBeatEnd = time + ARCHGRAB_SLAM * 0.25; ArchGrab_Tick(acArch, acArch); ArchGrab_Tick(acArch, acArch);
     AC(acFoe.origin[2] < acArch.origin[2] + ARCHGRAB_HOLD_UP * 0.5 && acFoe.origin[2] >= acArch.origin[2] && acFoe.m_doomInfo == 0i, "then slams them down");
     AC_Slam();
     AC(acFoe.m_archMove == ARCHMOVE_NONE && !(acFoe.m_nuclideFlags & VFL_FROZEN) && acFoe.solid != SOLID_NOT, "and lets go");
     AC(ARCHDOOM_COUNT(acFoe.m_doomInfo) == 10i && acFoe.health == 100, "the slam dooms at 10");
-    AC(AC_Stacks() == 1i && acArch.m_archMove == ARCHMOVE_NONE, "adds a stack, no mini game");
+    AC(acFoe.m_stilettoPunishState == STILETTO_PUNISH_DOOMSLAM && Stiletto_Combat_IsFullyStunned(acFoe), "and stuns");
+    acFoe.AddFlags(FL_ONGROUND); acFoe.m_heroGuardHP = 1; Stiletto_Combat_PostMove(acFoe);
+    AC(fabs(acFoe.m_stilettoPunishTime - 1.7) < 0.001, sprintf("for 1.7 s (%g)", acFoe.m_stilettoPunishTime));
+    input_timelength = 1.65; Stiletto_Combat_PostMove(acFoe);
+    AC(Stiletto_Combat_IsFullyStunned(acFoe), "still stunned at 1.65 s");
+    input_timelength = 0.06; Stiletto_Combat_PostMove(acFoe);
+    AC(!Stiletto_Combat_IsFullyStunned(acFoe) && acFoe.m_heroGuardHP == 1, "free after 1.7 s, no Guard refill");
+    AC(AC_Stacks() == 1i && acArch.m_archMove == ARCHMOVE_NONE, "adds a stack");
     AC_Step(acFoe, 0i, 0.02);
     acFoe.Event_FireWeapon();
     AC(ARCHDOOM_COUNT(acFoe.m_doomInfo) == 10i, "a shot up close costs nothing");
@@ -283,7 +312,7 @@ void AC_Doom(void) {
     AC(acFoe.m_doomInfo == 0i, "a Guard Break removes Doom");
 
     /* runs out */
-    ACPair(50); AC_GrabNow(); AC_Slam();
+    ACPair(50); AC_DoomNow();
     setorigin(acFoe, acArch.origin + '2500 0 0');
     AC_Hold(acFoe, 0i, 8);
     AC(acFoe.health == 100 && ARCHDOOM_COUNT(acFoe.m_doomInfo) == 2i,
@@ -292,24 +321,26 @@ void AC_Doom(void) {
     AC(acFoe.health <= 0, "zero kills");
 
     /* again while doomed */
-    ACPair(50); AC_GrabNow(); AC_Slam(); setorigin(acFoe, acArch.origin + '50 0 0'); AC_GrabNow();
-    AC(acFoe.health > 0 && acFoe.m_archMove == ARCHMOVE_GRABBED, "a second grab holds them too");
+    ACPair(50); AC_DoomNow(); setorigin(acFoe, acArch.origin + '50 0 0'); AC_GrabNow();
+    AC(acFoe.health > 0 && acFoe.m_archMove == ARCHMOVE_GRABBED && (acArch.m_grabInfo & GRABINFO_CHOKE), "a second grab holds them, no mini game");
     AC_Slam();
     AC(acFoe.health <= 0, sprintf("a second grab while doomed kills (%g)", acFoe.health));
 }
 
-void AC_Beat(int archPick, int preyPick) {
-    acArch.m_grabPick = archPick; acFoe.m_grabPick = preyPick;
-    acArch.m_grabBeatEnd = time;
-    ArchGrab_Tick(acArch, acFoe);
-}
-int AC_Dir(int info, int skip) {
-    for (int d = 1i; d <= 4i; d++) if (d != skip && (GRABINFO_MASK(info) & (1i << (d - 1i)))) return d;
-    return 0i;
-}
 void AC_Game(void) {
+    /* one and two stacks: three directions, one match escapes, winning dooms */
+    for (int st = 1i; st <= 2i; st++) {
+        ACPair(50); userinfo.SetInteger(acArch, ARCHGRAB_STACKKEY, st); AC_GrabNow();
+        AC(AC_Count(GRABINFO_MASK(acArch.m_grabInfo)) == 3i, sprintf("%i stacks: three directions", st));
+        int d3 = AC_Dir(acArch.m_grabInfo, 0i); AC_Beat(d3, d3);
+        AC(acFoe.m_archMove == ARCHMOVE_NONE && !acFoe.m_doomInfo && acFoe.health == 100, "one match escapes without Doom");
+        ACPair(50); userinfo.SetInteger(acArch, ARCHGRAB_STACKKEY, st); AC_DoomNow();
+        AC(ARCHDOOM_COUNT(acFoe.m_doomInfo) == 10i && acFoe.health == 100, "winning dooms, no kill");
+    }
+    ACPair(50); userinfo.SetInteger(acArch, ARCHGRAB_STACKKEY, 3i); AC_DoomNow();
+    AC(acFoe.health <= 0, "winning at three stacks kills");
     ACPair(50); userinfo.SetInteger(acArch, ARCHGRAB_STACKKEY, 3i); AC_GrabNow();
-    AC(acArch.m_archMove == ARCHMOVE_HOLD && acFoe.m_archMove == ARCHMOVE_GRABBED, "three stacks start the mini game");
+    AC(acArch.m_archMove == ARCHMOVE_HOLD && acFoe.m_archMove == ARCHMOVE_GRABBED, "three stacks play it too");
     AC(AC_Stacks() == 4i && GRABINFO_STACKS(acArch.m_grabInfo) == 3i, "played at three, now at four");
     int mask = GRABINFO_MASK(acArch.m_grabInfo), n = 0i;
     for (int b = 0i; b < 4i; b++) if (mask & (1i << b)) n++;
@@ -324,6 +355,7 @@ void AC_Game(void) {
     for (int i = 0i; i < 3i && acFoe.health > 0; i++) {
         one = AC_Dir(acArch.m_grabInfo, 0i); AC_Beat(one, AC_Dir(acArch.m_grabInfo, one));
     }
+    AC_Slam();
     AC(acFoe.health <= 0 && AC_Stacks() == 5i, "never matching loses at once; five stacks is the most");
 }
 void AC_AxeStacks(void) {
