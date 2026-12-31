@@ -504,6 +504,8 @@ private:
 	float m_grooveLabelDrawTime;
 	vector m_grooveLabelOrigin;
 	bool m_grooveLabelVisible;
+	float m_doomLabelHeight;	/* eased height of the Doom number above the feet */
+	float m_doomLabelTime;
 	int m_guardFXShieldCount;
 	bool m_frozenGlintsActive;
 	float m_frozenGlintsStart;

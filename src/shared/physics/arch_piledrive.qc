@@ -330,6 +330,7 @@ ArchSlam_Init(void)
 #ifdef SERVER
 	precache.Sound("Player.ArchGrab");
 	precache.Sound("Player.ArchPiledrive");
+	precache.Sound("Player.DoomTick");
 	particleeffectnum("fx_explosion.main");
 #endif
 }

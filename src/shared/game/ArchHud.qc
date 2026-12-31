@@ -3,6 +3,20 @@
  * both players see. Render-only. */
 #ifdef CLIENT
 #define ARCHHUD_HEAD_TOP	10	/* head bone to the crown */
+
+/* The Doom number hangs over a player the way Deadlock's overhead display
+ * does. Its rules and values are in docs/overhead-display.md; the ones marked
+ * ours are not from Deadlock. */
+#define DOOMLABEL_MIN_HEIGHT	52	/* above the feet: Deadlock's 75, for our 61 unit head bone */
+#define DOOMLABEL_EASE_SMALL	2	/* height changes this small... */
+#define DOOMLABEL_EASE_LARGE	10	/* ...and this large... */
+#define DOOMLABEL_EASE_MIN	2	/* ...close at these rates per second */
+#define DOOMLABEL_EASE_MAX	30
+#define DOOMLABEL_NEAR_SCALE	0.2f	/* world size at the camera... */
+#define DOOMLABEL_FULL_DIST	800	/* ...growing to full size here */
+#define DOOMLABEL_FADE_START	4000
+#define DOOMLABEL_FADE_DIST	200
+#define DOOMLABEL_SIZE		48	/* ours: full world size of the digits' cell */
 #define ARCHHUD_DIM	[0.45, 0.45, 0.5]
 
 static void
@@ -21,7 +35,7 @@ ArchHud_Text(vector pos, string text, float size, vector rgb, float alpha)
 /** Doom is drawn in the Groove gauge and countdown face, black with a white
  * outline (sokky, 2026-12-31). */
 static void
-ArchHud_DoomNumber(vector pos, int count, float size)
+ArchHud_DoomNumber(vector pos, int count, float size, float alpha)
 {
 	string text = itos(count);
 	vector cell = [size, size];
@@ -33,51 +47,78 @@ ArchHud_DoomNumber(vector pos, int count, float size)
 	pos[2] = 0;
 	for (float i = 0; i < 16; i++) {
 		float turn = i * (6.2831853f / 16);
-		drawstring(pos + [cos(turn), sin(turn)] * edge, text, cell, [1, 1, 1], 1.0f, DRAWFLAG_NORMAL);
+		drawstring(pos + [cos(turn), sin(turn)] * edge, text, cell, [1, 1, 1], alpha, DRAWFLAG_NORMAL);
 	}
-	drawstring(pos, text, cell, [0, 0, 0], 1.0f, DRAWFLAG_NORMAL);
+	drawstring(pos, text, cell, [0, 0, 0], alpha, DRAWFLAG_NORMAL);
 }
 
-/** postdraw: the number over a marked player's head, for everyone. */
+/** Height of the number above the feet: the top of the head in the current
+ * pose, never lower than the minimum, eased so small bobs barely move it. */
+static float
+ArchHud_DoomHeight(ncPlayer pl)
+{
+	float feet = pl.origin[2] + pl.mins[2];
+	float want = HERO_GROOVE_LABEL_HEIGHT - pl.mins[2];
+	float bone = gettagindex(pl, "Bip01 Head");
+	if (bone <= 0) bone = gettagindex(pl, "Head");
+	if (bone <= 0) bone = gettagindex(pl, "head");
+	if (bone <= 0) bone = gettagindex(pl, "HD-00");
+	if (bone > 0) {
+		vector head = gettaginfo(pl, bone);
+		want = head[2] - feet + ARCHHUD_HEAD_TOP;
+	}
+	want = max(want, DOOMLABEL_MIN_HEIGHT);
+
+	float passed = cltime - pl.m_doomLabelTime;
+	pl.m_doomLabelTime = cltime;
+	if (passed < 0 || passed > 0.25f) {
+		/* newly marked, or back in view */
+		pl.m_doomLabelHeight = want;
+	} else {
+		float delta = want - pl.m_doomLabelHeight;
+		float large = bound(0, (fabs(delta) - DOOMLABEL_EASE_SMALL) / (DOOMLABEL_EASE_LARGE - DOOMLABEL_EASE_SMALL), 1);
+		float rate = DOOMLABEL_EASE_MIN + (DOOMLABEL_EASE_MAX - DOOMLABEL_EASE_MIN) * large;
+		pl.m_doomLabelHeight += delta * (1 - pow(2.7182818f, -rate * passed));
+	}
+	return pl.m_doomLabelHeight;
+}
+
+/** postdraw: the number over a marked player's head, for everyone else. The
+ * marked player has their own copy on the screen (ArchHud_Draw). */
 void
 ArchHud_DrawDoom(ncPlayer pl)
 {
 	if (!pl.m_doomInfo || pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC)
-	    || pl.GetRenderMode() == RM_DONTRENDER) {
+	    || pl.GetRenderMode() == RM_DONTRENDER || pl.entnum == player_localnum + 1) {
 		return;
 	}
 	/* HeroGrooveLabel_Queue stored where this view drew the player */
 	if (pl.m_grooveLabelDrawTime != cltime || !pl.m_grooveLabelVisible) {
 		return;
 	}
-	/* just over the head bone, so it stays with the head in every pose */
-	vector head;
-	float bone = gettagindex(pl, "Bip01 Head");
-	if (bone <= 0) bone = gettagindex(pl, "Head");
-	if (bone <= 0) bone = gettagindex(pl, "head");
-	if (bone <= 0) bone = gettagindex(pl, "HD-00");
-	if (bone > 0) {
-		head = gettaginfo(pl, bone) + (pl.m_grooveLabelOrigin - pl.origin) + [0, 0, ARCHHUD_HEAD_TOP];
-	} else {
-		head = pl.m_grooveLabelOrigin + [0, 0, HERO_GROOVE_LABEL_HEIGHT];
-	}
+	/* over the middle of the body; only the height follows the pose */
+	vector spot = pl.m_grooveLabelOrigin + [0, 0, pl.mins[2] + ArchHud_DoomHeight(pl)];
 	vector camera = g_view.GetCameraOrigin();
 	makevectors(g_view.GetCameraAngle());
-	float dist = vlen(head - camera);
-	if (dist < HERO_GROOVE_LABEL_NEAR || normalize(head - camera) * v_forward <= 0) {
+	float dist = vlen(spot - camera);
+	float alpha = 1 - bound(0, (dist - DOOMLABEL_FADE_START) / DOOMLABEL_FADE_DIST, 1);
+	if (alpha <= 0 || dist < HERO_GROOVE_LABEL_NEAR || normalize(spot - camera) * v_forward <= 0) {
 		return;
 	}
-	traceline(camera, head, MOVE_WORLDONLY, pl);
+	traceline(camera, spot, MOVE_WORLDONLY, pl);
 	if (trace_fraction < 1.0) {
 		return;
 	}
-	float size = bound(28, 16000 / dist, 72);
-	vector pos = project(head);
+	/* a sign standing in the world, so it follows distance, fov and resolution */
+	float tall = DOOMLABEL_SIZE * (DOOMLABEL_NEAR_SCALE + (1 - DOOMLABEL_NEAR_SCALE) * min(dist / DOOMLABEL_FULL_DIST, 1));
+	vector pos = project(spot);
+	vector top = project(spot + v_up * tall);
+	float size = vlen([top[0] - pos[0], top[1] - pos[1]]);
 	pos[1] -= size * 0.4f;
 	if (cltime < pl.m_grooveLabelUntil) {
 		pos[1] -= Font_GetHeight(FONT_SPEC);
 	}
-	ArchHud_DoomNumber(pos, ARCHDOOM_COUNT(pl.m_doomInfo), size);
+	ArchHud_DoomNumber(pos, ARCHDOOM_COUNT(pl.m_doomInfo), size, alpha);
 }
 
 static void
@@ -316,7 +357,7 @@ ArchHud_Draw(ncPlayer pl)
 	ArchHud_DrawCharge(pl, mid);
 	if (pl.m_doomInfo) {
 		vector at = [mid[0], g_hudmins[1] + g_hudres[1] * 0.2f];
-		ArchHud_DoomNumber(at, ARCHDOOM_COUNT(pl.m_doomInfo), 96);
+		ArchHud_DoomNumber(at, ARCHDOOM_COUNT(pl.m_doomInfo), 96, 1.0f);
 	}
 }
 #endif
