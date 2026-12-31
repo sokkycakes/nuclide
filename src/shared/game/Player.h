@@ -221,6 +221,7 @@ public:
 	virtual vector CalculateLean(vector);
 	virtual void UpdateAliveCam(void);
 	nonvirtual vector ThirdPersonCameraOrigin(vector);
+	nonvirtual float ThirdPersonCameraScale(void);
 
 	/** Empty. Updates the bone controller responsible for mouth movement. */
 	virtual void UpdatePlayerJaw(float);

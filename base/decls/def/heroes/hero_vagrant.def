@@ -6,6 +6,8 @@ entityDef hero_vagrant
 	"snd_death"				"Player.VagrantDeath"
 
 	"model"					"models/player/joker.iqm"
+	// Head bone height above the feet, unscaled. Sizes the third-person camera.
+	"camera_head_height"	"69"
 	/* Visual size is baked into the IQM (export Scale 4.0). Player ents do not
 	 * network .scale, so modelscale here would not change what clients see. */
 

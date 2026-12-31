@@ -1,7 +1,7 @@
 # Third-person camera
 
 `thirdperson` (`pm_thirdPerson`) uses an over-the-shoulder camera with the same
-rig and numbers as Deadlock's. Code: `ncPlayer::ThirdPersonCameraOrigin` and
+rig as Deadlock's, sized to our heroes. Code: `ncPlayer::ThirdPersonCameraOrigin` and
 `ncPlayer::UpdateAliveCam` in `src/shared/game/Player.qc`. First person is still
 the default. No Valve file is in this repo.
 
@@ -10,19 +10,18 @@ the default. No Valve file is in this repo.
 Read from an installed copy, December 2026 build. Each hero model has camera
 attachments relative to the feet: a standing and a crouching pivot, and `far`,
 `near` and `gunaim` poses for level, straight-down and straight-up pitch.
-Deadlock tunes them per hero; ours are the medians of seven heroes (Haze,
-Chrono, Hornet, Dynamo, McGinnis, Nurse, Priest).
+Deadlock tunes them per hero; ours are the medians of 22 heroes, rounded.
 
-| cvar | value | range over the seven |
+| cvar | value | range over the 22 |
 |---|---|---|
-| `pm_thirdPersonPivot` | 90 | 86-98 |
-| `pm_thirdPersonPivotCrouch` | 65 | 57-81 |
-| `pm_thirdPersonDist` (level) | 108 | 92-119 |
-| `pm_thirdPersonDistDown` | 92 | 66-128 |
-| `pm_thirdPersonDistUp` | 75 | 67-87 |
-| `pm_thirdPersonSide` | 38 | 33-42 |
+| `pm_thirdPersonPivot` | 94 | 71-104 |
+| `pm_thirdPersonPivotCrouch` | 63 | 52-81 |
+| `pm_thirdPersonDist` (level) | 107 | 92-125 |
+| `pm_thirdPersonDistDown` | 83 | 56-128 |
+| `pm_thirdPersonDistUp` | 77 | 62-89 |
+| `pm_thirdPersonSide` | 38.5 | 32-52 |
 | `pm_thirdPersonUp` | 0 | zeroed by the game |
-| `pm_thirdPersonNearBack` / `NearSide` | 16 / 19 | 14-19 / 16-25 |
+| `pm_thirdPersonNearBack` / `NearSide` | 15 / 19 | |
 
 From the code in `client.dll`:
 
@@ -36,8 +35,28 @@ From the code in `client.dll`:
 
 ## Units and field of view
 
-Distances are used 1:1. The median height of the heroes' `aim` attachment is
-63.9 above the feet; our eye is 64.
+Deadlock's heroes are bigger than ours: the median head bone is 88 units above
+the feet (bind pose), Collier's is 61. Used 1:1, the distances make our heroes
+look small. So the whole rig (pivot, distances, side offset, near pose) is
+multiplied by our hero's head height / `pm_thirdPersonHeadHeight` (88), and each
+hero fills about as much of the screen as an average Deadlock hero.
+
+The head height is `camera_head_height` in the hero's entityDef, measured from
+the feet to the head bone in the bind pose and before `modelscale`, which is
+applied on top. Set it for every hero with a new model.
+
+| hero | head height | scale | distance (level) |
+|---|---|---|---|
+| Collier and the stock CS models | 61 | 0.69 | 74 |
+| Clazy | 64 | 0.73 | 78 |
+| Vagrant | 69 | 0.78 | 84 |
+| ArchStiletto | 76 | 0.86 | 92 |
+| Juliet | 77 | 0.88 | 94 |
+| ArchStiletto boss (`modelscale` 1.2) | 91 | 1.04 | 111 |
+
+Deadlock itself only follows hero size in part. Over the 22 heroes the pivot
+height rises with head height (correlation 0.86), but the distance does not
+(-0.10). Scaling the distance per hero is our choice.
 
 Bulwark's `fov` is the horizontal angle on a 4:3 screen, widened for wider
 screens, so `fov 90` is about 106 degrees across at 16:9. We assume Deadlock's
@@ -57,4 +76,5 @@ default is already 90, so it is unchanged.
   Set it to 0 to keep the camera parallel to the aim; shots then land off the
   crosshair at close range.
 
-Not ported: the zoomed (`gunaim`) pose, camera wobble, and per-hero values.
+Not ported: the zoomed (`gunaim`) pose, camera wobble, and each hero's own
+hand-tuned distances.

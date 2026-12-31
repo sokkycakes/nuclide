@@ -2403,6 +2403,28 @@ ThirdPerson_PoseEase(float t)
 	return 0.5 * (1 - cos(t * M_PI));
 }
 
+/* Head bone height of the stock player models, for defs without a
+ * camera_head_height. */
+#define THIRDPERSON_STOCK_HEADHEIGHT 61
+
+/* The camera distances are for a Deadlock-sized hero. Shrink or grow the rig
+ * with our model, so every hero fills about the same part of the screen. */
+float
+ncPlayer::ThirdPersonCameraScale(void)
+{
+	float headHeight = 0;
+
+	if (autocvar_pm_thirdPersonHeadHeight <= 0)
+		return 1;
+	if (STRING_SET(declclass))
+		headHeight = GetDefFloat("camera_head_height");
+	if (headHeight <= 0)
+		headHeight = THIRDPERSON_STOCK_HEADHEIGHT;
+	if (scale > 0)
+		headHeight *= scale;
+	return headHeight / autocvar_pm_thirdPersonHeadHeight;
+}
+
 /* Over-the-shoulder camera with Deadlock's rig (docs/thirdperson-camera.md).
  * It orbits a pivot above the feet, sits right of it, and eases its distance
  * between a level, a straight-down and a straight-up pose. When something is
@@ -2417,6 +2439,7 @@ ncPlayer::ThirdPersonCameraOrigin(vector camAngles)
 	float pitch = camAngles[0];
 	float crouchGoal = HasVFlags(VFL_CROUCHING) ? 1 : 0;
 	float accel = autocvar_pm_thirdPersonCrouchAccel;
+	float rig = ThirdPersonCameraScale();
 	float dist, full, frac;
 	vector pivot, near, want;
 
@@ -2439,20 +2462,21 @@ ncPlayer::ThirdPersonCameraOrigin(vector camAngles)
 
 	dist = (pitch > 0) ? autocvar_pm_thirdPersonDistDown : autocvar_pm_thirdPersonDistUp;
 	dist = autocvar_pm_thirdPersonDist + (dist - autocvar_pm_thirdPersonDist) * ThirdPerson_PoseEase(fabs(pitch) / 90);
+	dist *= rig;
 
 	pivot = pSeat->m_vecPredictedOrigin;
-	pivot[2] += mins[2] + autocvar_pm_thirdPersonPivot
-	    + (autocvar_pm_thirdPersonPivotCrouch - autocvar_pm_thirdPersonPivot) * pSeat->m_flThirdPersonCrouch;
+	pivot[2] += mins[2] + rig * (autocvar_pm_thirdPersonPivot
+	    + (autocvar_pm_thirdPersonPivotCrouch - autocvar_pm_thirdPersonPivot) * pSeat->m_flThirdPersonCrouch);
 
 	/* eye to pivot, so a low ceiling can't swallow the pivot */
 	tracebox(GetEyePos(), -box, box, pivot, MOVE_NOMONSTERS, this);
 	pivot = trace_endpos;
 
-	near = pivot - fwd * autocvar_pm_thirdPersonNearBack + rgt * autocvar_pm_thirdPersonNearSide;
+	near = pivot + (rgt * autocvar_pm_thirdPersonNearSide - fwd * autocvar_pm_thirdPersonNearBack) * rig;
 	tracebox(pivot, -box, box, near, MOVE_NOMONSTERS, this);
 	near = trace_endpos;
 
-	want = pivot - fwd * dist + rgt * autocvar_pm_thirdPersonSide + upv * autocvar_pm_thirdPersonUp;
+	want = pivot - fwd * dist + (rgt * autocvar_pm_thirdPersonSide + upv * autocvar_pm_thirdPersonUp) * rig;
 	tracebox(near, -box, box, want, MOVE_NOMONSTERS, this);
 
 	/* pull in at once, ease back out so the camera doesn't pop */
