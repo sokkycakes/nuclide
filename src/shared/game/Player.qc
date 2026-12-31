@@ -1850,16 +1850,6 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	m_agPrevWallJumpCd = m_stilettoWallJumpCooldown;
 	m_agPrevAirStallTime = m_stilettoAirStallTime;
 
-	animgraph_update(skeletonindex, dt);
-
-	/* Keep the graph advancing underneath full-body moves for the return to gait. */
-	if (psycho || (juliet && health > 0 && m_julietDashRecovery > 0)) {
-		frame = psycho ? anim_top : anim_bottom;
-		frame1time = psycho ? MeleeGestureTime(anim_top, anim_top_time) : anim_bottom_time;
-		skel_build(skeletonindex, this, modelindex, 0, 0, 0, 1);
-		return;
-	}
-
 	/* fullBodyGestures heroes with a graph (ArchStiletto): the attack clip is
 	 * sampled on the networked attack clock, exactly as without a graph, so
 	 * the drawn axe matches the server's socket sweeps. It fades in over
@@ -1873,12 +1863,38 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 		m_agGestureWeight = (health > 0)
 		    ? max(0.0f, m_agGestureWeight - dt / AG_GESTURE_FADEOUT) : 0.0f;
 	}
-	if (m_agGestureWeight > 0.0f) {
-		float w = m_agGestureWeight;
-		w = w * w * (3.0f - 2.0f * w);
+	float gestureW = m_agGestureWeight * m_agGestureWeight * (3.0f - 2.0f * m_agGestureWeight);
+	/* animgraph_attack_layer: the graph layers the attack itself (sokky
+	 * 2026-12-31: "deltaed/layered properly in animgraph"): its change from
+	 * its own first frame goes on top of the upper body, and the legs take
+	 * the attack's stance only while he stands, so he keeps running or
+	 * falling under a swing. See the attack nodes in the hero's graph. */
+	bool attackLayer = GetDefBool("animgraph_attack_layer");
+	if (attackLayer) {
+		float stand = (onGround && !onWall)
+		    ? 1.0f - bound(0.0f, (horizSpeed - 40.0f) / 120.0f, 1.0f) : 0.0f;
+		stand = stand * stand * (3.0f - 2.0f * stand);
+		animgraph_setparam(skeletonindex, "attack_anim", (gestureW > 0.0f) ? m_agGestureFrame : -1.0f);
+		animgraph_setparam(skeletonindex, "attack_time", m_agGestureTime);
+		animgraph_setparam(skeletonindex, "attack_upper", gestureW);
+		animgraph_setparam(skeletonindex, "attack_legs", gestureW * stand);
+	}
+
+	animgraph_update(skeletonindex, dt);
+
+	/* Keep the graph advancing underneath full-body moves for the return to gait. */
+	if (psycho || (juliet && health > 0 && m_julietDashRecovery > 0)) {
+		frame = psycho ? anim_top : anim_bottom;
+		frame1time = psycho ? MeleeGestureTime(anim_top, anim_top_time) : anim_bottom_time;
+		skel_build(skeletonindex, this, modelindex, 0, 0, 0, 1);
+		return;
+	}
+
+	/* Without the graph layer the attack is drawn full-body over the graph. */
+	if (!attackLayer && gestureW > 0.0f) {
 		frame = m_agGestureFrame;
 		frame1time = m_agGestureTime;
-		skel_build(skeletonindex, this, modelindex, 1.0f - w, 0, 0, w);
+		skel_build(skeletonindex, this, modelindex, 1.0f - gestureW, 0, 0, gestureW);
 		frame = anim_bottom;
 		frame1time = anim_bottom_time;
 	}

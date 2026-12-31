@@ -18,14 +18,18 @@ entityDef hero_archstiletto
 	"camera_head_height"	"76"
 	"animBackend"			"0"
 	"fullBodyGestures"		"1"
+	"animgraph_attack_layer"	"1"
 	// Visual transitions only; attack clocks and socket damage stay authoritative.
 	"anim_blend_locomotion"	"0.26"
 	"anim_blend_attack"		"0.14"
 	"anim_blend_recovery"	"0.24"
 	/* Bulwark drives him with models/player/mhp3_hunter.animgraph (Clazy base
 	   clips retargeted by Tools/build_archstiletto_iqm.sh, arms locked to the
-	   axe grip, Arch_Twirl air stall). The axe swings stay full-body on the
-	   server's attack clock (fullBodyGestures), drawn over the graph.
+	   axe grip, Arch_Twirl air stall). His attacks (Wild Swing and its
+	   chain, the claw) play on the server attack clock (fullBodyGestures)
+	   and the graph layers them over his movement (animgraph_attack_layer):
+	   how each attack moves away from its first frame goes on his upper
+	   body, and its stance on his legs only while he stands still.
 	   Fallback bindings for engines without animgraph (FTE): scale and foot
 	   placement are baked into the IQM. 0 = weapon_02_001 (idle),
 	   1 = weapon_02_004 (run). Walking shares the run clip. */
