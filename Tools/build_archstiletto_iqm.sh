@@ -3,7 +3,8 @@
 # his four native MHP3 clips (idle, run, primary swing, ALT thrust) plus the
 # Clazy shared base clips retargeted with profile 'mhp3' (torso, head and legs
 # follow Clazy; arms keep the native two-handed Switch Axe grip) and the air
-# stall twirls from Tools/stiletto/make_arch_twirl.py.
+# stall twirls from Tools/stiletto/make_arch_twirl.py, the left-hand claw and
+# the Wild Swing primary (Tools/stiletto/make_wild_swing.py).
 #   Tools/build_archstiletto_iqm.sh       (run from the nuclide root)
 # Starts from the committed 4-clip model (git show 412425cc:...), so it can
 # be rerun after changing the clip list or the profile.
@@ -42,4 +43,7 @@ python3 Tools/stiletto/make_arch_twirl.py --iqm "$TMP/retarget.iqm" --out "$TMP/
 
 # Left-hand claw melee: free the hand from the axe, then author the clip.
 python3 Tools/stiletto/add_axe_bone.py --iqm "$TMP/twirl.iqm" --out "$TMP/axe.iqm"
-python3 Tools/stiletto/make_claw_clips.py --hero arch --iqm "$TMP/axe.iqm" --out $P/mhp3_hunter.iqm
+python3 Tools/stiletto/make_claw_clips.py --hero arch --iqm "$TMP/axe.iqm" --out "$TMP/claw.iqm"
+
+# Primary attack: Wild Swing style axe sweep (replaces weapon_11_015 in play).
+python3 Tools/stiletto/make_wild_swing.py --iqm "$TMP/claw.iqm" --out $P/mhp3_hunter.iqm

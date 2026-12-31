@@ -1,6 +1,6 @@
 // Animgraph for ArchStiletto (mhp3_hunter.iqm, MHP3 hunter rig + Switch Axe).
 // Built by Tools/build_archstiletto_iqm.sh:
-//  - Native MHP3 idle (weapon_02_001). The axe swings (weapon_11_015 primary,
+//  - Native MHP3 idle (weapon_02_001). The axe swings (Arch_WildSwing primary,
 //    weapon_11_018 ALT) are NOT graph actions: Player.qc plays them full-body
 //    on the server's attack clock over this graph ("fullBodyGestures"), so the
 //    drawn axe matches the socket sweeps that deal damage.

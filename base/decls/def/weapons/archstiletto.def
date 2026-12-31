@@ -1,4 +1,5 @@
-// Archstiletto primary: full-body weapon_11_015 with axe-head socket sweeps.
+// Archstiletto primary: full-body Arch_WildSwing (Wild Swing style sweep,
+// Tools/stiletto/make_wild_swing.py) with axe-head socket sweeps.
 // First-person slash2 is retimed to the same windup/contact/recovery windows.
 entityDef weapon_archstiletto
 {
@@ -24,13 +25,15 @@ entityDef weapon_archstiletto
 	"melee_damage"		"2"
 	"melee_range"		"128"
 	"melee_cleave"		"1"
-	// weapon_11_015: native frames 0..104 at 60 FPS. Active swing 26..42.
-	"act_attack"		"weapon_11_015"
-	"act_attack_crouch"	"weapon_11_015"
-	"fireRate"			"1.75"
-	"failRate"			"1.75"
-	"melee_hit_delay"	"0.4333333333"
-	"melee_active_end"	"0.7"
+	// Arch_WildSwing: frames 0..77 at 60 FPS. The head comes over his left
+	// side at 29, points straight ahead at 34 and is round to his right at 40.
+	// (The old native swing weapon_11_015 is still in the model.)
+	"act_attack"		"Arch_WildSwing"
+	"act_attack_crouch"	"Arch_WildSwing"
+	"fireRate"			"1.3"
+	"failRate"			"1.3"
+	"melee_hit_delay"	"0.4833333333"
+	"melee_active_end"	"0.6666666667"
 	"melee_socket_sweep"	"1"
 	"melee_sweep_tag_a"	"axe_head_a"
 	"melee_sweep_tag_b"	"axe_head_b"
