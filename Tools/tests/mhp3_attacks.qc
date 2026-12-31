@@ -61,26 +61,26 @@ static void MhpRun(void) {
     float ws = frameforname(p.modelindex,"Arch_WildSwing");
     MhpExpect(ws > 3, "primary IQM index");
     MhpExpect(frameforname(p.modelindex,"weapon_11_018") == 3, "melee IQM index");
-    MhpExpect(fabs(frameduration(p.modelindex,ws)-1.3) < 0.001, "primary duration at 60 FPS");
+    MhpExpect(fabs(frameduration(p.modelindex,ws)-88.0/60.0) < 0.001, "primary duration at 60 FPS");
     MhpExpect(fabs(frameduration(p.modelindex,3)-77.0/60.0) < 0.001, "melee duration at 60 FPS");
     ncWeaponBaseMelee w = spawn(ncWeaponBaseMelee);
     w.declclass = w.classname = "weapon_archstiletto";
     MhpStart(p,w);
     MhpExpect(p.anim_top == ws && p.anim_top_delay > 1.25, "primary starts full clip");
     MhpExpect(w.m_meleeSweepTagA > 0 && w.m_meleeSweepTagB > 0, "primary sockets exported");
-    MhpExpect(fabs(p.m_timeUntilNextAttack-0.85) < 0.001, "recovery locks attacks");
+    MhpExpect(fabs(p.m_timeUntilNextAttack-0.95) < 0.001, "recovery locks attacks");
     p.anim_bottom = 1;
-    p.anim_top_time = 34.0/60.0;
+    p.anim_top_time = 27.0/60.0;
     p.UpdatePlayerAnimation_Skeletal(0);
     MhpExpect(p.frame == ws, "full-body attack replaces gait");
     vector actual = gettaginfo(p,w.m_meleeSweepTagA);
-    vector reference = MhpSocket(p,ws,34.0/60.0,"axe_head_a");
+    vector reference = MhpSocket(p,ws,27.0/60.0,"axe_head_a");
     MhpExpect(vlen(actual-reference) < 0.01, "render skeleton and server sample agree");
     float began = w.m_meleeSweepStart;
     time += 0.1;
     w.PrimaryAttack();
     MhpExpect(w.m_meleeSweepStart == began, "holding fire cannot restart recovery");
-    vector hit = (MhpSocket(p,ws,34.0/60.0,"axe_head_a") + MhpSocket(p,ws,34.0/60.0,"axe_head_b"))*0.5;
+    vector hit = (MhpSocket(p,ws,27.0/60.0,"axe_head_a") + MhpSocket(p,ws,27.0/60.0,"axe_head_b"))*0.5;
     print(sprintf("MHP3_ATTACKS_SAMPLE primary=%v\n", hit-p.origin));
     MhpTarget target = MhpVictim(hit);
     time = began+0.2;
@@ -109,7 +109,7 @@ static void MhpRun(void) {
     /* Two targets on different parts of the arc both receive one hit. */
     time = 36; MhpStart(p,w);
     target = MhpVictim(hit);
-    MhpTarget second = MhpVictim((MhpSocket(p,ws,38.0/60.0,"axe_head_a")+MhpSocket(p,ws,38.0/60.0,"axe_head_b"))*0.5);
+    MhpTarget second = MhpVictim((MhpSocket(p,ws,31.0/60.0,"axe_head_a")+MhpSocket(p,ws,31.0/60.0,"axe_head_b"))*0.5);
     time += 0.72; w._MeleeSweepThink();
     MhpExpect(target.hits == 1 && second.hits == 1, "cleave without repeated damage");
     target.Destroy();second.Destroy();
@@ -131,7 +131,7 @@ static void MhpRun(void) {
     MhpExpect(p.anim_top == ws, "after recovery it starts over");
     /* Chained swings hit in the same window. */
     MhpAttackAt(p,w,0.45);
-    vector hitR = (MhpSocket(p,chainR,34.0/60.0,"axe_head_a") + MhpSocket(p,chainR,34.0/60.0,"axe_head_b"))*0.5;
+    vector hitR = (MhpSocket(p,chainR,27.0/60.0,"axe_head_a") + MhpSocket(p,chainR,27.0/60.0,"axe_head_b"))*0.5;
     target = MhpVictim(hitR);
     began = w.m_meleeSweepStart;
     time = began+0.2; w._MeleeSweepThink();

@@ -50,7 +50,7 @@ CHAIN_R = 'Arch_WildSwing_Chain_R'
 CHAIN_L = 'Arch_WildSwing_Chain_L'
 FPS = 60.0
 BASE = ('weapon_02_001', 0)
-SECONDS = 1.30
+SECONDS = 88 / FPS   # 1.467 s: shorter wind-up, longer end lag (see RETIME)
 
 # Model frame: x forward, y left, z up (units). Columns:
 # time s, hand midpoint relative to COG, shaft direction (grip -> head),
@@ -87,6 +87,28 @@ KEYS = [
 ]
 CONTACT = 0.567   # axe pointing straight ahead
 CHAIN = 0.85      # follow-through: the next swing may start from here (fireRate)
+
+# The key times above are the original 1.30 s timing. sokky 2026-12-31: "not
+# have a big wind up and swing sooner with a longer end lag instead". RETIME
+# maps them piecewise: the wind-up to the ready pose takes 0.18 s instead of
+# 0.30, the strike keeps its speed (contact 0.567 -> 0.447 s), and the
+# follow-through and the return to idle are stretched (chain from 0.95 s,
+# idle at 1.45 s). Hit window in the weapon def: 0.363 .. 0.547 s.
+RETIME = ((0.0, 0.0), (0.30, 0.18), (0.70, 0.58), (0.85, 0.95), (1.283, 1.45))
+
+
+def retime(t):
+    for (a0, b0), (a1, b1) in zip(RETIME, RETIME[1:]):
+        if t <= a1:
+            return b0 + (t - a0) * (b1 - b0) / (a1 - a0)
+    a0, b0 = RETIME[-1]
+    return b0 + (t - a0)
+
+
+def retime_keys(keys):
+    return [(retime(k[0]),) + tuple(k[1:]) for k in keys]
+
+
 IDLE_KEY = KEYS[0][1:]
 
 
@@ -97,7 +119,7 @@ def mirror(k):
 
 def chain_keys(start, swing):
     """A chained swing starts from the follow-through pose `start`, reaches
-    the ready pose by 0.30 s and then runs the swing keys on the same clock
+    the ready pose by 0.30 s (before RETIME) and then runs the swing keys on the same clock
     as the opening swing, so all three clips share one hit window."""
     return [(0.0,) + start[1:]] + swing
 
@@ -114,6 +136,8 @@ KEYS_CHAIN_R = chain_keys(_K, [mirror(k) for k in _SWING] + [
     (1.283,) + IDLE_KEY,
 ])
 KEYS_CHAIN_L = chain_keys(mirror(_K), [k for k in KEYS if k[0] >= 0.30])
+KEYS, KEYS_CHAIN_R, KEYS_CHAIN_L = (retime_keys(k) for k in (KEYS, KEYS_CHAIN_R, KEYS_CHAIN_L))
+CONTACT, CHAIN = retime(CONTACT), retime(CHAIN)
 CLIPS = ((CLIP, KEYS, True), (CHAIN_R, KEYS_CHAIN_R, False), (CHAIN_L, KEYS_CHAIN_L, False))
 UP = (0.0, 0.0, 1.0)
 
@@ -325,7 +349,7 @@ def swing_frames(m, keys, settle_in, state=None):
         # by the left hand below.
         axe_dir = qnorm(min_rot(shaft0, shaft))
         # Opening swing blends in from idle; every clip settles back to idle.
-        settle = (smooth(t / 0.10) if settle_in else 1.0) * (1.0 - smooth((t - 1.083) / 0.20))
+        settle = (smooth(t / 0.10) if settle_in else 1.0) * (1.0 - smooth((t - retime(1.083)) / 0.23))
         axe_use = slerp((0.0, 0.0, 0.0, 1.0), axe_dir, settle)
 
         pose = list(base)
@@ -353,10 +377,10 @@ def swing_frames(m, keys, settle_in, state=None):
         # The right hand slides up the handle toward the left for the swing
         # (the idle grip is 38 units wide, and with the axe pointing ahead
         # that put the pommel hand behind his hips) and back out after.
-        if t < 0.95:
-            spread = 1.0 - (1.0 - GRIP_SWING) * smooth(t / 0.30) if settle_in else GRIP_SWING
+        if t < retime(0.95):
+            spread = 1.0 - (1.0 - GRIP_SWING) * smooth(t / retime(0.30)) if settle_in else GRIP_SWING
         else:
-            spread = GRIP_SWING + (1.0 - GRIP_SWING) * smooth((t - 0.95) / 0.30)
+            spread = GRIP_SWING + (1.0 - GRIP_SWING) * smooth((t - retime(0.95)) / 0.35)
         gr = [vscale(g, spread) for g in grips]
         centre = vadd(cog, mid)
         centre = vadd(vscale(mid0, 1.0 - settle), vscale(centre, settle))
@@ -461,7 +485,7 @@ def swing_frames(m, keys, settle_in, state=None):
             out_state = (list(sides), list(rolls), list(grip_ref))
         # IK leaves small twists the idle pose doesn't have: fade them out
         # so the last frame is exactly the idle the graph returns to.
-        home = smooth((t - 1.10) / 0.17)
+        home = smooth((t - retime(1.10)) / 0.20)
         if home > 0:
             pose = [(vadd(vscale(p[0], 1 - home), vscale(b[0], home)), slerp(p[1], b[1], home), p[2])
                     for p, b in zip(pose, base)]
