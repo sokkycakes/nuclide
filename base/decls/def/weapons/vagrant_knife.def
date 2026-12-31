@@ -81,6 +81,10 @@ entityDef weapon_vagrant_knife
 	"hudSlotPos"			"0"
 	"weight"				"0"
 	"crosshair"				"none"
+	// third person: the crosshair sits where this projectile lands. The
+	// gravity is the one ncWeaponVagrantKnife::PrimaryAttack sets.
+	"crosshair_projectile"	"projectile_vagrant_throwknife"
+	"crosshair_gravity"		"1"
 	"ammoIcon"				"none"
 	"icon"					"weapon_axe.weapon"
 	"iconSelected"			"weapon_axe.weapon_s"
