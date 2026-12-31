@@ -2434,6 +2434,9 @@ Camera_DecelEase(float value, float goal, float accel)
 	return (goal > value) ? goal - left : goal + left;
 }
 
+/* closest distance ahead of the eye that shots are turned toward */
+#define THIRDPERSON_AIM_MINDIST 48
+
 /* Cosine ease between two camera poses, 0..1 */
 static float
 ThirdPerson_PoseEase(float t)
@@ -2444,9 +2447,10 @@ ThirdPerson_PoseEase(float t)
 /* Over-the-shoulder camera with Deadlock's rig (docs/thirdperson-camera.md).
  * It orbits a pivot above the feet, sits right of it, and eases its distance
  * between a level, a straight-down and a straight-up pose. When something is
- * in the way it falls back toward a near pose behind the shoulder. */
+ * in the way it falls back toward a near pose behind the shoulder.
+ * Only the rendered view passes advance, so its eases step once per frame. */
 vector
-ncPlayer::ThirdPersonCameraOrigin(vector camAngles)
+ncPlayer::ThirdPersonCameraOrigin(vector camAngles, bool advance)
 {
 	vector fwd = anglesToForward(camAngles);
 	vector rgt = anglesToRight(camAngles);
@@ -2464,8 +2468,9 @@ ncPlayer::ThirdPersonCameraOrigin(vector camAngles)
 		pitch += 360;
 	pitch = bound(-90, pitch, 90);
 
-	pSeat->m_flThirdPersonCrouch = Camera_DecelEase(pSeat->m_flThirdPersonCrouch,
-	    HasVFlags(VFL_CROUCHING) ? 1 : 0, autocvar_pm_thirdPersonCrouchAccel);
+	if (advance)
+		pSeat->m_flThirdPersonCrouch = Camera_DecelEase(pSeat->m_flThirdPersonCrouch,
+		    HasVFlags(VFL_CROUCHING) ? 1 : 0, autocvar_pm_thirdPersonCrouchAccel);
 
 	dist = (pitch > 0) ? autocvar_pm_thirdPersonDistDown : autocvar_pm_thirdPersonDistUp;
 	dist = autocvar_pm_thirdPersonDist + (dist - autocvar_pm_thirdPersonDist) * ThirdPerson_PoseEase(fabs(pitch) / 90);
@@ -2491,6 +2496,8 @@ ncPlayer::ThirdPersonCameraOrigin(vector camAngles)
 	if (full <= 0)
 		return near;
 	frac = trace_fraction;
+	if (!advance)
+		return near + (want - near) * min(frac, pSeat->m_flThirdPersonOut);
 	if (autocvar_pm_thirdPersonReturnSpeed > 0)
 		frac = min(frac, pSeat->m_flThirdPersonOut + autocvar_pm_thirdPersonReturnSpeed * clframetime / full);
 	pSeat->m_flThirdPersonOut = frac;
@@ -2523,28 +2530,55 @@ ncPlayer::UpdateAliveCam(void)
 			veh.UpdateView();
 	} else if (!IsDead()) {
 		if (autocvar_pm_thirdPerson == TRUE) {
-			vector tpOrigin = ThirdPersonCameraOrigin(view_angles);
-			g_view.SetCameraOrigin(tpOrigin);
-
-			/* Shots follow the eye ray, but the HUD crosshair is the
-			 * centre of the screen and this camera sits off to the side.
-			 * Look at what the eye ray hits, so shots land on it. */
-			if (autocvar_pm_thirdPersonAimConverge) {
-				vector eyePos = GetEyePos();
-				vector aimFwd = anglesToForward(view_angles);
-				traceline(eyePos, eyePos + aimFwd * 8192, MOVE_NORMAL, this);
-				vector toAim = trace_endpos - tpOrigin;
-				if (toAim * aimFwd > 1) {
-					vector tpAngles = vectoangles(toAim);
-					tpAngles[2] = view_angles[2];
-					g_view.SetCameraAngle(tpAngles);
-				}
-			}
+			g_view.SetCameraOrigin(ThirdPersonCameraOrigin(view_angles, true));
 		}
 	}
 
 	Shake_Update(this);
 	g_view.AddPunchAngle(m_punchAngle);
+}
+
+/* The third-person camera sits off to the side of the eye the shots leave
+ * from. Aim the player at what the centre of the screen shows, so shots land on
+ * the crosshair and the camera itself never has to turn. Movement stays
+ * relative to the camera. */
+void
+ncPlayer::ThirdPersonAimInput(void)
+{
+	vector viewAng = input_angles;
+	vector fwd, eye, cam, start, toAim, aim, move;
+	float yaw;
+
+	pSeat->m_vecThirdPersonAim = viewAng;
+
+	if (autocvar_pm_thirdPerson != TRUE || !autocvar_pm_thirdPersonAimConverge)
+		return;
+	if (vehicle || IsDead() || ncXRManager::Available(this))
+		return;
+
+	fwd = anglesToForward(viewAng);
+	eye = pSeat->m_vecPredictedOrigin + view_ofs;
+	cam = ThirdPersonCameraOrigin(viewAng, false);
+
+	/* skip what is between the camera and the player */
+	start = cam + fwd * max(0, (eye - cam) * fwd);
+	traceline(start, start + fwd * 8192, MOVE_NORMAL, this);
+	toAim = trace_endpos - eye;
+
+	/* right against a wall the angle would get extreme */
+	if (toAim * fwd < THIRDPERSON_AIM_MINDIST)
+		toAim = start + fwd * THIRDPERSON_AIM_MINDIST - eye;
+
+	aim = vectoangles(toAim);
+	aim[0] = bound(-89, fixAngleDelta(aim[0]), 89);
+	aim[2] = viewAng[2];
+
+	yaw = (viewAng[1] - aim[1]) * (M_PI / 180);
+	move = input_movevalues;
+	input_movevalues[0] = rint(move[0] * cos(yaw) + move[1] * sin(yaw));
+	input_movevalues[1] = rint(move[1] * cos(yaw) - move[0] * sin(yaw));
+	input_angles = aim;
+	pSeat->m_vecThirdPersonAim = aim;
 }
 
 var float autocvar_cl_forwardspeed = 190;
@@ -2673,6 +2707,8 @@ ncPlayer::ClientInputFrame(void)
 	input_movevalues[0] = floor(input_movevalues[0]);
 	input_movevalues[1] = floor(input_movevalues[1]);
 	input_movevalues[2] = floor(input_movevalues[2]);
+
+	ThirdPersonAimInput();
 }
 
 void

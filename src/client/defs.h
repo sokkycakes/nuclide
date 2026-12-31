@@ -383,6 +383,7 @@ struct
 	/* third-person camera smoothing (Player.qc ThirdPersonCameraOrigin) */
 	float m_flThirdPersonCrouch;
 	float m_flThirdPersonOut;
+	vector m_vecThirdPersonAim;	/* aim angles last sent, see ThirdPersonAimInput */
 
 	/* spectator chase camera (View.qc Spectator_UpdateChaseCam) */
 	int m_iSpecDolly;		/* zoom step, 0 = the player's own view */

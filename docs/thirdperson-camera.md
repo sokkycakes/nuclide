@@ -70,11 +70,18 @@ default is already 90, so it is unchanged.
 * `pm_thirdPersonReturnSpeed` 300, an estimate. Deadlock softens walls with a
   cone of 128 traces, which is not ported.
 * The near pose uses its level-pitch distance at every pitch.
-* `pm_thirdPersonAimConverge`. Our shots follow the eye ray, and the HUD
-  crosshair is the screen centre, so the camera turns to look at what the eye
-  ray hits. The view therefore shifts slightly when the target distance jumps.
-  Set it to 0 to keep the camera parallel to the aim; shots then land off the
-  crosshair at close range.
+* `pm_thirdPersonAimConverge`. The camera always looks exactly where the mouse
+  points. Shots leave from the eye, off to the side, so the client sends aim
+  angles turned toward what the screen centre shows
+  (`ncPlayer::ThirdPersonAimInput`), and turns the move input back by the same
+  amount so walking stays relative to the camera. Set it to 0 to aim parallel to
+  the camera; shots then land off the crosshair at close range. Before this the
+  camera itself turned, up to 40 degrees, whenever the target distance jumped.
+* The crosshair marks the landing point of a projectile that arcs, in third
+  person only. A weapon opts in with `crosshair_projectile` and
+  `crosshair_gravity` in its entityDef; Vagrant's knife does. Everything else
+  keeps the engine's crosshair in the centre. Code: `Cross_DrawArc` in
+  `src/client/crosshair.qc`.
 
 Not ported: the zoomed (`gunaim`) pose, camera wobble, and each hero's own
 hand-tuned distances.

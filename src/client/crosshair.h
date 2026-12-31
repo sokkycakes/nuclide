@@ -82,4 +82,14 @@ void Cross_DrawSubRGB(string materialPath, vector sizeXY, vector sourcePosXY, ve
 @param alphaValue is the alpha values to use on the whole surface.*/
 void Cross_DrawSubRGBA(string materialPath, vector sizeXY, vector sourcePosXY, vector sourceSizeXY, vector colorRGB, float alphaValue);
 
+/** Name of the arcing projectile the third-person crosshair should follow, or "".
+Weapons opt in with "crosshair_projectile" (and "crosshair_gravity", default 1). */
+string Cross_ArcProjectile(void);
+
+/** Draw the engine's crosshair where that projectile will land. Call after renderscene.
+
+@param viewPos is the top left of the view, in virtual pixels.
+@param viewSize is the size of the view, in virtual pixels.*/
+void Cross_DrawArc(vector viewPos, vector viewSize);
+
 /** @} */ // end of client
