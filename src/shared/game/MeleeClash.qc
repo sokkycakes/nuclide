@@ -5,8 +5,9 @@
  * aimed back at the swinger, neither swing deals damage. Both swings end,
  * both players are pushed apart, and both lose melee for a while:
  *   hero def "melee_clash_lockout"   seconds (default stiletto_melee_clash_lockout, 3)
- *   hero def "melee_clash_locks_primary" 1 also locks the held weapon
- *                                    (ArchStiletto: his primary is his axe)
+ * The lock (ncPlayer.m_meleeClashLock) gates the light melee and any held
+ * ncWeaponBaseMelee weapon, so ArchStiletto's axe primary too. It never
+ * blocks EX moves or guns (sokky, 2026-12-31).
  *
  * A swing is live from stiletto_melee_clash_window seconds before its hit
  * starts until that long after its hit window ends, as long as it has not
@@ -95,12 +96,9 @@ MeleeClash_Lockout(entity player)
 	if (lock <= 0) {
 		lock = autocvar_stiletto_melee_clash_lockout;
 	}
-	/* Gates the light melee and any ncWeaponBaseMelee swing (Arch's axe).
-	 * Networked and predicted, like the reflect lock. */
-	pl.m_heroMeleeCooldown = max(pl.m_heroMeleeCooldown, lock);
-	if (pl.GetDefBool("melee_clash_locks_primary")) {
-		pl.m_timeUntilNextAttack = max(pl.m_timeUntilNextAttack, lock);
-	}
+	/* Its own networked timer, not m_heroMeleeCooldown, which the EX
+	 * Double Laser also waits on. */
+	pl.m_meleeClashLock = max(pl.m_meleeClashLock, lock);
 }
 
 /* True when this hit on target clashed with target's own swing. */
@@ -157,7 +155,7 @@ ncWeaponBaseMelee::_MeleeClash(entity target, vector hitPos)
 	if (autocvar_stiletto_melee_clash_debug) {
 		print(sprintf("[melee_clash] %d (%s) vs %d (%s) dist=%g lock=%g/%g\n",
 			num_for_edict(us), classname, num_for_edict(them), theirs.classname, dist,
-			us.m_heroMeleeCooldown, them.m_heroMeleeCooldown));
+			us.m_meleeClashLock, them.m_meleeClashLock));
 	}
 	return (true);
 }

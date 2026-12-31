@@ -103,7 +103,7 @@ ncWeaponBaseMelee::PrimaryAttack(void)
 	}
 
 	p = (ncPlayer)GetOwner();
-	if (!p || p.m_heroMeleeCooldown > 0.0f) {
+	if (!p || p.m_heroMeleeCooldown > 0.0f || p.m_meleeClashLock > 0.0f) {
 		return;
 	}
 

@@ -57,9 +57,16 @@ void MCSetup(void) {
     mcWA[0].DoSwingTrace();
     MC(mcB[0].health == 100 && mcA[0].health == 100, "a clash hurts nobody");
     MC(mcWA[0].m_meleeClashCancelled && mcWB[0].m_meleeClashCancelled, "both swings are spent");
-    MC(fabs(mcA[0].m_heroMeleeCooldown - 3) < 0.001 && fabs(mcB[0].m_heroMeleeCooldown - 3) < 0.001,
-        sprintf("both lose melee for 3 s (%g, %g)", mcA[0].m_heroMeleeCooldown, mcB[0].m_heroMeleeCooldown));
-    MC(mcA[0].m_timeUntilNextAttack <= 0 && mcB[0].m_timeUntilNextAttack <= 0, "a gun hero keeps the primary");
+    MC(fabs(mcA[0].m_meleeClashLock - 3) < 0.001 && fabs(mcB[0].m_meleeClashLock - 3) < 0.001,
+        sprintf("both lose melee for 3 s (%g, %g)", mcA[0].m_meleeClashLock, mcB[0].m_meleeClashLock));
+    MC(mcA[0].m_timeUntilNextAttack <= 0 && mcA[0].m_heroMeleeCooldown <= 0,
+        "the EX Double Laser gates (next attack, melee cooldown) stay clear");
+    ncWeapon gun = (ncWeapon)EntityDef_CreateClassname("weapon_collier_sidearm");
+    gun.SetOwner(mcA[0]);
+    MC(gun.CanFire(), "a gun hero keeps the primary");
+    mcA[0].m_heroMeleeNextTime = 0;
+    HeroActions_MeleePress(mcA[0]);
+    MC(mcA[0].m_heroMeleeNextTime == 0, "the light melee press is refused");
     MC(mcA[0].velocity[0] < -200 && mcB[0].velocity[0] > 200,
         sprintf("they are pushed apart (%v, %v)", mcA[0].velocity, mcB[0].velocity));
     /* the cancelled pending hit must not fire later */
@@ -78,7 +85,7 @@ void MCSetup(void) {
     mcWB[2]._MeleeClashBegin(0, 0);
     mcWA[2]._MeleeClashBegin(0, 0);
     mcWA[2].DoSwingTrace();
-    MC(mcB[2].health < 100 && mcA[2].m_heroMeleeCooldown <= 0, "a swing aimed elsewhere doesn't clash");
+    MC(mcB[2].health < 100 && mcA[2].m_meleeClashLock <= 0, "a swing aimed elsewhere doesn't clash");
 
     /* 3: Vagrant (2.5 s) vs ArchStiletto's claw on the sweep path (2 s + primary) */
     MCPair(3, "hero_archstiletto", "hero_archstiletto_melee", "hero_vagrant", "hero_vagrant_melee", 60, 180);
@@ -87,10 +94,19 @@ void MCSetup(void) {
     vector at = mcB[3].origin;
     mcWA[3]._MeleeSweepTrace(at - '30 0 0', at - '10 0 0', 18);
     MC(mcB[3].health == 100, sprintf("Arch's sweep clashes (Vagrant health %g)", mcB[3].health));
-    MC(fabs(mcA[3].m_heroMeleeCooldown - 2) < 0.001 && fabs(mcA[3].m_timeUntilNextAttack - 2) < 0.001,
-        sprintf("Arch loses melee and primary for 2 s (%g, %g)", mcA[3].m_heroMeleeCooldown, mcA[3].m_timeUntilNextAttack));
-    MC(fabs(mcB[3].m_heroMeleeCooldown - 2.5) < 0.001 && mcB[3].m_timeUntilNextAttack <= 0,
-        sprintf("Vagrant loses melee for 2.5 s (%g)", mcB[3].m_heroMeleeCooldown));
+    MC(fabs(mcA[3].m_meleeClashLock - 2) < 0.001 && mcA[3].m_timeUntilNextAttack <= 0,
+        sprintf("Arch loses melee for 2 s (%g)", mcA[3].m_meleeClashLock));
+    ncWeapon axe = (ncWeapon)EntityDef_CreateClassname("weapon_archstiletto");
+    axe.SetOwner(mcA[3]);
+    MC(!axe.CanFire(), "and his axe primary");
+    mcA[3].m_meleeClashLock = 0;
+    MC(axe.CanFire(), "the axe fires again once the lock ends");
+    mcA[3].m_meleeClashLock = 2;
+    MC(fabs(mcB[3].m_meleeClashLock - 2.5) < 0.001,
+        sprintf("Vagrant loses melee for 2.5 s (%g)", mcB[3].m_meleeClashLock));
+    ncWeapon knife = (ncWeapon)EntityDef_CreateClassname("weapon_vagrant_knife");
+    knife.SetOwner(mcB[3]);
+    MC(knife.CanFire(), "Vagrant can still throw the warpknife");
     mcWA[3]._MeleeSweepTrace(at - '30 0 0', at - '10 0 0', 18);
     MC(mcB[3].health == 100, "the rest of Arch's sweep is spent");
 
@@ -117,7 +133,7 @@ void MCSetup(void) {
     MC(mcB[5].health == 100, "guard blocks the swing");
     MC(fabs(mcA[5].velocity[0] + 320) < 1 && vlen(mcB[5].velocity) < 1,
         sprintf("the swinger is pushed back 320 u/s, the guard stays (%v, %v)", mcA[5].velocity, mcB[5].velocity));
-    MC(mcA[5].m_heroMeleeCooldown <= 0, "a block is not a clash");
+    MC(mcA[5].m_meleeClashLock <= 0, "a block is not a clash");
 
     /* 6: perfect parry pushes harder */
     MCPair(6, "hero_collier", "hero_collier_melee", "hero_collier", "hero_collier_melee", 48, 180);

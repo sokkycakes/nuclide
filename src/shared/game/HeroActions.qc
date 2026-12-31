@@ -715,7 +715,7 @@ HeroActions_MeleePress(entity player)
 		return;
 	}
 
-	if (pl.m_heroMeleeCooldown > 0.0f) {
+	if (pl.m_heroMeleeCooldown > 0.0f || pl.m_meleeClashLock > 0.0f) {
 		return;
 	}
 
@@ -1126,6 +1126,7 @@ HeroActions_InitResources(entity player)
 	pl.m_heroWeaponMode = 0;
 	pl.m_heroMeleeHolster = 0.0f;
 	pl.m_heroMeleeCooldown = 0.0f;
+	pl.m_meleeClashLock = 0.0f;
 	HeroActions_ClearGuard(pl);
 }
 

@@ -319,6 +319,8 @@ private:
 	NETWORKED_FLOAT(m_heroMeleeHolster)
 	/* Backstab recovery blocks melee only, including client prediction. */
 	NETWORKED_FLOAT(m_heroMeleeCooldown)
+	/* melee clash lockout (MeleeClash.qc): melee only, never EX moves */
+	NETWORKED_FLOAT(m_meleeClashLock)
 	NETWORKED_FLOAT(m_timeSinceJump)
 	NETWORKED_FLOAT(m_timeSinceTeleport)
 	NETWORKED_VECTOR(m_punchAngle)
