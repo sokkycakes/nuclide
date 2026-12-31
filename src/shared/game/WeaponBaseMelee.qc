@@ -34,6 +34,9 @@
  *   "melee_shaft_radius"   half-extent for the shaft hulls (default: sweep radius)
  *   "melee_shaft_damage"   damage for shaft hits (default: melee_damage)
  *   "melee_shaft_push_scale" multiplier on melee_push for shaft hits (default 1)
+ *   "act_attack_chain_a/b"   optional: attacking again while the previous
+ *                          swing recovers plays a, then b, a, ... (same
+ *                          hit window and fireRate as act_attack)
  *
  * Parent keys that still apply:
  *   "testDistance"   must be 0 for TF2-style swings (see above)
@@ -171,6 +174,20 @@ ncWeaponBaseMelee::PrimaryAttack(void)
 		actName = GetDefString("act_attack");
 		if (!STRING_SET(actName)) {
 			actName = "ref_shoot_knife";
+		}
+	}
+	/* Chained swings (Arch's Wild Swing): attacking again while the last
+	 * swing still recovers alternates act_attack_chain_a / _b. Decided from
+	 * the predicted anim_top fields, so client and server pick the same. */
+	string chainA = GetDefString("act_attack_chain_a");
+	string chainB = GetDefString("act_attack_chain_b");
+	if (STRING_SET(chainA) && STRING_SET(chainB) && p.modelindex > 0
+	    && p.anim_top_delay > 0.0f) {
+		if (p.anim_top == frameforname(p.modelindex, chainA)) {
+			actName = chainB;
+		} else if (p.anim_top == frameforname(p.modelindex, chainB)
+		    || p.anim_top == frameforname(p.modelindex, actName)) {
+			actName = chainA;
 		}
 	}
 	if (STRING_SET(actName) && p.modelindex > 0) {

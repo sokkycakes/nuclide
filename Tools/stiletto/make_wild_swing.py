@@ -7,7 +7,11 @@ was: the original was studied for its path and timing only, and this clip is
 posed here from our own key table on ArchStiletto's skeleton. No Capcom
 animation data is read or stored.
 
-What the key table describes (one swing of the figure-eight):
+Three clips make the alternating figure-eight. A click plays Arch_WildSwing
+(over his left); clicking again while it recovers chains Arch_WildSwing_Chain_R
+(the mirror, over his right), then Arch_WildSwing_Chain_L, and so on. Chained
+clips start from the previous clip's follow-through pose at CHAIN (= fireRate)
+and share its hit window. What the opening key table describes:
   wind-up   both hands rise to the left shoulder, the axe falls back behind him
   swing     the head comes up over his left side, drops across the front at
             knee to waist height while he squats and twists right, then carries
@@ -20,7 +24,7 @@ solved by IK so the feet stay planted. Hit sockets (axe_head_*) ride along.
 
   make_wild_swing.py --iqm in.iqm --out out.iqm
 
-Rerunning replaces an existing clip of the same name.
+Rerunning replaces existing clips of the same names.
 """
 import argparse
 import math
@@ -34,6 +38,8 @@ from make_claw_clips import (axis_quat, slerp, smooth, hermite,
                              set_world_rot, frame_bounds)
 
 CLIP = 'Arch_WildSwing'
+CHAIN_R = 'Arch_WildSwing_Chain_R'
+CHAIN_L = 'Arch_WildSwing_Chain_L'
 FPS = 60.0
 BASE = ('weapon_02_001', 0)
 SECONDS = 1.30
@@ -62,6 +68,33 @@ KEYS = [
     (1.283, (8.9, -2.0, -0.3), (-0.32, -0.90, -0.30), 0, 0, 0),
 ]
 CONTACT = 0.567   # axe pointing straight ahead
+CHAIN = 0.85      # follow-through: the next swing may start from here (fireRate)
+IDLE_KEY = KEYS[0][1:]
+
+
+def mirror(k):
+    t, mid, shaft, yaw, lean, drop = k
+    return (t, (mid[0], -mid[1], mid[2]), (shaft[0], -shaft[1], shaft[2]), -yaw, lean, drop)
+
+
+def chain_keys(start, swing):
+    """A chained swing starts from the follow-through pose `start`, reaches
+    the ready pose by 0.30 s and then runs the swing keys on the same clock
+    as the opening swing, so all three clips share one hit window."""
+    return [(0.0,) + start[1:]] + swing
+
+
+_K = next(k for k in KEYS if k[0] == CHAIN)
+_SWING = [k for k in KEYS if 0.30 <= k[0] <= CHAIN]
+# Mashing alternates: opening swing over the left (KEYS), then the mirror
+# over the right, then over the left again from the right's follow-through.
+KEYS_CHAIN_R = chain_keys(_K, [mirror(k) for k in _SWING] + [
+    (1.05, (2.0, 0.0, 4.0), (-0.85, -0.10, -0.35), 10, 2, 1),
+    (1.283,) + IDLE_KEY,
+])
+KEYS_CHAIN_L = chain_keys(mirror(_K), [k for k in KEYS if k[0] >= 0.30])
+CLIPS = ((CLIP, KEYS, True), (CHAIN_R, KEYS_CHAIN_R, False), (CHAIN_L, KEYS_CHAIN_L, False))
+UP = (0.0, 0.0, 1.0)
 
 SPINE = ['BD-00', 'BD-01']
 NECK = 'NK-00'
@@ -73,10 +106,10 @@ KNEE_POLE = (1.0, 0.0, 0.0)
 LEG_SPREAD = 3.0   # feet step a little wider as he squats
 
 
-def sample(t):
-    ts = [k[0] for k in KEYS]
-    vec = lambda c: tuple(hermite(ts, [k[c][a] for k in KEYS], t) for a in range(3))
-    num = lambda c: hermite(ts, [float(k[c]) for k in KEYS], t)
+def sample(keys, t):
+    ts = [k[0] for k in keys]
+    vec = lambda c: tuple(hermite(ts, [k[c][a] for k in keys], t) for a in range(3))
+    num = lambda c: hermite(ts, [float(k[c]) for k in keys], t)
     return vec(1), vnorm(vec(2)), num(3), num(4), num(5)
 
 
@@ -119,7 +152,7 @@ def set_world_pos(m, pose, j, pos):
     pose[j] = (qrot(qconj(wq[p]), vsub(pos, wp[p])), q, s)
 
 
-def swing_frames(m):
+def swing_frames(m, keys, settle_in):
     J = m.jmap
     clip, f0 = BASE
     base = m.decode_frame(m.amap[clip]['first_frame'] + f0)
@@ -135,18 +168,18 @@ def swing_frames(m):
     grips = [vsub(h, mid0) for h in hands0]
 
     frames, worst = [], 0.0
-    axe_q = (0.0, 0.0, 0.0, 1.0)
-    prev_dir = shaft0
+    to_up = min_rot(shaft0, UP)
     # Frame count = SECONDS * FPS so the engine's clip length is SECONDS.
     count = int(round(SECONDS * FPS))
     for i in range(count):
         t = i / FPS
-        mid, shaft, yaw, lean, drop = sample(t)
-        # Parallel-transport the axe so it never spins about its own shaft.
-        axe_q = qnorm(qmul(min_rot(prev_dir, shaft), axe_q))
-        prev_dir = shaft
-        # Back to the idle grip at both ends.
-        settle = smooth(t / 0.10) * (1.0 - smooth((t - 1.083) / 0.20))
+        mid, shaft, yaw, lean, drop = sample(keys, t)
+        # The axe's turn is a function of where it points (via straight up;
+        # the shaft never points straight down), so a chained clip starting
+        # from the same key is the same pose and there is no pop.
+        axe_q = qnorm(qmul(min_rot(UP, shaft), to_up))
+        # Opening swing blends in from idle; every clip settles back to idle.
+        settle = (smooth(t / 0.10) if settle_in else 1.0) * (1.0 - smooth((t - 1.083) / 0.20))
         axe_use = slerp((0.0, 0.0, 0.0, 1.0), axe_q, settle)
 
         pose = list(base)
@@ -193,6 +226,12 @@ def swing_frames(m):
             worst = max(worst, two_bone(m, pose, arm[:3], target, arm[3]))
             _, wq2, _ = m.fk(pose)
             set_world_rot(m, pose, wq2, J[arm[2]], qmul(axe_use, hq))
+        # IK leaves small twists the idle pose doesn't have: fade them out
+        # so the last frame is exactly the idle the graph returns to.
+        home = smooth((t - 1.10) / 0.17)
+        if home > 0:
+            pose = [(vadd(vscale(p[0], 1 - home), vscale(b[0], home)), slerp(p[1], b[1], home), p[2])
+                    for p, b in zip(pose, base)]
         if frames:
             pose = [(p[0], qhemi(p[1], q[1]), p[2]) for p, q in zip(pose, frames[-1])]
         frames.append(pose)
@@ -207,23 +246,26 @@ def main():
     m = IQMFile(args.iqm)
 
     frames, anims, bounds = [], [], []
+    names = [c[0] for c in CLIPS]
     for a in m.anims:
-        if a['name'] == CLIP:
+        if a['name'] in names:
             continue
         src = range(a['first_frame'], a['first_frame'] + a['num_frames'])
         anims.append(dict(a, first_frame=len(frames)))
         frames.extend(m.decode_frame(i) for i in src)
         if m.bounds:
             bounds.extend(m.bounds[i] for i in src)
-    out, worst = swing_frames(m)
-    anims.append({'name': CLIP, 'name_ofs': None, 'first_frame': len(frames),
-                  'num_frames': len(out), 'framerate': FPS, 'flags': 0})
-    frames.extend(out)
-    if m.bounds:
-        bounds.extend(frame_bounds(m, f) for f in out)
+    for name, keys, settle_in in CLIPS:
+        out, worst = swing_frames(m, keys, settle_in)
+        anims.append({'name': name, 'name_ofs': None, 'first_frame': len(frames),
+                      'num_frames': len(out), 'framerate': FPS, 'flags': 0})
+        frames.extend(out)
+        if m.bounds:
+            bounds.extend(frame_bounds(m, f) for f in out)
+        print(f'{name}: {len(out)} frames, contact {CONTACT} s, chain {CHAIN} s, '
+              f'worst hand miss {worst:.1f} units')
     write_iqm_with_appended_anims(m, frames, anims, bounds, args.out)
-    print(f'Wrote {args.out}: {CLIP}, {len(out)} frames, contact {CONTACT} s, '
-          f'worst hand miss {worst:.1f} units')
+    print(f'Wrote {args.out}')
 
 
 if __name__ == '__main__':

@@ -88,16 +88,21 @@ __wrap void CSQC_UpdateView(float w, float h, float focus) {
     MhpViewExpect(fabs(mapped-34.0/30.0) < 0.001, "slash starts at damage window");
     mapped = View_MeleePose("weapon_archstiletto", 40.0/60.0, offset, rotation);
     MhpViewExpect(fabs(mapped-45.0/30.0) < 0.001, "slash ends at damage window");
-    mapped = View_MeleePose("weapon_archstiletto", 1.3, offset, rotation);
+    mapped = View_MeleePose("weapon_archstiletto", 0.85, offset, rotation);
     MhpViewExpect(fabs(mapped-2) < 0.001, "slash returns to idle at recovery end");
     float previous = -1;
     bool monotonic = true;
-    for (float elapsed = 0; elapsed <= 1.3; elapsed += 0.01) {
+    for (float elapsed = 0; elapsed <= 0.85; elapsed += 0.01) {
         mapped = View_MeleePose("weapon_archstiletto", elapsed, offset, rotation);
         if (mapped < previous || mapped > 2.001) monotonic = false;
         previous = mapped;
     }
     MhpViewExpect(monotonic, "slash playback never rewinds or loops");
+    p.anim_top = frameforname(p.modelindex,"Arch_WildSwing_Chain_R");
+    p.anim_top_time = 0;
+    MhpViewExpect(View_MeleeAttackDef(p) == "weapon_archstiletto", "chained swing keeps the viewmodel slash");
+    p.anim_top = frameforname(p.modelindex,"Arch_WildSwing_Chain_L");
+    MhpViewExpect(View_MeleeAttackDef(p) == "weapon_archstiletto", "return swing keeps the viewmodel slash");
     p.m_heroMeleeHolster = 77.0/90.0;
     MhpViewExpect(View_MeleeAttackDef(p) == "", "predicted ALT does not repeat old primary");
     p.anim_top = frameforname(p.modelindex,"Arch_Claw");

@@ -244,6 +244,15 @@ View_MeleeAttackDef(ncPlayer pl)
 		attackDef = pl.m_activeWeapon.declclass;
 		clip = EntityDef_GetKeyValue(attackDef, "act_attack");
 		sequence = STRING_SET(clip) ? frameforname(pl.modelindex, clip) : -1;
+		/* Chained swings share the opening swing's timing keys. */
+		if (sequence >= 0 && pl.anim_top != sequence) {
+			for (int c = 0; c < 2; c++) {
+				clip = EntityDef_GetKeyValue(attackDef, c ? "act_attack_chain_b" : "act_attack_chain_a");
+				if (STRING_SET(clip) && frameforname(pl.modelindex, clip) == pl.anim_top) {
+					sequence = pl.anim_top;
+				}
+			}
+		}
 	}
 	/* Def-space attack clock: Boss Installs run it faster than real time. */
 	if (sequence < 0 || pl.anim_top != sequence

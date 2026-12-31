@@ -32,7 +32,10 @@ static MhpTarget MhpVictim(vector pos) {
     setorigin(target, pos);
     return target;
 }
-static void MhpStart(ncPlayer p, ncWeaponBaseMelee w) {
+/* Attack while the previous gesture still has `recovering` seconds left
+ * (> 0 chains Arch's Wild Swing; no frames run here to count it down). */
+static void MhpAttackAt(ncPlayer p, ncWeaponBaseMelee w, float recovering) {
+    p.anim_top_delay = recovering;
     p.m_timeUntilNextAttack = 0;
     p.m_heroGuardState = 0;
     p.health = 20;
@@ -40,6 +43,9 @@ static void MhpStart(ncPlayer p, ncWeaponBaseMelee w) {
     w.owner = p;
     p.m_activeWeapon = w;
     w.PrimaryAttack();
+}
+static void MhpStart(ncPlayer p, ncWeaponBaseMelee w) {
+    MhpAttackAt(p, w, 0);
 }
 static void MhpRun(void) {
     float savedTime = time;
@@ -62,7 +68,7 @@ static void MhpRun(void) {
     MhpStart(p,w);
     MhpExpect(p.anim_top == ws && p.anim_top_delay > 1.25, "primary starts full clip");
     MhpExpect(w.m_meleeSweepTagA > 0 && w.m_meleeSweepTagB > 0, "primary sockets exported");
-    MhpExpect(fabs(p.m_timeUntilNextAttack-1.3) < 0.001, "recovery locks attacks");
+    MhpExpect(fabs(p.m_timeUntilNextAttack-0.85) < 0.001, "recovery locks attacks");
     p.anim_bottom = 1;
     p.anim_top_time = 34.0/60.0;
     p.UpdatePlayerAnimation_Skeletal(0);
@@ -107,6 +113,32 @@ static void MhpRun(void) {
     time += 0.72; w._MeleeSweepThink();
     MhpExpect(target.hits == 1 && second.hits == 1, "cleave without repeated damage");
     target.Destroy();second.Destroy();
+
+    /* Wild Swing chain: attacking again while a swing recovers alternates
+     * sides; after the swing has ended it opens over the left again. */
+    float chainR = frameforname(p.modelindex,"Arch_WildSwing_Chain_R");
+    float chainL = frameforname(p.modelindex,"Arch_WildSwing_Chain_L");
+    MhpExpect(chainR > ws && chainL > ws, "chain clips exported");
+    time = 38; MhpStart(p,w);
+    MhpExpect(p.anim_top == ws, "first swing opens over the left");
+    MhpAttackAt(p,w,0.45);
+    MhpExpect(p.anim_top == chainR, "second swing mirrors over the right");
+    MhpAttackAt(p,w,0.45);
+    MhpExpect(p.anim_top == chainL, "third swing comes back over the left");
+    MhpAttackAt(p,w,0.45);
+    MhpExpect(p.anim_top == chainR, "chain keeps alternating");
+    MhpAttackAt(p,w,-0.1);
+    MhpExpect(p.anim_top == ws, "after recovery it starts over");
+    /* Chained swings hit in the same window. */
+    MhpAttackAt(p,w,0.45);
+    vector hitR = (MhpSocket(p,chainR,34.0/60.0,"axe_head_a") + MhpSocket(p,chainR,34.0/60.0,"axe_head_b"))*0.5;
+    target = MhpVictim(hitR);
+    began = w.m_meleeSweepStart;
+    time = began+0.2; w._MeleeSweepThink();
+    MhpExpect(target.hits == 0, "chained windup cannot damage");
+    time = began+0.72; w._MeleeSweepThink();
+    MhpExpect(target.hits == 1, "chained swing sweeps its active window");
+    target.Destroy();
 
     time = 40;MhpStart(p,w);target=MhpVictim(hit);p.health=0;
     time += 0.6;w._MeleeSweepThink();

@@ -27,11 +27,17 @@ entityDef weapon_archstiletto
 	"melee_cleave"		"1"
 	// Arch_WildSwing: frames 0..77 at 60 FPS. The head comes over his left
 	// side at 29, points straight ahead at 34 and is round to his right at 40.
+	// Attacking again from 0.85 s (fireRate) while it recovers chains the
+	// mirrored swing over his right, then left again, and so on: each chain
+	// clip starts from the last one's follow-through pose and shares this hit
+	// window. Left alone, a swing recovers to idle at 1.3 s.
 	// (The old native swing weapon_11_015 is still in the model.)
 	"act_attack"		"Arch_WildSwing"
 	"act_attack_crouch"	"Arch_WildSwing"
-	"fireRate"			"1.3"
-	"failRate"			"1.3"
+	"act_attack_chain_a"	"Arch_WildSwing_Chain_R"
+	"act_attack_chain_b"	"Arch_WildSwing_Chain_L"
+	"fireRate"			"0.85"
+	"failRate"			"0.85"
 	"melee_hit_delay"	"0.4833333333"
 	"melee_active_end"	"0.6666666667"
 	"melee_socket_sweep"	"1"
