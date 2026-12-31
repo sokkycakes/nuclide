@@ -607,6 +607,7 @@ private:
 	float m_agPrevHealth;
 	bool m_agPrevOnGround;
 	bool m_agPrevStunned;
+	float m_agPrevBall;
 	float m_agPrevVelZ;
 	float m_agPrevTop;
 	float m_agPrevTopTime;

@@ -1747,6 +1747,18 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	animgraph_setparam(skeletonindex, "dead", (health <= 0) ? 1.0f : 0.0f);
 	animgraph_setparam(skeletonindex, "stunned", agStunned ? 1.0f : 0.0f);
 	animgraph_setparam(skeletonindex, "stun_ending", agStunEnding ? 1.0f : 0.0f);
+	/* Vagrant's warpknife cling dash: curled-up ball spin from the right
+	 * click that starts the windup until the dash ends (Clazy's
+	 * Jmp_FrontAir_Roll clips in joker.animgraph). Act 2 = dash. */
+	float agBall = 0.0f;
+	if (health > 0) {
+		if (m_stilettoClingDashTime > 0.0f) {
+			agBall = 1.0f;
+		} else if (m_stilettoClingWindup > 0.0f && m_stilettoClingWindupAct == 2) {
+			agBall = 1.0f;
+		}
+	}
+	animgraph_setparam(skeletonindex, "ball", agBall);
 	if (juliet)
 		animgraph_setparam(skeletonindex, "charging", (health > 0 && m_julietCharging) ? 1.0f : 0.0f);
 
@@ -1762,6 +1774,9 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 		}
 		if (agStunned && !m_agPrevStunned) {
 			animgraph_trigger(skeletonindex, "stun");
+		}
+		if (agBall > 0.5f && m_agPrevBall < 0.5f) {
+			animgraph_trigger(skeletonindex, "ball");
 		}
 
 		/* Wall jump trigger: Jmp_Move_Left / Jmp_Move_Right away from the wall. */
@@ -1863,6 +1878,7 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	m_agPrevHealth = health;
 	m_agPrevOnGround = onGround;
 	m_agPrevStunned = agStunned;
+	m_agPrevBall = agBall;
 	m_agPrevVelZ = velocity[2];
 	m_agPrevTop = anim_top;
 	m_agPrevTopTime = anim_top_time;
