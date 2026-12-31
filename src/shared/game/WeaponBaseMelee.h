@@ -68,5 +68,21 @@ public:
 	nonvirtual void _MeleeBulletLock(void);
 	float m_flDeflectCooldown;
 	float m_flDeflectCooldownEnd;
+
+	/* Melee clashes (MeleeClash.qc): when this swing could hit */
+	float m_meleeClashHitStart;
+	float m_meleeClashHitEnd;
+	bool m_meleeClashLanded;
+	bool m_meleeClashCancelled;
+	nonvirtual void _MeleeClashBegin(float, float);
+	nonvirtual bool _MeleeClashLive(void);
+	nonvirtual bool _MeleeClash(entity, vector);
 #endif
 };
+
+#ifdef SERVER
+/* The melee weapon whose swing a player has running, for clashes. */
+.entity m_meleeClashSwing;
+void MeleeClash_Lockout(entity player);
+void MeleeClash_GuardPushback(entity victim, entity attacker, bool parried);
+#endif

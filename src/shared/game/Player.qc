@@ -78,6 +78,7 @@ ncPlayer::ncPlayer(void)
 	m_timeUntilReloaded = 0.0f;
 	m_heroMeleeHolster = 0.0f;
 	m_heroMeleeCooldown = 0.0f;
+	m_meleeClashLock = 0.0f;
 	m_timeSinceJump = 0.0f;
 	m_timeSinceTeleport = 0.0f;
 	m_punchAngle = g_vec_null;
@@ -2818,6 +2819,7 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_FLOAT(m_timeUntilReloaded, PLAYER_TIMINGS)
 	READENTITY_FLOAT(m_heroMeleeHolster, PLAYER_TIMINGS)
 	READENTITY_FLOAT(m_heroMeleeCooldown, PLAYER_TIMINGS)
+	READENTITY_FLOAT(m_meleeClashLock, PLAYER_TIMINGS)
 	READENTITY_ENTNUM(vehicle_entnum, PLAYER_VEHICLE)
 	READENTITY_BYTE(m_spectatingEntity, PLAYER_SPECTATE)
 	READENTITY_BYTE(m_spectatingMode, PLAYER_SPECTATE)
@@ -3048,6 +3050,7 @@ ncPlayer::PredictPreFrame(void)
 	SAVE_STATE(m_timeUntilReloaded)
 	SAVE_STATE(m_heroMeleeHolster)
 	SAVE_STATE(m_heroMeleeCooldown)
+	SAVE_STATE(m_meleeClashLock)
 	SAVE_STATE(vehicle_entnum)
 	SAVE_STATE(m_spectatingEntity)
 	SAVE_STATE(m_spectatingMode)
@@ -3161,6 +3164,7 @@ ncPlayer::PredictPostFrame(void)
 	ROLL_BACK(m_timeUntilReloaded)
 	ROLL_BACK(m_heroMeleeHolster)
 	ROLL_BACK(m_heroMeleeCooldown)
+	ROLL_BACK(m_meleeClashLock)
 	ROLL_BACK(m_spectatingEntity)
 	ROLL_BACK(m_spectatingMode)
 	ROLL_BACK(m_spectatingFlags)
@@ -3307,6 +3311,7 @@ ncPlayer::Save(float handle)
 	SaveFloat(handle, "m_timeUntilReloaded", m_timeUntilReloaded);
 	SaveFloat(handle, "m_heroMeleeHolster", m_heroMeleeHolster);
 	SaveFloat(handle, "m_heroMeleeCooldown", m_heroMeleeCooldown);
+	SaveFloat(handle, "m_meleeClashLock", m_meleeClashLock);
 	SaveFloat(handle, "m_weaponAnimTime", m_weaponAnimTime);
 	SaveInt(handle, "m_friendlyFireDamageDealt", m_friendlyFireDamageDealt);
 	SaveInt(handle, "m_underwaterDamageDealt", m_underwaterDamageDealt);
@@ -3441,6 +3446,9 @@ ncPlayer::Restore(string keyName, string setValue)
 		break;
 	case "m_heroMeleeCooldown":
 		m_heroMeleeCooldown = ReadFloat(setValue);
+		break;
+	case "m_meleeClashLock":
+		m_meleeClashLock = ReadFloat(setValue);
 		break;
 	case "m_heroMeleeHolster":
 		m_heroMeleeHolster = ReadFloat(setValue);
@@ -4103,6 +4111,7 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_FIELD(m_timeUntilReloaded, PLAYER_TIMINGS)
 	EVALUATE_FIELD(m_heroMeleeHolster, PLAYER_TIMINGS)
 	EVALUATE_FIELD(m_heroMeleeCooldown, PLAYER_TIMINGS)
+	EVALUATE_FIELD(m_meleeClashLock, PLAYER_TIMINGS)
 	EVALUATE_FIELD(vehicle, PLAYER_VEHICLE)
 	EVALUATE_FIELD(m_spectatingEntity, PLAYER_SPECTATE)
 	EVALUATE_FIELD(m_spectatingMode, PLAYER_SPECTATE)
@@ -4293,6 +4302,7 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_FLOAT(m_timeUntilReloaded, PLAYER_TIMINGS)
 	SENDENTITY_FLOAT(m_heroMeleeHolster, PLAYER_TIMINGS)
 	SENDENTITY_FLOAT(m_heroMeleeCooldown, PLAYER_TIMINGS)
+	SENDENTITY_FLOAT(m_meleeClashLock, PLAYER_TIMINGS)
 	SENDENTITY_ENTITY(vehicle, PLAYER_VEHICLE)
 	SENDENTITY_BYTE(m_spectatingEntity, PLAYER_SPECTATE)
 	SENDENTITY_BYTE(m_spectatingMode, PLAYER_SPECTATE)
@@ -4793,6 +4803,9 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 			vanishLethal = true;
 		}
 		float preGuardDamage = damagePoints;
+		float prePunishState = m_stilettoPunishState;
+		bool parryWindow = damageDecl.GetBool("guardParry") && m_heroGuardParryEnd > 0
+			&& time <= m_heroGuardParryEnd;
 		/* The boss piledrive kills through Guard and perfect parries. */
 		if (damageDecl.GetBool("unblockable") == false) {
 			damagePoints = HeroActions_ApplyGuardDamageRules(this, attacker, damagePoints,
@@ -4800,6 +4813,11 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 		}
 		if (damagePoints < preGuardDamage) {
 			HeroGuardImpact_Send(this, attacker, dmgDir, hitLocation);
+			/* Guard repels a melee swinger, except on the hit that breaks
+			 * Guard: the attacker gets to punish that stun (MeleeClash.qc). */
+			if (damageDecl.GetBool("melee") && m_stilettoPunishState == prePunishState) {
+				MeleeClash_GuardPushback(this, attacker, parryWindow);
+			}
 		}
 		if (damagePoints <= 0) {
 			/* Absorbed hits must not trigger view punch, ignition, knockback,

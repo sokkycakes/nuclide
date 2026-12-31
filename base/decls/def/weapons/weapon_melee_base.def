@@ -8,6 +8,8 @@
 entityDef weapon_melee_base
 {
 	"spawnclass"			"ncWeaponBaseMelee"
+	// A melee clash locks this weapon while held too (MeleeClash.qc).
+	"melee_clash_lock"		"1"
 
 	// ---- Melee-specific keys (TF2 CTFWeaponBaseMelee) ----
 	"melee_range"			"64"

@@ -2409,6 +2409,13 @@ ncWeapon::CanFire(void)
 		return (false);
 	}
 
+	/* A melee clash locks a held melee weapon too (ArchStiletto's axe), on
+	 * both VMs so the client doesn't predict a refused swing. Guns and the
+	 * Vagrant knife throw keep firing (MeleeClash.qc). */
+	if (ourOwner.m_meleeClashLock > 0.0f && GetDefBool("melee_clash_lock")) {
+		return (false);
+	}
+
 	/* sanity check */
 	if (GetWeaponState() == WEAPONSTATE_OVERHEATED) {
 		return (false);

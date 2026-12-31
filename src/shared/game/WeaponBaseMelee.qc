@@ -103,7 +103,7 @@ ncWeaponBaseMelee::PrimaryAttack(void)
 	}
 
 	p = (ncPlayer)GetOwner();
-	if (!p || p.m_heroMeleeCooldown > 0.0f) {
+	if (!p || p.m_heroMeleeCooldown > 0.0f || p.m_meleeClashLock > 0.0f) {
 		return;
 	}
 
@@ -121,6 +121,8 @@ ncWeaponBaseMelee::PrimaryAttack(void)
 	float clock = ArchInstall_AttackSpeed(p);
 	float hitDelay = GetDefFloat("melee_hit_delay") / clock;
 	bool socketSweep = GetDefBool("melee_socket_sweep");
+	/* Before an instant swing resolves: it may clash at once. */
+	_MeleeClashBegin(max(0, hitDelay), max(0, hitDelay));
 	if (socketSweep) {
 		/* Auxiliary inventory weapons have no model/PVS to wake their think.
 		 * Match the owned delayed-hit path so timed sweeps run while holstered. */
@@ -225,6 +227,7 @@ ncWeaponBaseMelee::PrimaryAttack(void)
 			m_meleeSweepHitCount = 0;
 			if (m_meleeSweepTagA > 0 && m_meleeSweepTagB > 0
 			    && m_meleeSweepEnd > m_meleeSweepSample) {
+				m_meleeClashHitEnd = time + m_meleeSweepEnd;
 				think = _MeleeSweepThink;
 				nextthink = time + max(0.001, hitDelay);
 			}
@@ -242,6 +245,9 @@ ncWeaponBaseMelee::_MeleeSweepTrace(vector from, vector to, float radius)
 {
 	ncPlayer p = (ncPlayer)GetOwner();
 	vector extent = [1,1,1] * radius;
+	if (m_meleeClashCancelled) {
+		return;
+	}
 	tracebox(from, -extent, extent, to, MOVE_NORMAL, p);
 	entity target = trace_ent;
 	vector hit = trace_endpos;
@@ -267,6 +273,11 @@ ncWeaponBaseMelee::_MeleeSweepTrace(vector from, vector to, float radius)
 	if (trace_fraction < 1.0f || trace_startsolid) {
 		return;
 	}
+	/* Two swings meeting cancel each other (MeleeClash.qc). */
+	if (_MeleeClash(target, hit)) {
+		return;
+	}
+	m_meleeClashLanded = true;
 	m_meleeSweepHits[m_meleeSweepHitCount++] = target;
 	if (m_meleeSweepOnShaft) {
 		float shaftDamage = GetMeleeDamage();
@@ -292,6 +303,9 @@ ncWeaponBaseMelee::_MeleeSweepThink(void)
 {
 	ncPlayer p = (ncPlayer)GetOwner();
 	nextthink = 0;
+	if (m_meleeClashCancelled) {
+		return;
+	}
 	/* Death, ownership/model changes, weapon switches, guard, or another
 	 * gesture cancel the attack. The weapon owns its think, so removal also
 	 * cancels it; no detached timer can fire against a recycled weapon. */
@@ -370,7 +384,7 @@ ncWeaponBaseMelee::_MeleeSweepThink(void)
 			m_meleeShaftPreviousA = sa;
 			m_meleeShaftPreviousB = sb;
 		}
-		if (m_meleeSweepSample >= until) {
+		if (m_meleeSweepSample >= until || m_meleeClashCancelled) {
 			done = true;
 		} else {
 			m_meleeSweepSample = min(m_meleeSweepSample + 1.0/120.0, until);
@@ -379,7 +393,7 @@ ncWeaponBaseMelee::_MeleeSweepThink(void)
 	p.hitcontentsmaski = savedMask;
 	skel_delete(pose.skeletonindex);
 	remove(pose);
-	if (until < m_meleeSweepEnd) {
+	if (until < m_meleeSweepEnd && !m_meleeClashCancelled) {
 		nextthink = time + 1.0/120.0;
 	} else if (autocvar(melee_sweep_debug, 0)) {
 		print(sprintf("[melee_sweep] ended %s hits=%i\n", classname, m_meleeSweepHitCount));
@@ -409,6 +423,11 @@ ncWeaponBaseMelee::FiredWeaponAttack(string fireInfo)
 void
 ncWeaponBaseMelee::_MeleeHitThink(void)
 {
+	/* a clash already spent this swing */
+	if (m_meleeClashCancelled) {
+		nextthink = 0;
+		return;
+	}
 	if (GetDefBool("melee_cancel_on_interrupt")) {
 		nextthink = 0;
 		ncPlayer p = (ncPlayer)GetOwner();
@@ -532,6 +551,11 @@ ncWeaponBaseMelee::DoSwingTrace(void)
 
 	ncSurfacePropEntity spTarget = (ncSurfacePropEntity)eTarget;
 	if (spTarget && spTarget.IsVulnerable() && eTarget != pPlayer) {
+		/* Two swings meeting cancel each other (MeleeClash.qc). */
+		if (_MeleeClash(eTarget, vecHitPos)) {
+			return;
+		}
+		m_meleeClashLanded = true;
 		ApplyMeleeDamage(eTarget, vecHitPos, vecHitDir);
 	} else {
 		/* clean miss — swing already played; impact miss cue here */
@@ -575,6 +599,9 @@ ncWeaponBaseMelee::DoSwingTrace(void)
 		tracebox(vecStart, vecMins, vecMaxs, eSeen.origin, MOVE_NORMAL, pPlayer);
 
 		if (trace_fraction < 1.0 && trace_ent == eSeen) {
+			if (_MeleeClash(eSeen, trace_endpos)) {
+				return;
+			}
 			ApplyMeleeDamage(eSeen, trace_endpos, vecDir);
 		}
 
@@ -608,6 +635,8 @@ ncWeaponBaseMelee::_ApplyMeleeHit(entity eTarget, vector vecHitPos, vector vecHi
 	damageDecl.AddKey("damage", itos(fDamage));
 	damageDecl.AddKey("weapon", classname);
 	damageDecl.AddKey("guardParry", "1");
+	/* a melee hit: Guard pushes the swinger back (MeleeClash.qc) */
+	damageDecl.AddKey("melee", "1");
 	damageDecl.AddKey("meleeImpact", GetDefString("melee_impact"));
 	damageDecl.AddKey("location", vtos(vecHitPos));
 

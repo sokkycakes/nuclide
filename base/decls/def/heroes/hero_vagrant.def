@@ -44,4 +44,7 @@ entityDef hero_vagrant
 	"current_weapon"		"0"
 	"hero_melee_weapon"		"hero_vagrant_melee"
 	"hero_tool"				"warpknife"
+
+	// Melee clash lockout for melee-focused heroes (default 3 s).
+	"melee_clash_lockout"		"2.5"
 }

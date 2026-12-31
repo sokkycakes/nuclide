@@ -31,6 +31,7 @@ game/Dispenser.qc
 game/Weapon.qc
 game/WeaponBaseMelee.qc
 game/MeleeBullets.qc
+game/MeleeClash.qc
 game/WeaponVagrantKnife.qc
 game/WeaponArchstiletto.qc
 game/HeroGuardImpact.qc

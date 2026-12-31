@@ -49,4 +49,9 @@ entityDef hero_archstiletto
 	"current_weapon"		"0"
 	"hero_melee_weapon"		"hero_archstiletto_melee"
 	"hero_tool"				"lunge"
+
+	// Melee clash (two swings cancelling): Arch has no projectiles, so his
+	// lockout is the shortest. The lock also covers his axe primary,
+	// because every held melee weapon is locked (EX moves never are).
+	"melee_clash_lockout"		"2"
 }
