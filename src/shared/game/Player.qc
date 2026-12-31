@@ -4777,6 +4777,9 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 			vanishLethal = true;
 		}
 		float preGuardDamage = damagePoints;
+		float prePunishState = m_stilettoPunishState;
+		bool parryWindow = damageDecl.GetBool("guardParry") && m_heroGuardParryEnd > 0
+			&& time <= m_heroGuardParryEnd;
 		/* The boss piledrive kills through Guard and perfect parries. */
 		if (damageDecl.GetBool("unblockable") == false) {
 			damagePoints = HeroActions_ApplyGuardDamageRules(this, attacker, damagePoints,
@@ -4784,6 +4787,11 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 		}
 		if (damagePoints < preGuardDamage) {
 			HeroGuardImpact_Send(this, attacker, dmgDir, hitLocation);
+			/* Guard repels a melee swinger, except on the hit that breaks
+			 * Guard: the attacker gets to punish that stun (MeleeClash.qc). */
+			if (damageDecl.GetBool("melee") && m_stilettoPunishState == prePunishState) {
+				MeleeClash_GuardPushback(this, attacker, parryWindow);
+			}
 		}
 		if (damagePoints <= 0) {
 			/* Absorbed hits must not trigger view punch, ignition, knockback,

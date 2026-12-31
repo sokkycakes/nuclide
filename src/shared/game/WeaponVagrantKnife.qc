@@ -249,6 +249,7 @@ void ncWeaponVagrantMelee::ApplyMeleeDamage(entity t, vector hp, vector dir)
 		}
 		damageDecl.AddKey("weapon", classname);
 		damageDecl.AddKey("guardParry", "1");
+		damageDecl.AddKey("melee", "1");
 		damageDecl.AddKey("meleeImpact", GetDefString("melee_impact"));
 		damageDecl.AddKey("location", vtos(hp));
 		if (fPush > 0) {
@@ -280,6 +281,7 @@ void ncWeaponVagrantMelee::ApplyMeleeDamage(entity t, vector hp, vector dir)
 	damageDecl.AddKey("damage", itos(fDamage));
 	damageDecl.AddKey("weapon", classname);
 	damageDecl.AddKey("guardParry", "1");
+	damageDecl.AddKey("melee", "1");
 	damageDecl.AddKey("meleeImpact", GetDefString("melee_impact"));
 	damageDecl.AddKey("location", vtos(hp));
 	if (fPush > 0) {
