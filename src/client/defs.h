@@ -170,9 +170,21 @@ var float g_shellchromeshader_cull;
 var float autocvar_in_zoomSensitivity = 1.0f;
 var int autocvar_pm_stairSmoothing = TRUE;
 var int autocvar_pm_thirdPerson = FALSE;
-var float autocvar_pm_thirdPersonDist = 128;
-var float autocvar_pm_thirdPersonSide = 4;
-var float autocvar_pm_thirdPersonUp = 8;
+/* third-person camera, Deadlock defaults (docs/thirdperson-camera.md) */
+var float autocvar_pm_thirdPersonDist = 107;
+var float autocvar_pm_thirdPersonDistDown = 83;
+var float autocvar_pm_thirdPersonDistUp = 77;
+var float autocvar_pm_thirdPersonSide = 38.5;
+var float autocvar_pm_thirdPersonUp = 0;
+var float autocvar_pm_thirdPersonPivot = 94;
+var float autocvar_pm_thirdPersonPivotCrouch = 63;
+var float autocvar_pm_thirdPersonCrouchAccel = 80;
+var float autocvar_pm_thirdPersonNearBack = 15;
+var float autocvar_pm_thirdPersonNearSide = 19;
+var float autocvar_pm_thirdPersonHeadHeight = 88;
+var float autocvar_pm_thirdPersonRadius = 8;
+var float autocvar_pm_thirdPersonReturnSpeed = 300;
+var int autocvar_pm_thirdPersonAimConverge = TRUE;
 var int autocvar_cg_viewmodelFlip = FALSE;
 var vector autocvar_con_color = [255,150,0];
 var vector autocvar_vgui_color = [255,170,0];
@@ -368,6 +380,10 @@ struct
 	vector m_vecPredictedOriginOld;
 	vector m_vecPredictedVelocity;
 	float m_flPredictedFlags;
+
+	/* third-person camera smoothing (Player.qc ThirdPersonCameraOrigin) */
+	float m_flThirdPersonCrouch;
+	float m_flThirdPersonOut;
 	
 	/* camera fields */
 	vector m_vecCameraOrigin;

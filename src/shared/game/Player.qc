@@ -2396,6 +2396,100 @@ ncPlayer::CalculateLean(vector viewAngle)
 	return output * trace_fraction + (shift * -1.0) + [0, 0, heightChange];
 }
 
+/* Cosine ease between two camera poses, 0..1 */
+static float
+ThirdPerson_PoseEase(float t)
+{
+	return 0.5 * (1 - cos(t * M_PI));
+}
+
+/* Head bone height of the stock player models, for defs without a
+ * camera_head_height. */
+#define THIRDPERSON_STOCK_HEADHEIGHT 61
+
+/* The camera distances are for a Deadlock-sized hero. Shrink or grow the rig
+ * with our model, so every hero fills about the same part of the screen. */
+float
+ncPlayer::ThirdPersonCameraScale(void)
+{
+	float headHeight = 0;
+
+	if (autocvar_pm_thirdPersonHeadHeight <= 0)
+		return 1;
+	if (STRING_SET(declclass))
+		headHeight = GetDefFloat("camera_head_height");
+	if (headHeight <= 0)
+		headHeight = THIRDPERSON_STOCK_HEADHEIGHT;
+	if (scale > 0)
+		headHeight *= scale;
+	return headHeight / autocvar_pm_thirdPersonHeadHeight;
+}
+
+/* Over-the-shoulder camera with Deadlock's rig (docs/thirdperson-camera.md).
+ * It orbits a pivot above the feet, sits right of it, and eases its distance
+ * between a level, a straight-down and a straight-up pose. When something is
+ * in the way it falls back toward a near pose behind the shoulder. */
+vector
+ncPlayer::ThirdPersonCameraOrigin(vector camAngles)
+{
+	vector fwd = anglesToForward(camAngles);
+	vector rgt = anglesToRight(camAngles);
+	vector upv = anglesToUp(camAngles);
+	vector box = [autocvar_pm_thirdPersonRadius, autocvar_pm_thirdPersonRadius, autocvar_pm_thirdPersonRadius];
+	float pitch = camAngles[0];
+	float crouchGoal = HasVFlags(VFL_CROUCHING) ? 1 : 0;
+	float accel = autocvar_pm_thirdPersonCrouchAccel;
+	float rig = ThirdPersonCameraScale();
+	float dist, full, frac;
+	vector pivot, near, want;
+
+	/* positive pitch looks down */
+	while (pitch > 180)
+		pitch -= 360;
+	while (pitch < -180)
+		pitch += 360;
+	pitch = bound(-90, pitch, 90);
+
+	/* standing to crouching pivot: decelerate into the goal */
+	if (accel <= 0) {
+		pSeat->m_flThirdPersonCrouch = crouchGoal;
+	} else {
+		float remain = sqrt(fabs(crouchGoal - pSeat->m_flThirdPersonCrouch) / accel);
+		remain = max(0, remain - clframetime);
+		frac = accel * remain * remain;
+		pSeat->m_flThirdPersonCrouch = (crouchGoal > pSeat->m_flThirdPersonCrouch) ? crouchGoal - frac : crouchGoal + frac;
+	}
+
+	dist = (pitch > 0) ? autocvar_pm_thirdPersonDistDown : autocvar_pm_thirdPersonDistUp;
+	dist = autocvar_pm_thirdPersonDist + (dist - autocvar_pm_thirdPersonDist) * ThirdPerson_PoseEase(fabs(pitch) / 90);
+	dist *= rig;
+
+	pivot = pSeat->m_vecPredictedOrigin;
+	pivot[2] += mins[2] + rig * (autocvar_pm_thirdPersonPivot
+	    + (autocvar_pm_thirdPersonPivotCrouch - autocvar_pm_thirdPersonPivot) * pSeat->m_flThirdPersonCrouch);
+
+	/* eye to pivot, so a low ceiling can't swallow the pivot */
+	tracebox(GetEyePos(), -box, box, pivot, MOVE_NOMONSTERS, this);
+	pivot = trace_endpos;
+
+	near = pivot + (rgt * autocvar_pm_thirdPersonNearSide - fwd * autocvar_pm_thirdPersonNearBack) * rig;
+	tracebox(pivot, -box, box, near, MOVE_NOMONSTERS, this);
+	near = trace_endpos;
+
+	want = pivot - fwd * dist + (rgt * autocvar_pm_thirdPersonSide + upv * autocvar_pm_thirdPersonUp) * rig;
+	tracebox(near, -box, box, want, MOVE_NOMONSTERS, this);
+
+	/* pull in at once, ease back out so the camera doesn't pop */
+	full = vlen(want - near);
+	if (full <= 0)
+		return near;
+	frac = trace_fraction;
+	if (autocvar_pm_thirdPersonReturnSpeed > 0)
+		frac = min(frac, pSeat->m_flThirdPersonOut + autocvar_pm_thirdPersonReturnSpeed * clframetime / full);
+	pSeat->m_flThirdPersonOut = frac;
+	return near + (want - near) * frac;
+}
+
 void
 ncPlayer::UpdateAliveCam(void)
 {
@@ -2422,22 +2516,23 @@ ncPlayer::UpdateAliveCam(void)
 			veh.UpdateView();
 	} else if (!IsDead()) {
 		if (autocvar_pm_thirdPerson == TRUE) {
-			float dist;
-			float side;
-			float lift;
-			vector vStart;
-			vector vEnd;
+			vector tpOrigin = ThirdPersonCameraOrigin(view_angles);
+			g_view.SetCameraOrigin(tpOrigin);
 
-			dist = autocvar_pm_thirdPersonDist;
-			if (dist < 16)
-				dist = 16;
-			side = autocvar_pm_thirdPersonSide;
-			lift = autocvar_pm_thirdPersonUp;
-
-			vStart = [pSeat->m_vecPredictedOrigin[0], pSeat->m_vecPredictedOrigin[1], pSeat->m_vecPredictedOrigin[2] + maxs[2]] + (anglesToRight(view_angles) * side);
-			vEnd = vStart + (anglesToForward(view_angles) * -dist) + [0, 0, lift] + (anglesToRight(view_angles) * side);
-			traceline(vStart, vEnd, FALSE, this);
-			g_view.SetCameraOrigin(trace_endpos + (anglesToForward(view_angles) * 5));
+			/* Shots follow the eye ray, but the HUD crosshair is the
+			 * centre of the screen and this camera sits off to the side.
+			 * Look at what the eye ray hits, so shots land on it. */
+			if (autocvar_pm_thirdPersonAimConverge) {
+				vector eyePos = GetEyePos();
+				vector aimFwd = anglesToForward(view_angles);
+				traceline(eyePos, eyePos + aimFwd * 8192, MOVE_NORMAL, this);
+				vector toAim = trace_endpos - tpOrigin;
+				if (toAim * aimFwd > 1) {
+					vector tpAngles = vectoangles(toAim);
+					tpAngles[2] = view_angles[2];
+					g_view.SetCameraAngle(tpAngles);
+				}
+			}
 		}
 	}
 

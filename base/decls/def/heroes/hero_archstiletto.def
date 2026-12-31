@@ -14,6 +14,8 @@ entityDef hero_archstiletto
 	"snd_death"				"Player.ArchstilettoDeath"
 
 	"model"					"models/player/mhp3_hunter.iqm"
+	// Head bone height above the feet, unscaled. Sizes the third-person camera.
+	"camera_head_height"	"76"
 	"animBackend"			"0"
 	"fullBodyGestures"		"1"
 	// Visual transitions only; attack clocks and socket damage stay authoritative.

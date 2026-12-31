@@ -11,6 +11,8 @@ entityDef hero_collier
 	"snd_death"				"Player.CollierDeath"
 
 	"model"					"models/player/collier.iqm"
+	// Head bone height above the feet, unscaled. Sizes the third-person camera.
+	"camera_head_height"	"61"
 	/* Mesh material is models/player/hero_colors/collier: baked gradient +
 	 * player-color layers (docs/workflows/hero-player-gradients.md). */
 
