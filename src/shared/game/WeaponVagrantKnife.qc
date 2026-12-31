@@ -243,6 +243,7 @@ void ncWeaponVagrantMelee::ApplyMeleeDamage(entity t, vector hp, vector dir)
 		fPush = GetMeleePush();
 		damageDecl = spawn(ncDict);
 		damageDecl.AddKey("damage", itos(fDamage));
+		damageDecl.AddKey("backstab", "1");
 		if (bossBackstab) {
 			damageDecl.AddKey("bossBackstab", "1");
 			damageDecl.AddKey("noArmor", "1");

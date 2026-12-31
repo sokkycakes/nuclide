@@ -87,6 +87,14 @@ ncWeaponBaseMelee::_MeleeBulletLock(void)
 	ncPlayer p = (ncPlayer)GetOwner();
 	string sndCut = GetDefString("snd_cut");
 
+	/* Arch's flurry cuts everything in its way and carries on. */
+	if (_AttackFloat("melee_no_bullet_lock")) {
+		if (STRING_SET(sndCut)) {
+			p.StartSoundDef(sndCut, CHAN_WEAPON, true);
+		}
+		return;
+	}
+
 	m_flDeflectCooldownEnd = time + m_flDeflectCooldown;
 	if (m_bReflectBullets) {
 		/* networked and predicted, so the client doesn't show a refused swing */

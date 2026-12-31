@@ -328,6 +328,7 @@ SVPF_combat_RadiusDamage(vector damageCenter, float damageRange, int damageMin, 
 
 		damageDecl.AddKey("damage", itos(newDamage));
 		damageDecl.AddKey("guardParry", "1");
+		damageDecl.AddKey("blastOrigin", vtos(damageCenter));
 		damageDecl.AddKey("location", vtos(entPos - (anglesToForward(dmgDir) * e.size[0])));
 		damageDecl.AddKey("push", itos(newDamage * 100));
 		e.Damage(attackingEnt, attackingEnt, damageDecl, 1.0, dmgDir, e.origin);

@@ -73,3 +73,42 @@ entityDef projectile_archstiletto_melee
 	"inherit"			"projectile_axe"
 	"damage"			"2"
 }
+
+// Charge moves (physics/arch_charge.qc). Never spawned: the axe reads one of
+// these instead of its own keys while that move runs. Clips and their hit
+// times come from Tools/stiletto/make_charge_moves.py.
+entityDef attack_archstiletto_thrust
+{
+	"inherit"			"weapon_archstiletto"
+	"act_attack"		"Arch_Thrust"
+	"melee_damage"		"2"
+	"melee_range"		"190"
+	"fireRate"			"0.85"
+	"melee_hit_delay"	"0.16"
+	"melee_active_end"	"0.38"
+	"viewmodel_strike_offset"	"14 0 0"
+}
+
+entityDef attack_archstiletto_spin
+{
+	"inherit"			"weapon_archstiletto"
+	"act_attack"		"Arch_Spin"
+	"melee_damage"		"2"
+	"fireRate"			"1.0"
+	"melee_hit_delay"	"0.12"
+	"melee_active_end"	"0.58"
+}
+
+entityDef attack_archstiletto_flurry
+{
+	"inherit"			"weapon_archstiletto"
+	"act_attack"		"Arch_Flurry"
+	"melee_damage"		"1"
+	"melee_push"		"150"
+	"melee_rehit"		"0.18"
+	"melee_no_clash"	"1"
+	"melee_no_bullet_lock"	"1"
+	"fireRate"			"1.2"
+	"melee_hit_delay"	"0.08"
+	"melee_active_end"	"0.95"
+}

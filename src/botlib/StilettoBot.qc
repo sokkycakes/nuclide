@@ -775,6 +775,10 @@ ncBot::StilettoRunAI(void)
 	} else if (!guarding && m_stbGuardActive) {
 		HeroActions_SetGuardHeld(pl, false);
 		m_stbGuardActive = 0.0f;
+	} else if (guarding && pl.m_archGrabWindow > 0.0f && target && targetVisible
+	    && vlen(target.origin - origin) < 240.0f) {
+		/* ArchStiletto just blocked a hit: Guard straight into the grab */
+		ArchCharge_ToolPress(pl);
 	} else if (guarding) {
 		/* the server expires guard 1.5 s after the last held update */
 		HeroActions_SetGuardHeld(pl, true);
@@ -1082,7 +1086,7 @@ ncBot::StilettoRunAI(void)
 					input_buttons |= INPUT_CROUCH;
 					STBLog("lunge: crouch charging %.2fs at %d", chargeFor, dist);
 				} else {
-					/* mid range: standing quick lunge */
+					/* mid range: standing shoulder charge */
 					m_stbNextTool = time + 2.0f;
 					input_buttons |= INPUT_HERO_TOOL;
 					STBLog("lunge: quick at %d", dist);
@@ -1203,7 +1207,24 @@ ncBot::StilettoRunAI(void)
 			STBLog("melee at %d", dist);
 		}
 
-		if (kit == STB_HERO_ARCH) {
+		if (kit == STB_HERO_ARCH && pl.m_archMove == ARCHMOVE_CHARGE && time < m_stbArchHold) {
+			/* charging: the grab as soon as it is ready, else let go in reach */
+			input_buttons |= INPUT_PRIMARY;
+			if (atkFacing > 0.9f && dist < 300.0f && ArchCharge_GrabReady(pl)) {
+				input_buttons |= INPUT_HERO_TOOL;
+				STBLog("grab at %d", dist);
+			} else if (dist <= 128.0f && pl.m_archMoveTime >= ARCHCHARGE_THRUST) {
+				m_stbArchHold = 0.0f;
+			}
+		} else if (kit == STB_HERO_ARCH) {
+			if (dist > 160.0f && dist < 480.0f && atkFacing > 0.8f && time >= m_stbNextRanged
+			    && !autocvar_bot_dont_shoot) {
+				/* out of reach: charge a thrust, or wind up while closing in */
+				input_buttons |= INPUT_PRIMARY;
+				m_stbArchHold = time + ((dist < 280.0f) ? 0.4f : 1.0f + random() * 2.0f);
+				m_stbNextRanged = m_stbArchHold + 1.2f;
+				STBLog("charging at %d", dist);
+			}
 			/* the axe is the primary; swing it inside its reach */
 			if (dist <= 128.0f && atkFacing > 0.7f && time >= m_stbNextRanged && !autocvar_bot_dont_shoot) {
 				input_buttons |= INPUT_PRIMARY;

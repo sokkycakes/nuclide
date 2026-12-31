@@ -232,7 +232,8 @@ Limb_ClassifyHit(entity victim, vector hitPos, vector rayDir)
 bool
 Limb_ApplyBulletHit(entity victim, vector hitPos, vector rayDir)
 {
-	if (!autocvar(sv_limbHits, 1) || !is.Player(victim)) {
+	if (!autocvar(sv_limbHits, 1) || !is.Player(victim) || ArchCharge_Armored(victim, false)
+	    || ((ncPlayer)victim).m_archMove >= ARCHMOVE_HOLD) {
 		return false;
 	}
 

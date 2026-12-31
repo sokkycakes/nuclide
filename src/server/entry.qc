@@ -94,6 +94,9 @@ ClientConnect(void)
 	userinfo.SetString(pl, "*team", "0");
 	/* Stiletto Guard Break count (stiletto_combat.qc): fresh on every map. */
 	userinfo.SetString(pl, "*gbreaks", "");
+	/* ArchStiletto grab stacks and hold flag (arch_charge.qc) */
+	userinfo.SetString(pl, "*archgrabs", "");
+	userinfo.SetString(pl, "*archhold", "");
 
 	ncStats::Connect(pl);
 

@@ -4,7 +4,8 @@
  * when declclass is weapon_archstiletto.
  *
  * Two lunges share the right click:
- *   - standing: a quick lunge with a fixed strength and some lift, fast but
+ *   - standing (arena boss only; the roster hero shoulder-charges instead,
+ *     see physics/arch_charge.qc): a quick lunge with a fixed strength and some lift, fast but
  *     mid range (STILETTO_LUNGE_QUICK_*, Stiletto_Lunge_PreMove/PostMove).
  *   - crouched: crouching charges the full lunge like L4D's Hunter, right
  *     click releases it with the charge built so far, and standing up cancels

@@ -65,7 +65,7 @@ ArchSlam_Carry(ncPlayer boss, ncPlayer victim)
 
 /* A released player must not stand inside the boss, a wall or a corpse.
  * Try the hold position, then spots around the boss, then above it. */
-static void
+void
 ArchSlam_FreeSpot(ncPlayer boss, ncPlayer victim)
 {
 	vector candidates[6];

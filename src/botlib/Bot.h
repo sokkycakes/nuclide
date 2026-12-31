@@ -161,6 +161,7 @@ private:
 	float m_stbGuardActive;
 	float m_stbToolHoldUntil;
 	vector m_stbToolAim;
+	float m_stbArchHold; /* keep ArchStiletto's primary down until then */
 	int m_stbJulietState;
 	float m_stbJulietWant;
 	float m_stbChargeStart;

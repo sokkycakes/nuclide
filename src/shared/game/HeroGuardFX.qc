@@ -67,8 +67,9 @@ void ArchBoss_DrawOutline(ncPlayer pl)
 float
 ArchLungeFX_Opacity(ncPlayer pl, float now)
 {
-    if (!pl.m_stilettoLungeCharging || pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC)
-        || pl.HasVFlags(VFL_INCAPACITATED)) return 0;
+    if (pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC) || pl.HasVFlags(VFL_INCAPACITATED)) return 0;
+    if (ArchCharge_ShowsArmor(pl)) return 0.24 + 0.06 * sin(now * (2 * MATH_PI * 2));
+    if (!pl.m_stilettoLungeCharging) return 0;
     if (pl.declclass != "hero_archstiletto" && pl.declclass != "hero_archstiletto_boss") return 0;
     float charge = bound(0, pl.m_stilettoLungeCharge / STILETTO_LUNGE_CHARGE_TIME, 1);
     if (charge >= 1) return 0.35 + 0.03 * sin(now * (2 * MATH_PI * 1.5));
@@ -87,6 +88,9 @@ ArchLungeFX_DrawModel(ncPlayer pl)
     pl.forceshader = g_lungeTintShader;
     pl.alpha = opacity * (savedAlpha == 0 ? 1 : savedAlpha);
     pl.colormod = [0.88, 0.94, 1];
+    // Armor is gold; the grab being ready turns it red for everyone to see.
+    if (ArchCharge_ShowsArmor(pl))
+        pl.colormod = (pl.m_archMove == ARCHMOVE_CHARGE && ArchCharge_GrabReady(pl)) ? [1, 0.25, 0.2] : [1, 0.72, 0.25];
     pl.effects = (pl.effects & ~EF_ADDITIVE) | EF_NOSHADOW;
     addentity(pl);
     pl.forceshader = savedShader;

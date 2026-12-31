@@ -46,4 +46,7 @@ python3 Tools/stiletto/add_axe_bone.py --iqm "$TMP/twirl.iqm" --out "$TMP/axe.iq
 python3 Tools/stiletto/make_claw_clips.py --hero arch --iqm "$TMP/axe.iqm" --out "$TMP/claw.iqm"
 
 # Primary attack: Wild Swing style axe sweep (replaces weapon_11_015 in play).
-python3 Tools/stiletto/make_wild_swing.py --iqm "$TMP/claw.iqm" --out $P/mhp3_hunter.iqm
+python3 Tools/stiletto/make_wild_swing.py --iqm "$TMP/claw.iqm" --out "$TMP/swing.iqm"
+
+# Charge stance, thrust, circular swing, flurry, shoulder charge, stumbles, grab.
+python3 Tools/stiletto/make_charge_moves.py --iqm "$TMP/swing.iqm" --out $P/mhp3_hunter.iqm

@@ -750,12 +750,15 @@ ncPlayer::Physics_Run(void)
 
 	/* Wall cling actions, wall run, crouch-tap wall drop. Before the lunge so
 	 * a pending lunge launch can end a wall run and still take the velocity. */
-	bool wallMovesUsedJump = Stiletto_WallMoves_PreMove(this, saved_input_buttons, saved_input_movevalues);
+	bool archLocked = ArchCharge_Locked(this);
+	bool wallMovesUsedJump = archLocked || Stiletto_WallMoves_PreMove(this, saved_input_buttons, saved_input_movevalues);
 
 	/* Arch lunge: charge slow + pending look-vector impulse */
 	Stiletto_Lunge_PreMove(this);
 	/* Boss piledrive: hold, hop and forced plunge while carrying someone */
 	ArchSlam_PreMove(this);
+	/* ArchStiletto: charge slow, shoulder charge, flurry, grab */
+	ArchCharge_PreMove(this);
 
 	/* a fully-stunned hero can't air-dodge or wall-jump out of the punish.
 	 * Jump now drives both: dash/stall fire only off a wall, the wall jump only
@@ -856,6 +859,9 @@ ncPlayer::Physics_Run(void)
 	Stiletto_Combat_PostMove(this);
 	Stiletto_Lunge_PostMove(this);
 	ArchSlam_PostMove(this);
+#ifdef SERVER
+	ArchCharge_PostMove(this);
+#endif
 
 	gravity = stilettoGravSave;
 

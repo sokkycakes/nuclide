@@ -44,6 +44,14 @@ public:
 	vector m_meleeShaftPreviousA;
 	vector m_meleeShaftPreviousB;
 	bool m_meleeSweepOnShaft;
+	/* One weapon, several attack defs (Arch's charge moves). */
+	string m_meleeAttackDef;
+	float m_meleeRehit;
+	float m_meleeRehitNext;
+	nonvirtual string _AttackKey(string);
+	nonvirtual float _AttackFloat(string);
+	nonvirtual void _MeleeSpecialAttack(string, float);
+	nonvirtual void _MeleeSweepBegin(entity, float, float, float);
 	nonvirtual void _ApplyMeleeHit(entity, vector, vector, float, float);
 
 	/* Apply damage + push to a single entity. */

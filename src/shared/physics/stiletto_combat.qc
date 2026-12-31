@@ -305,6 +305,11 @@ Stiletto_Combat_OnDamaged(entity e, float dmg)
 		return;
 	}
 
+	/* nothing interrupts the flurry (arch_charge.qc) */
+	if (pl.m_archMove == ARCHMOVE_FLURRY) {
+		return;
+	}
+
 	/* arena boss: double airborne damage replaces any tool punish */
 	if (Stiletto_Combat_IsArenaBoss(pl)) {
 		return;
@@ -383,6 +388,7 @@ Stiletto_Combat_GuardBreak(entity e)
 		return (false);
 	}
 	HeroActions_ClearGuard(pl);
+	ArchDoom_OnGuardBreak(pl);
 	GuardBreakShatter_Send(pl);
 	/* One plain file sokky can swap out; skipped if it isn't installed. */
 	if (whichpack(strcat("sound/", STILETTO_GUARDBREAK_SND))) {
@@ -427,6 +433,7 @@ Stiletto_Combat_Respawn(entity e)
 	pl.m_stilettoBackstabSlowTime = 0.0f;
 	pl.m_julietOrbDebuffTime = 0.0f;
 	pl.m_julietOrbInside = 0.0f;
+	ArchCharge_Respawn(pl);
 	Stiletto_Lunge_Clear(pl);
 
 	/* Arch flag from the def, with a declclass fallback in case the spawn-key

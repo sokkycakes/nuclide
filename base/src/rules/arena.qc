@@ -1007,6 +1007,15 @@ Arena_SetupRound(int match)
 			if (clearBreaks) {
 				userinfo.SetString(g_arena[match].Competitor[i], "*gbreaks", "");
 			}
+			/* ArchStiletto grab stacks (arch_charge.qc) start a match at
+			   none and drop by one with every new round */
+			int grabStacks = userinfo.GetInteger(g_arena[match].Competitor[i], "*archgrabs");
+			if (g_arena[match].Round <= 1 || grabStacks <= 1i) {
+				userinfo.SetString(g_arena[match].Competitor[i], "*archgrabs", "");
+			} else {
+				userinfo.SetInteger(g_arena[match].Competitor[i], "*archgrabs", grabStacks - 1i);
+			}
+			userinfo.SetString(g_arena[match].Competitor[i], "*archhold", "");
 			/* per-round damage/hit tallies kept by ncPlayer::Damage */
 			userinfo.SetString(g_arena[match].Competitor[i], "*rdmg", "");
 			userinfo.SetString(g_arena[match].Competitor[i], "*rhits", "");

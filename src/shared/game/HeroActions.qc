@@ -509,6 +509,10 @@ HeroActions_HeroToolPress(entity player)
 	if (pl.m_stilettoPunishState) {
 		return;
 	}
+	/* Before the Guard gate: a blocked hit lets him grab out of Guard. */
+	if (ArchCharge_ToolPress(pl)) {
+		return;
+	}
 	if (!HeroActions_CanAttack(pl)) {
 		return;
 	}
@@ -715,7 +719,7 @@ HeroActions_MeleePress(entity player)
 		return;
 	}
 
-	if (pl.m_heroMeleeCooldown > 0.0f || pl.m_meleeClashLock > 0.0f) {
+	if (pl.m_archMove || pl.m_heroMeleeCooldown > 0.0f || pl.m_meleeClashLock > 0.0f) {
 		return;
 	}
 
@@ -830,6 +834,8 @@ HeroActions_InMovementAbility(entity player)
 
 	/* ArchStiletto lunge: from launch until landing (crouch charge excluded). */
 	if (pl.m_stilettoLungeLaunch || pl.m_stilettoLungeFlight) return (true);
+	/* His shoulder charge, flurry, grab and stumble, and whoever he holds. */
+	if (ArchCharge_Locked(pl)) return (true);
 	/* Vagrant warpknife: target warp and its recovery, long-warp stun,
 	 * wall cling with its windup and dash. */
 	if (pl.m_heroWarpTime > 0 || pl.m_heroWarpRecovery > 0) return (true);
@@ -887,6 +893,10 @@ HeroActions_SetGuardHeld(entity player, bool held)
 	HeroActions_UpdateGuard(pl);
 	if (held && pl.m_exLaserCastEnd > 0) return;
 	if (held && pl.m_julietDashRecovery > 0.0f) return;
+	/* Guard while ArchStiletto charges only lets the charge go */
+	if (held) {
+		if (ArchCharge_Cancel(pl)) return;
+	}
 	if (held && HeroActions_GuardLocked(pl)) return;
 
     if (held) {
@@ -970,7 +980,7 @@ HeroActions_CanAttack(entity player)
 	}
 	if (pl.m_exLaserCastEnd > 0) return false;
 #endif
-	if (HeroActions_IsGuardActive(pl)) {
+	if (HeroActions_IsGuardActive(pl) || ArchCharge_BlocksAttacks(pl)) {
 		return (false);
 	}
 	if (pl.m_heroWarpTime > 0 || pl.m_heroWarpRecovery > 0) return false;
@@ -1395,7 +1405,7 @@ HeroActions_RequestSlot(entity player, int slot, string context)
 	if (slot < 0 || slot > 2) {
 		return;
 	}
-	if (pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC)) {
+	if (pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC) || pl.m_archMove) {
 		return;
 	}
 	if (!STRING_SET(context)) {

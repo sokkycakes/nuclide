@@ -233,7 +233,11 @@ View_MeleeAttackDef(ncPlayer pl)
 		return "";
 	}
 
-	string attackDef = pl.GetDefString("hero_melee_weapon");
+	string attackDef = ArchCharge_PlayingAttack(pl);
+	if (STRING_SET(attackDef)) {
+		return (pl.anim_top_time < stof(EntityDef_GetKeyValue(attackDef, "fireRate"))) ? attackDef : "";
+	}
+	attackDef = pl.GetDefString("hero_melee_weapon");
 	string clip = EntityDef_GetKeyValue(attackDef, "act_attack");
 	float sequence = STRING_SET(clip) ? frameforname(pl.modelindex, clip) : -1;
 	if (sequence < 0 || pl.anim_top != sequence) {
@@ -471,6 +475,15 @@ View_DrawViewModel(void)
 		}
 	} else {
 		meleeAttack = "";
+		/* ArchStiletto winding up (arch_charge.qc): the axe is drawn back,
+		 * trembling a little once he is armored. */
+		if (pl.m_archMove == ARCHMOVE_CHARGE && !ncXRManager::Available(cl)) {
+			float windUp = bound(0.0f, (pl.m_archMoveTime - ARCHCHARGE_TAP) / 0.45f, 1.0f);
+			windUp = windUp * windUp * (3.0f - 2.0f * windUp);
+			float tremble = ArchCharge_InStance(pl) ? sin(cltime * 23.0f) * 0.12f : 0.0f;
+			meleeOffset = [-5, 3 + tremble, 2 + tremble] * windUp;
+			meleeRotation = [-16, -12, 22] * windUp;
+		}
 	}
 
 	entity oldSelf = self;

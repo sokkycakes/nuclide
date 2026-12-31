@@ -174,7 +174,10 @@ CSQC_RendererRestarted(string rstr)
 	particleeffectnum("paige_plot_armor.body");
 	g_guardOutlineShader = shaderforname("textures/vfx/paige_plot_armor/guard_outline");
 	g_guardTintShader = shaderforname("textures/vfx/paige_plot_armor/guard_tint");
-	g_lungeTintShader = shaderforname("textures/vfx/stiletto/lunge_charge");
+	/* The body stands in when the material is not installed: it is not in
+	 * the repository, and a missing one draws as a checkerboard. */
+	g_lungeTintShader = shaderforname("textures/vfx/stiletto/lunge_charge",
+		"{\npolygonOffset\n{\nmap $whiteimage\nblendFunc GL_SRC_ALPHA GL_ONE\nrgbGen entity\nalphaGen entity\n}\n}\n");
 
 	/* 2D Pics */
 	precache_pic("gfx/vgui/icntlk_sv");
@@ -251,6 +254,9 @@ CSQC_RenderRTEnvSphere(vector cameraOrigin, vector cameraAngle)
 	cvar_set("r_projection", "0");
 }
 
+/* game/ArchHud.qc */
+void ArchHud_Draw(ncPlayer pl);
+
 /** Called on top of every 3D rendered view. This just again ensures we box
 and seperate 2D plane operations from 3D ones. This is where the HUD, Chat etc.
 will be drawn. They don't necessarily have to be 2D but this is just a clear
@@ -325,6 +331,7 @@ CSQC_Update2D(float w, float h, bool focus)
 					} else {
 						HUD_Draw();
 					}
+					ArchHud_Draw((ncPlayer)cl);
 				}
 			} else {
 				/* spectating: the spectator HUD owns this mode. The native HUD

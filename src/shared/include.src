@@ -52,6 +52,8 @@ physics/goomba_stomp.qc
 physics/arch_piledrive.qc
 physics/arch_challengers.qc
 physics/arch_install.qc
+physics/arch_charge.qc
+physics/arch_doom.qc
 physics/stiletto_pred_replay.qc
 system/cloader.qc
 audio/soundDef.qc
@@ -60,6 +62,7 @@ game/HeroSenkoGuardFX.qc
 game/HeroGuardFX.qc
 game/StilettoOnionFX.qc
 game/HeroGrooveLabel.qc
+game/ArchHud.qc
 game/HeroCel.qc
 game/Player.qc
 physics/slide.qc

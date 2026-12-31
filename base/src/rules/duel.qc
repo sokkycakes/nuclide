@@ -126,6 +126,12 @@ Duel_SuddenDeathTick(int match)
 			continue;
 		}
 
+		/* held in ArchStiletto's grab: neither player can move */
+		if (userinfo.GetString(c, "*archhold") == "1") {
+			g_duelReaperSince[match][i] = 0.0f;
+			continue;
+		}
+
 		if (vlen(c.velocity) < autocvar_duel_reaperSpeed) {
 			if (g_duelReaperSince[match][i] == 0.0f) {
 				g_duelReaperSince[match][i] = time;

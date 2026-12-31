@@ -401,6 +401,15 @@ private:
 	float m_goombaStompSoundTime;
 	/* Boss piledrive (server-only): the held opponent and when the grab began. */
 	entity m_archSlamVictim;
+	/* arch_charge.qc, server-only */
+	entity m_archPartner;
+	entity m_archLastHitBy;
+	float m_archLastHit;
+	bool m_archDashHit;
+	bool m_archSwingStacked;
+	float m_grabBeatEnd;
+	entity m_doomArch;
+	float m_doomDrain;
 	float m_archSlamStart;
 	/* Active Install timing (arch_install.qc): end time, length, and the Rage
 	 * meter value at activation that drains to 0 over the run. */
@@ -432,6 +441,23 @@ private:
 	NETWORKED_INT(m_stilettoLungeLaunch)
 	/* Quick (standing) lunge: seconds left of its fast burst. */
 	NETWORKED_FLOAT(m_stilettoLungeQuickTime)
+	/* Charge stance, dash, flurry and grab (arch_charge.qc). Public: the
+	 * glow, the stun pose and both players' mini game screens need them. */
+	NETWORKED_INT(m_archMove)
+	NETWORKED_FLOAT(m_archMoveTime)
+	NETWORKED_FLOAT(m_archMoveYaw)
+	NETWORKED_INT(m_archGrabHits)
+	NETWORKED_INT(m_archMeleeHits)
+	NETWORKED_INT(m_archBackHits)
+	NETWORKED_FLOAT(m_archRecentHit)
+	NETWORKED_INT(m_archNeedRelease)
+	NETWORKED_FLOAT(m_archGrabWindow)
+	/* this beat's direction (each side keeps its own copy) */
+	int m_grabPick;
+	NETWORKED_INT(m_grabInfo)
+	NETWORKED_FLOAT(m_grabBeatLeft)
+	/* Doom Counter on this player (arch_doom.qc): count | paused bit. */
+	NETWORKED_INT(m_doomInfo)
 	/* Boss piledrive phase (ARCH_SLAM_*), owner-predicted like the lunge. */
 	NETWORKED_INT(m_archSlam)
 	/* Boss Installs (ARCH_INSTALL_*, arch_install.qc): the countdown selection
@@ -474,6 +500,7 @@ private:
 	int m_grooveLabelSeenSequence;
 	int m_grooveLabelKind;
 	float m_grooveLabelUntil;
+	int m_grabHudInfo;
 	float m_grooveLabelDrawTime;
 	vector m_grooveLabelOrigin;
 	bool m_grooveLabelVisible;

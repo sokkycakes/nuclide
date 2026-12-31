@@ -402,6 +402,7 @@ Juliet_ChargePress(entity player)
 			precache.Sound(JULIET_ORB_HUM_SND);
 		}
 		ncProjectile_SpawnDef(proj, (ncActor)pl);
+		ArchDoom_OnShot(pl);
 		Juliet_CountOrbs(pl);
 		Juliet_Dirty(pl);
 #endif

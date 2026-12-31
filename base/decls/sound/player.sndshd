@@ -181,6 +181,15 @@ Player.ArchGrab
 	sample player/pain_impact.ogg
 }
 
+Player.DoomTick
+{
+	attenuation static
+	pitch_min 1.0
+	pitch_max 1.0
+	volume 0.7
+	sample misc/menu1.ogg
+}
+
 Player.ArchPiledrive
 {
 	attenuation static

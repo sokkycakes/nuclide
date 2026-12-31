@@ -107,6 +107,9 @@ ncWeaponBaseMelee::PrimaryAttack(void)
 		return;
 	}
 
+	m_meleeAttackDef = "";
+	m_flCutStrength = GetDefFloat("can_cut");
+
 	/* Skip full Attack() — it calls Event_FireWeapon() with whatever the
 	 * *active* weapon last set as m_actAttack (Collier sidearm = gun shoot).
 	 * Mirror axe logic: swing trace + owner/weapon melee gesture only. */
@@ -202,41 +205,97 @@ ncWeaponBaseMelee::PrimaryAttack(void)
 		p.PlayGesture(seq, -1);
 		p.SendFlags |= PLAYER_TOPFRAME;
 		if (socketSweep) {
-			m_meleeSweepOwner = p;
-			m_meleeSweepModel = p.modelindex;
-			m_meleeSweepAnim = seq;
-			m_meleeSweepStart = time;
-			m_meleeSweepSample = max(0, hitDelay);
-			m_meleeSweepEnd = min(GetDefFloat("melee_active_end") / clock, frameduration(p.modelindex, seq) / p.MeleeGestureSpeed(seq));
-			m_meleeSweepRadius = max(1, GetDefFloat("melee_sweep_radius"));
-			m_meleeSweepTagA = gettagindex(p, GetDefString("melee_sweep_tag_a"));
-			m_meleeSweepTagB = gettagindex(p, GetDefString("melee_sweep_tag_b"));
-			m_meleeSweepHasPrevious = false;
-			m_meleeShaftTagA = 0;
-			m_meleeShaftTagB = 0;
-			if (STRING_SET(GetDefString("melee_shaft_tag_a")) && STRING_SET(GetDefString("melee_shaft_tag_b"))) {
-				m_meleeShaftTagA = gettagindex(p, GetDefString("melee_shaft_tag_a"));
-				m_meleeShaftTagB = gettagindex(p, GetDefString("melee_shaft_tag_b"));
-			}
-			m_meleeShaftRadius = GetDefFloat("melee_shaft_radius");
-			if (m_meleeShaftRadius <= 0) {
-				m_meleeShaftRadius = m_meleeSweepRadius;
-			}
-			m_meleeShaftHasPrevious = false;
-			m_meleeSweepOnShaft = false;
-			m_meleeSweepHitCount = 0;
-			if (m_meleeSweepTagA > 0 && m_meleeSweepTagB > 0
-			    && m_meleeSweepEnd > m_meleeSweepSample) {
-				m_meleeClashHitEnd = time + m_meleeSweepEnd;
-				think = _MeleeSweepThink;
-				nextthink = time + max(0.001, hitDelay);
-			}
-			if (autocvar(melee_sweep_debug, 0)) {
-				print(sprintf("[melee_sweep] %s anim=%g active=%g..%g tags=%g,%g radius=%g\n",
-					classname, seq, m_meleeSweepSample, m_meleeSweepEnd,
-					m_meleeSweepTagA, m_meleeSweepTagB, m_meleeSweepRadius));
-			}
+			_MeleeSweepBegin(p, seq, hitDelay, clock);
 		}
+	}
+}
+
+/* Def key of the attack being made: a special attack's own def (Arch's
+ * charge moves, arch_charge.qc), or this weapon's. */
+string
+ncWeaponBaseMelee::_AttackKey(string keyName)
+{
+	if (STRING_SET(m_meleeAttackDef)) {
+		return EntityDef_GetKeyValue(m_meleeAttackDef, keyName);
+	}
+	return GetDefString(keyName);
+}
+
+float
+ncWeaponBaseMelee::_AttackFloat(string keyName)
+{
+	return stof(_AttackKey(keyName));
+}
+
+/* A swing described by another def on the same weapon. The caller has played
+ * the gesture and set the attack lock on both VMs. */
+void
+ncWeaponBaseMelee::_MeleeSpecialAttack(string attackDef, float seq)
+{
+	ncPlayer p = (ncPlayer)GetOwner();
+	string snd;
+
+	if (!p) {
+		return;
+	}
+	m_meleeAttackDef = attackDef;
+	m_flCutStrength = _AttackFloat("can_cut");
+	snd = _AttackKey("snd_swing");
+	if (STRING_SET(snd)) {
+		p.StartSoundDef(snd, CHAN_WEAPON, true);
+	}
+	float hitDelay = _AttackFloat("melee_hit_delay");
+	_MeleeClashBegin(hitDelay, hitDelay);
+	_MeleeSweepBegin(p, seq, hitDelay, 1.0f);
+}
+
+void
+ncWeaponBaseMelee::_MeleeSweepBegin(entity swinger, float seq, float hitDelay, float clock)
+{
+	ncPlayer p = (ncPlayer)swinger;
+
+	think = __NULL__;
+	nextthink = 0;
+	if (seq < 0) {
+		return;
+	}
+	p.m_archSwingStacked = false;
+	m_meleeSweepOwner = p;
+	m_meleeSweepModel = p.modelindex;
+	m_meleeSweepAnim = seq;
+	m_meleeSweepStart = time;
+	m_meleeSweepSample = max(0, hitDelay);
+	m_meleeSweepEnd = min(_AttackFloat("melee_active_end") / clock, frameduration(p.modelindex, seq) / p.MeleeGestureSpeed(seq));
+	m_meleeSweepRadius = max(1, _AttackFloat("melee_sweep_radius"));
+	m_meleeSweepTagA = gettagindex(p, _AttackKey("melee_sweep_tag_a"));
+	m_meleeSweepTagB = gettagindex(p, _AttackKey("melee_sweep_tag_b"));
+	m_meleeSweepHasPrevious = false;
+	m_meleeShaftTagA = 0;
+	m_meleeShaftTagB = 0;
+	if (STRING_SET(_AttackKey("melee_shaft_tag_a")) && STRING_SET(_AttackKey("melee_shaft_tag_b"))) {
+		m_meleeShaftTagA = gettagindex(p, _AttackKey("melee_shaft_tag_a"));
+		m_meleeShaftTagB = gettagindex(p, _AttackKey("melee_shaft_tag_b"));
+	}
+	m_meleeShaftRadius = _AttackFloat("melee_shaft_radius");
+	if (m_meleeShaftRadius <= 0) {
+		m_meleeShaftRadius = m_meleeSweepRadius;
+	}
+	m_meleeShaftHasPrevious = false;
+	m_meleeSweepOnShaft = false;
+	m_meleeSweepHitCount = 0;
+	/* "melee_rehit": the same target can be hit again this often */
+	m_meleeRehit = _AttackFloat("melee_rehit") / clock;
+	m_meleeRehitNext = m_meleeSweepSample + m_meleeRehit;
+	if (m_meleeSweepTagA > 0 && m_meleeSweepTagB > 0
+	    && m_meleeSweepEnd > m_meleeSweepSample) {
+		m_meleeClashHitEnd = time + m_meleeSweepEnd;
+		think = _MeleeSweepThink;
+		nextthink = time + max(0.001, hitDelay);
+	}
+	if (autocvar(melee_sweep_debug, 0)) {
+		print(sprintf("[melee_sweep] %s anim=%g active=%g..%g tags=%g,%g radius=%g\n",
+			classname, seq, m_meleeSweepSample, m_meleeSweepEnd,
+			m_meleeSweepTagA, m_meleeSweepTagB, m_meleeSweepRadius));
 	}
 }
 
@@ -282,11 +341,11 @@ ncWeaponBaseMelee::_MeleeSweepTrace(vector from, vector to, float radius)
 	if (m_meleeSweepOnShaft) {
 		float shaftDamage = GetMeleeDamage();
 		float shaftPush = GetMeleePush();
-		if (STRING_SET(GetDefString("melee_shaft_damage"))) {
-			shaftDamage = stof(GetDefString("melee_shaft_damage"));
+		if (STRING_SET(_AttackKey("melee_shaft_damage"))) {
+			shaftDamage = stof(_AttackKey("melee_shaft_damage"));
 		}
-		if (STRING_SET(GetDefString("melee_shaft_push_scale"))) {
-			shaftPush *= GetDefFloat("melee_shaft_push_scale");
+		if (STRING_SET(_AttackKey("melee_shaft_push_scale"))) {
+			shaftPush *= _AttackFloat("melee_shaft_push_scale");
 		}
 		_ApplyMeleeHit(target, hit, normalize(hit - p.origin), shaftDamage, shaftPush);
 	} else {
@@ -338,10 +397,10 @@ ncWeaponBaseMelee::_MeleeSweepThink(void)
 		vector b = gettaginfo(pose, m_meleeSweepTagB);
 		/* Optional energy blade beyond the end socket, along the socket pair.
 		 * Juliet shares the cannon muzzle's HandR + 18-unit placement. */
-		float bladeLength = GetDefFloat("melee_sweep_length");
+		float bladeLength = _AttackFloat("melee_sweep_length");
 		if (bladeLength > 0) {
 			vector direction = normalize(b - a);
-			a = b + direction * GetDefFloat("melee_sweep_tip_offset");
+			a = b + direction * _AttackFloat("melee_sweep_tip_offset");
 			b = a + direction * bladeLength;
 		}
 		if (!m_meleeSweepHasPrevious) {
@@ -366,7 +425,7 @@ ncWeaponBaseMelee::_MeleeSweepThink(void)
 		if (m_meleeShaftTagA > 0 && m_meleeShaftTagB > 0) {
 			vector sa = gettaginfo(pose, m_meleeShaftTagA);
 			vector sb = gettaginfo(pose, m_meleeShaftTagB);
-			sb += normalize(sb - sa) * GetDefFloat("melee_shaft_tip_offset");
+			sb += normalize(sb - sa) * _AttackFloat("melee_shaft_tip_offset");
 			if (!m_meleeShaftHasPrevious) {
 				m_meleeShaftPreviousA = sa;
 				m_meleeShaftPreviousB = sb;
@@ -383,6 +442,10 @@ ncWeaponBaseMelee::_MeleeSweepThink(void)
 			m_meleeSweepOnShaft = false;
 			m_meleeShaftPreviousA = sa;
 			m_meleeShaftPreviousB = sb;
+		}
+		if (m_meleeRehit > 0 && m_meleeSweepSample >= m_meleeRehitNext) {
+			m_meleeRehitNext += m_meleeRehit;
+			m_meleeSweepHitCount = 0;
 		}
 		if (m_meleeSweepSample >= until || m_meleeClashCancelled) {
 			done = true;
@@ -441,25 +504,25 @@ ncWeaponBaseMelee::_MeleeHitThink(void)
 float
 ncWeaponBaseMelee::GetMeleeRange(void)
 {
-	return max(1, GetDefFloat("melee_range"));
+	return max(1, _AttackFloat("melee_range"));
 }
 
 float
 ncWeaponBaseMelee::GetMeleeDamage(void)
 {
-	return stof(GetDefString("melee_damage"));
+	return stof(_AttackKey("melee_damage"));
 }
 
 float
 ncWeaponBaseMelee::GetMeleePush(void)
 {
-	return GetDefFloat("melee_push");
+	return _AttackFloat("melee_push");
 }
 
 bool
 ncWeaponBaseMelee::GetMeleeCleave(void)
 {
-	return GetDefBool("melee_cleave");
+	return (_AttackFloat("melee_cleave") != 0);
 }
 
 void
@@ -637,7 +700,7 @@ ncWeaponBaseMelee::_ApplyMeleeHit(entity eTarget, vector vecHitPos, vector vecHi
 	damageDecl.AddKey("guardParry", "1");
 	/* a melee hit: Guard pushes the swinger back (MeleeClash.qc) */
 	damageDecl.AddKey("melee", "1");
-	damageDecl.AddKey("meleeImpact", GetDefString("melee_impact"));
+	damageDecl.AddKey("meleeImpact", _AttackKey("melee_impact"));
 	damageDecl.AddKey("location", vtos(vecHitPos));
 
 	if (fPush > 0) {

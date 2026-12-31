@@ -23,16 +23,17 @@ entityDef hero_archstiletto
 	"anim_blend_locomotion"	"0.26"
 	"anim_blend_attack"		"0.14"
 	"anim_blend_recovery"	"0.24"
-	/* Bulwark drives him with models/player/mhp3_hunter.animgraph (Clazy base
-	   clips retargeted by Tools/build_archstiletto_iqm.sh, arms locked to the
-	   axe grip, Arch_Twirl air stall). His attacks (Wild Swing and its
-	   chain, the claw) play on the server attack clock (fullBodyGestures)
-	   and the graph layers them over his movement (animgraph_attack_layer):
-	   how each attack moves away from its first frame goes on his upper
-	   body, and its stance on his legs only while he stands still.
-	   Fallback bindings for engines without animgraph (FTE): scale and foot
-	   placement are baked into the IQM. 0 = weapon_02_001 (idle),
-	   1 = weapon_02_004 (run). Walking shares the run clip. */
+	// (line comments only: the def parser reads the words of a block comment as keys)
+	// Bulwark drives him with models/player/mhp3_hunter.animgraph (Clazy base
+	// clips retargeted by Tools/build_archstiletto_iqm.sh, arms locked to the
+	// axe grip, Arch_Twirl air stall). His attacks (Wild Swing and its
+	// chain, the claw) play on the server attack clock (fullBodyGestures)
+	// and the graph layers them over his movement (animgraph_attack_layer):
+	// how each attack moves away from its first frame goes on his upper
+	// body, and its stance on his legs only while he stands still.
+	// Fallback bindings for engines without animgraph (FTE): scale and foot
+	// placement are baked into the IQM. 0 = weapon_02_001 (idle),
+	// 1 = weapon_02_004 (run). Walking shares the run clip.
 	"act_idle"				"0"
 	"act_walk"				"1"
 	"act_run"				"1"
@@ -49,6 +50,9 @@ entityDef hero_archstiletto
 	"current_weapon"		"0"
 	"hero_melee_weapon"		"hero_archstiletto_melee"
 	"hero_tool"				"lunge"
+
+	// Charge stance, shoulder charge, flurry and grab (physics/arch_charge.qc)
+	"arch_charge"			"1"
 
 	// Melee clash (two swings cancelling): Arch has no projectiles, so his
 	// lockout is the shortest. The lock also covers his axe primary,

@@ -136,6 +136,18 @@ ncPlayer::ncPlayer(void)
 	m_stilettoLungeCooldown = 0.0f;
 	m_stilettoLungeLaunch = 0i;
 	m_stilettoLungeQuickTime = 0.0f;
+	m_archMove = 0i;
+	m_archMoveTime = 0.0f;
+	m_archMoveYaw = 0.0f;
+	m_archGrabHits = 0i;
+	m_archMeleeHits = 0i;
+	m_archBackHits = 0i;
+	m_archRecentHit = 0.0f;
+	m_archNeedRelease = 0i;
+	m_archGrabWindow = 0.0f;
+	m_grabInfo = 0i;
+	m_grabBeatLeft = 0.0f;
+	m_doomInfo = 0i;
 	m_archSlam = 0i;
 	m_archInstallMode = 0i;
 	m_archInstall = 0i;
@@ -568,6 +580,9 @@ ncPlayer::ProcessInput(void)
 	if (health > 0) {
 		HeroActions_InputFrame(this, input_buttons, m_stilettoPrevButtons);
 	}
+
+	/* ArchStiletto: holding primary charges, a tap comes out as a press. */
+	input_buttons = ArchCharge_FilterPrimary(this, input_buttons, canfire);
 
 	if (canfire == false) {
 		if (m_activeWeapon) {
@@ -1094,6 +1109,9 @@ void
 ncPlayer::Event_FireWeapon(void)
 {
 	PlayGesture(m_actAttack, -1);
+#ifdef SERVER
+	ArchDoom_OnShot(this);
+#endif
 }
 
 void
@@ -1541,7 +1559,11 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	 * break plays nothing until the hero is down. */
 	bool agStunned = (health > 0 && m_stilettoPunishState == STILETTO_PUNISH_GUARDBREAK
 	    && m_stilettoPunishTime > 0.0f);
-	bool agStunEnding = (agStunned && m_stilettoPunishTime <= AG_STUN_END_TIME);
+	/* held by ArchStiletto's grab: the same dazed pose */
+	if (health > 0 && m_archMove == ARCHMOVE_GRABBED) {
+		agStunned = true;
+	}
+	bool agStunEnding = (agStunned && m_archMove != ARCHMOVE_GRABBED && m_stilettoPunishTime <= AG_STUN_END_TIME);
 
 	if (!m_agInit) {
 		m_agBodyYaw = lookYaw;
@@ -1867,7 +1889,7 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	float gestureW = m_agGestureWeight * m_agGestureWeight * (3.0f - 2.0f * m_agGestureWeight);
 	/* animgraph_attack_layer: the graph layers the attack itself (sokky
 	 * 2026-12-31: "deltaed/layered properly in animgraph"): its change from
-	 * its own first frame goes on top of the upper body, and the legs take
+	 * his idle grip goes on top of the upper body, and the legs take
 	 * the attack's stance only while he stands, so he keeps running or
 	 * falling under a swing. See the attack nodes in the hero's graph. */
 	bool attackLayer = GetDefBool("animgraph_attack_layer");
@@ -1875,6 +1897,11 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 		float stand = (onGround && !onWall)
 		    ? 1.0f - bound(0.0f, (horizSpeed - 40.0f) / 120.0f, 1.0f) : 0.0f;
 		stand = stand * stand * (3.0f - 2.0f * stand);
+		/* His circular swing turns the whole body and his thrust is a
+		 * planted lunge, moving or not. */
+		if (m_archMove == ARCHMOVE_SPIN || m_archMove == ARCHMOVE_THRUST) {
+			stand = 1.0f;
+		}
 		animgraph_setparam(skeletonindex, "attack_anim", (gestureW > 0.0f) ? m_agGestureFrame : -1.0f);
 		animgraph_setparam(skeletonindex, "attack_time", m_agGestureTime);
 		animgraph_setparam(skeletonindex, "attack_upper", gestureW);
@@ -2377,6 +2404,7 @@ void
 ncPlayer::postdraw(void)
 {
 	HeroGrooveLabel_Draw(this);
+	ArchHud_DrawDoom(this);
 }
 
 void
@@ -2875,6 +2903,18 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_FLOAT(m_stilettoLungeCooldown, PLAYER_STILETTO)
 	READENTITY_INT(m_stilettoLungeLaunch, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoLungeQuickTime, PLAYER_STILETTO)
+	READENTITY_INT(m_archMove, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_archMoveTime, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_archMoveYaw, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_archGrabHits, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_archMeleeHits, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_archBackHits, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_archRecentHit, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_archNeedRelease, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_archGrabWindow, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_grabInfo, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_grabBeatLeft, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_doomInfo, PLAYER_HERO_ACTIONS)
 	READENTITY_INT(m_archSlam, PLAYER_STILETTO)
 	READENTITY_INT(m_archInstallMode, PLAYER_HERO_ACTIONS)
 	READENTITY_INT(m_archInstall, PLAYER_HERO_ACTIONS)
@@ -3107,6 +3147,18 @@ ncPlayer::PredictPreFrame(void)
 	SAVE_STATE(m_stilettoLungeCooldown)
 	SAVE_STATE(m_stilettoLungeLaunch)
 	SAVE_STATE(m_stilettoLungeQuickTime)
+	SAVE_STATE(m_archMove)
+	SAVE_STATE(m_archMoveTime)
+	SAVE_STATE(m_archMoveYaw)
+	SAVE_STATE(m_archGrabHits)
+	SAVE_STATE(m_archMeleeHits)
+	SAVE_STATE(m_archBackHits)
+	SAVE_STATE(m_archRecentHit)
+	SAVE_STATE(m_archNeedRelease)
+	SAVE_STATE(m_archGrabWindow)
+	SAVE_STATE(m_grabInfo)
+	SAVE_STATE(m_grabBeatLeft)
+	SAVE_STATE(m_doomInfo)
 	SAVE_STATE(m_archSlam)
 	SAVE_STATE(m_stilettoPrevButtons)
 	SAVE_STATE(m_stilettoDoubleJumpCharges)
@@ -3219,6 +3271,18 @@ ncPlayer::PredictPostFrame(void)
 	ROLL_BACK(m_stilettoLungeCooldown)
 	ROLL_BACK(m_stilettoLungeLaunch)
 	ROLL_BACK(m_stilettoLungeQuickTime)
+	ROLL_BACK(m_archMove)
+	ROLL_BACK(m_archMoveTime)
+	ROLL_BACK(m_archMoveYaw)
+	ROLL_BACK(m_archGrabHits)
+	ROLL_BACK(m_archMeleeHits)
+	ROLL_BACK(m_archBackHits)
+	ROLL_BACK(m_archRecentHit)
+	ROLL_BACK(m_archNeedRelease)
+	ROLL_BACK(m_archGrabWindow)
+	ROLL_BACK(m_grabInfo)
+	ROLL_BACK(m_grabBeatLeft)
+	ROLL_BACK(m_doomInfo)
 	ROLL_BACK(m_archSlam)
 	ROLL_BACK(m_stilettoPrevButtons)
 	ROLL_BACK(m_stilettoDoubleJumpCharges)
@@ -4166,6 +4230,18 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_FIELD(m_stilettoLungeCooldown, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoLungeLaunch, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoLungeQuickTime, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_archMove, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archMoveTime, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archMoveYaw, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archGrabHits, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archMeleeHits, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archBackHits, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archRecentHit, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archNeedRelease, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archGrabWindow, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_grabInfo, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_grabBeatLeft, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_doomInfo, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_archSlam, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_archInstallMode, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_archInstall, PLAYER_HERO_ACTIONS)
@@ -4358,6 +4434,18 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_FLOAT(m_stilettoLungeCooldown, PLAYER_STILETTO)
 	SENDENTITY_INT(m_stilettoLungeLaunch, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoLungeQuickTime, PLAYER_STILETTO)
+	SENDENTITY_INT(m_archMove, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_archMoveTime, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_archMoveYaw, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_archGrabHits, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_archMeleeHits, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_archBackHits, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_archRecentHit, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_archNeedRelease, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_archGrabWindow, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_grabInfo, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_grabBeatLeft, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_doomInfo, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_archSlam, PLAYER_STILETTO)
 	SENDENTITY_INT(m_archInstallMode, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_archInstall, PLAYER_HERO_ACTIONS)
@@ -4786,6 +4874,11 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 		return;
 	}
 
+	/* ArchStiletto's stance, shoulder charge and flurry armor */
+	if (ArchCharge_AbsorbHit(this, inflictor, attacker, damageDecl, damagePoints, dmgDir, hitLocation)) {
+		return;
+	}
+
 	/* health pacing: ignore repeat hits inside the post-hit i-frame window */
 	if (Stiletto_Combat_DamageBlocked(this, damageDecl)) {
 		return;
@@ -4813,6 +4906,10 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 		}
 		if (damagePoints < preGuardDamage) {
 			HeroGuardImpact_Send(this, attacker, dmgDir, hitLocation);
+			if (m_stilettoPunishState == prePunishState) {
+				ArchCharge_OnGuardBlock(this);
+				ArchDoom_OnGuardHit(this, attacker);
+			}
 			/* Guard repels a melee swinger, except on the hit that breaks
 			 * Guard: the attacker gets to punish that stun (MeleeClash.qc). */
 			if (damageDecl.GetBool("melee") && m_stilettoPunishState == prePunishState) {
@@ -4881,6 +4978,9 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 			userinfo.GetInteger(attacker, "*rdmg") + (int)damagePoints);
 		userinfo.SetInteger(attacker, "*rhits",
 			userinfo.GetInteger(attacker, "*rhits") + 1i);
+		if (damageDecl.GetBool("melee") && damageDecl.GetString("weapon") == "weapon_archstiletto") {
+			ArchGrab_OnAxeHit(attacker);
+		}
 	}
 
 	/* health pacing + tool punish: evaluate punish while the hook/tool is

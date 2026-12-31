@@ -112,7 +112,7 @@ animgraph
 	clip c_stun_end    Stun_End   oneshot
 	// --- Attacks, on the server's attack clock (see the attack nodes) ---
 	clip c_attack      weapon_02_001 oneshot animparam attack_anim timeparam attack_time
-	clip c_attack_ref  weapon_02_001 animparam attack_anim time 0
+	clip c_attack_ref  weapon_02_001 time 0
 
 	// --- 2D directional phase-synced blendspaces ---
 	blend2d walk_2d move_x move_y
@@ -376,8 +376,7 @@ animgraph
 	}
 
 	// --- Attacks layered over everything above ---
-	// Upper body: the attack's change from its own first frame (his idle
-	// grip) is added on top, so the swing rides on a running, jumping or
+	// Upper body: the attack's change from his idle grip is added on top, so the swing rides on a running, jumping or
 	// looking torso instead of replacing it. Legs and hips: the attack's
 	// stance (hip drop, planted feet) only while he stands still; moving or
 	// in the air they keep the locomotion above. Player.qc sets the weights:

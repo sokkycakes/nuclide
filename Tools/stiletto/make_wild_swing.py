@@ -315,9 +315,12 @@ def set_world_pos(m, pose, j, pos):
     pose[j] = (qrot(qconj(wq[p]), vsub(pos, wp[p])), q, s)
 
 
-def swing_frames(m, keys, settle_in, state=None):
+def swing_frames(m, keys, settle_in, state=None, opt=None):
     """state = (elbow sides, wrist rolls) carried in from the clip this one chains
-    from, so its first frame repeats that clip's chain frame exactly."""
+    from, so its first frame repeats that clip's chain frame exactly.
+    opt lets make_charge_moves.py pose other axe moves with the same solver:
+    seconds, settle(t) and home(t) weights, spread(t) of the grip."""
+    opt = opt or {}
     J = m.jmap
     clip, f0 = BASE
     base = m.decode_frame(m.amap[clip]['first_frame'] + f0)
@@ -341,7 +344,7 @@ def swing_frames(m, keys, settle_in, state=None):
     chain_at = int(round(CHAIN * FPS))
     out_state = None
     # Frame count = SECONDS * FPS so the engine's clip length is SECONDS.
-    count = int(round(SECONDS * FPS))
+    count = int(round(opt.get('seconds', SECONDS) * FPS))
     for i in range(count):
         t = i / FPS
         mid, shaft, yaw, lean, drop = sample(keys, t)
@@ -350,6 +353,8 @@ def swing_frames(m, keys, settle_in, state=None):
         axe_dir = qnorm(min_rot(shaft0, shaft))
         # Opening swing blends in from idle; every clip settles back to idle.
         settle = (smooth(t / 0.10) if settle_in else 1.0) * (1.0 - smooth((t - retime(1.083)) / 0.23))
+        if 'settle' in opt:
+            settle = opt['settle'](t)
         axe_use = slerp((0.0, 0.0, 0.0, 1.0), axe_dir, settle)
 
         pose = list(base)
@@ -381,6 +386,8 @@ def swing_frames(m, keys, settle_in, state=None):
             spread = 1.0 - (1.0 - GRIP_SWING) * smooth(t / retime(0.30)) if settle_in else GRIP_SWING
         else:
             spread = GRIP_SWING + (1.0 - GRIP_SWING) * smooth((t - retime(0.95)) / 0.35)
+        if 'spread' in opt:
+            spread = opt['spread'](t)
         gr = [vscale(g, spread) for g in grips]
         centre = vadd(cog, mid)
         centre = vadd(vscale(mid0, 1.0 - settle), vscale(centre, settle))
@@ -486,6 +493,8 @@ def swing_frames(m, keys, settle_in, state=None):
         # IK leaves small twists the idle pose doesn't have: fade them out
         # so the last frame is exactly the idle the graph returns to.
         home = smooth((t - retime(1.10)) / 0.20)
+        if 'home' in opt:
+            home = opt['home'](t)
         if home > 0:
             pose = [(vadd(vscale(p[0], 1 - home), vscale(b[0], home)), slerp(p[1], b[1], home), p[2])
                     for p, b in zip(pose, base)]

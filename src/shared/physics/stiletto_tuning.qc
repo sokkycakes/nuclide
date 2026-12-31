@@ -874,6 +874,8 @@ Stiletto_EndPhysicsFrame(entity e, int curButtons)
 			pl.m_stilettoLungeCharge + input_timelength * ArchInstall_LungeChargeScale(pl));
 	}
 
+	ArchCharge_EndFrame(pl);
+
 	pl.m_stilettoPrevButtons = curButtons;
 }
 

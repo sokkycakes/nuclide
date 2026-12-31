@@ -120,6 +120,10 @@ ncWeaponBaseMelee::_MeleeClash(entity target, vector hitPos)
 	if (!theirs || wasfreed(theirs) || theirs.GetOwner() != them || !theirs._MeleeClashLive()) {
 		return (false);
 	}
+	/* Arch's flurry can't be interrupted: hits land as on anyone. */
+	if (_AttackFloat("melee_no_clash") || theirs._AttackFloat("melee_no_clash")) {
+		return (false);
+	}
 	/* Guard ends a swing; a guarding player blocks instead. */
 	if (HeroActions_IsGuardActive(them)) {
 		return (false);
