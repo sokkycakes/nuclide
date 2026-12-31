@@ -2,8 +2,7 @@
  * marked player's head, ArchStiletto's charge meter, and the grab mini game
  * both players see. Render-only. */
 #ifdef CLIENT
-#define ARCHHUD_ARCH	[1.0, 0.45, 0.25]
-#define ARCHHUD_PREY	[0.35, 0.75, 1.0]
+#define ARCHHUD_HEAD_TOP	10	/* head bone to the crown */
 #define ARCHHUD_DIM	[0.45, 0.45, 0.5]
 
 static void
@@ -51,14 +50,17 @@ ArchHud_DrawDoom(ncPlayer pl)
 	if (pl.m_grooveLabelDrawTime != cltime || !pl.m_grooveLabelVisible) {
 		return;
 	}
-	float height = pl.GetDefFloat("groove_label_height");
-	if (height <= 0) {
-		height = HERO_GROOVE_LABEL_HEIGHT;
+	/* just over the head bone, so it stays with the head in every pose */
+	vector head;
+	float bone = gettagindex(pl, "Bip01 Head");
+	if (bone <= 0) bone = gettagindex(pl, "Head");
+	if (bone <= 0) bone = gettagindex(pl, "head");
+	if (bone <= 0) bone = gettagindex(pl, "HD-00");
+	if (bone > 0) {
+		head = gettaginfo(pl, bone) + (pl.m_grooveLabelOrigin - pl.origin) + [0, 0, ARCHHUD_HEAD_TOP];
+	} else {
+		head = pl.m_grooveLabelOrigin + [0, 0, HERO_GROOVE_LABEL_HEIGHT];
 	}
-	if (pl.scale > 0) {
-		height *= pl.scale;
-	}
-	vector head = pl.m_grooveLabelOrigin + [0, 0, height + 6];
 	vector camera = g_view.GetCameraOrigin();
 	makevectors(g_view.GetCameraAngle());
 	float dist = vlen(head - camera);
@@ -71,7 +73,10 @@ ArchHud_DrawDoom(ncPlayer pl)
 	}
 	float size = bound(28, 16000 / dist, 72);
 	vector pos = project(head);
-	pos[1] -= size * 0.6f;
+	pos[1] -= size * 0.4f;
+	if (cltime < pl.m_grooveLabelUntil) {
+		pos[1] -= Font_GetHeight(FONT_SPEC);
+	}
 	ArchHud_DoomNumber(pos, ARCHDOOM_COUNT(pl.m_doomInfo), size);
 }
 
@@ -124,18 +129,123 @@ ArchHud_DrawCharge(ncPlayer pl, vector mid)
 	}
 }
 
+#define ARCHHUD_GRAB	"gfx/hud/grab/"
+#define ARCHHUD_REVEAL	0.6	/* of a beat: how long the last picks stay lit */
+
+static void
+ArchHud_GrabPic(vector center, string pic, float size)
+{
+	drawpic(center - [size * 0.5f, size * 0.5f], strcat(ARCHHUD_GRAB, pic), [size, size], [1, 1, 1], 1.0f, DRAWFLAG_NORMAL);
+}
+
+/* Xelu's picture for a bound key, "" when the pack has none. */
+static string
+ArchHud_KeyPic(string k)
+{
+	k = strtoupper(k);
+	switch (k) {
+	case "UPARROW": return "Arrow_Up_Key_Dark";
+	case "DOWNARROW": return "Arrow_Down_Key_Dark";
+	case "LEFTARROW": return "Arrow_Left_Key_Dark";
+	case "RIGHTARROW": return "Arrow_Right_Key_Dark";
+	case "SPACE": return "Space_Key_Dark";
+	case "TAB": return "Tab_Key_Dark";
+	case "ENTER": return "Enter_Key_Dark";
+	case "CAPSLOCK": return "Caps_Lock_Key_Dark";
+	case "SHIFT": case "LSHIFT": case "RSHIFT": return "Shift_Key_Dark";
+	case "CTRL": case "LCTRL": case "RCTRL": return "Ctrl_Key_Dark";
+	case "ALT": case "LALT": case "RALT": return "Alt_Key_Dark";
+	case "INS": return "Insert_Key_Dark";
+	case "DEL": return "Del_Key_Dark";
+	case "HOME": return "Home_Key_Dark";
+	case "END": return "End_Key_Dark";
+	case "PGUP": return "Page_Up_Key_Dark";
+	case "PGDN": return "Page_Down_Key_Dark";
+	case "SEMICOLON": case ";": return "Semicolon_Key_Dark";
+	case "'": return "Quote_Key_Dark";
+	case ",": return "Mark_Left_Key_Dark";
+	case ".": return "Mark_Right_Key_Dark";
+	case "/": return "Slash_Key_Dark";
+	case "[": return "Bracket_Left_Key_Dark";
+	case "]": return "Bracket_Right_Key_Dark";
+	case "-": return "Minus_Key_Dark";
+	case "=": case "+": return "Plus_Key_Dark";
+	case "`": case "~": case "TILDE": return "Tilda_Key_Dark";
+	case "MOUSE1": return "Mouse_Left_Key_Dark";
+	case "MOUSE2": return "Mouse_Right_Key_Dark";
+	case "MOUSE3": return "Mouse_Middle_Key_Dark";
+	case "GP_A": return "XboxSeriesX_A";
+	case "GP_B": return "XboxSeriesX_B";
+	case "GP_X": return "XboxSeriesX_X";
+	case "GP_Y": return "XboxSeriesX_Y";
+	case "GP_LSHOULDER": return "XboxSeriesX_LB";
+	case "GP_RSHOULDER": return "XboxSeriesX_RB";
+	case "GP_LTRIGGER": return "XboxSeriesX_LT";
+	case "GP_RTRIGGER": return "XboxSeriesX_RT";
+	case "GP_LTHUMB": return "XboxSeriesX_Left_Stick_Click";
+	case "GP_RTHUMB": return "XboxSeriesX_Right_Stick_Click";
+	case "GP_DPAD_UP": return "XboxSeriesX_Dpad_Up";
+	case "GP_DPAD_DOWN": return "XboxSeriesX_Dpad_Down";
+	case "GP_DPAD_LEFT": return "XboxSeriesX_Dpad_Left";
+	case "GP_DPAD_RIGHT": return "XboxSeriesX_Dpad_Right";
+	}
+	if (strlen(k) == 1) {
+		float c = str2chr(k, 0);
+		if ((c >= 65 && c <= 90) || (c >= 48 && c <= 57)) {
+			return strcat(k, "_Key_Dark");
+		}
+	}
+	return "";
+}
+
+/* What this player moves with: the key bound to that direction, or on a
+ * controller the button bound to it, else the left stick. */
+static void
+ArchHud_GrabHint(vector at, string cmd, float unit)
+{
+	bool pad = (cvar("in_lastdevice") == 1);
+	int n = (int)tokenize(findkeysforcommand(cmd));
+	string other = "";
+
+	for (int i = 0i; i < n; i++) {
+		string k = keynumtostring(stof(argv(i)));
+		bool isPad = (substring(k, 0, 3) == "GP_");
+		if (isPad != pad || stof(argv(i)) < 0) {
+			continue;
+		}
+		string pic = ArchHud_KeyPic(k);
+		if (pic != "") {
+			ArchHud_GrabPic(at, sprintf("keys/%s.png", pic), 100 * unit);
+			return;
+		}
+		other = k;
+	}
+	if (pad) {
+		ArchHud_GrabPic(at, "keys/XboxSeriesX_Left_Stick.png", 100 * unit);
+	} else if (other != "") {
+		ArchHud_Text(at, other, 28 * unit, [1, 1, 1], 1.0f);
+	}
+}
+
+static string
+ArchHud_GrabArm(int dir)
+{
+	return (dir == 1i) ? "up" : ((dir == 2i) ? "right" : ((dir == 3i) ? "down" : "left"));
+}
+
+/* The mini game, from sokky's layout (2026-12-31): sizes are its pixels in a
+ * 1080 high view. White is the own pick, pink the opponent's, which stays
+ * hidden until the beat is over. Hints show the directions on offer. */
 static void
 ArchHud_DrawGame(ncPlayer pl, vector mid)
 {
 	bool isArch = (pl.m_archMove == ARCHMOVE_HOLD);
 	int info = pl.m_grabInfo;
-	int stacks = GRABINFO_STACKS(info);
 	int mask = GRABINFO_MASK(info);
-	int lastArch = GRABINFO_LASTARCH(info);
-	int lastPrey = GRABINFO_LASTPREY(info);
-	int need = ArchGrab_Needed(stacks) - GRABINFO_MATCHES(info);
-	float cell = 54;
-	vector center = mid + [0, 40];
+	float unit = g_hudres[1] / 1080;
+	float length = ArchGrab_BeatTime(GRABINFO_STACKS(info));
+	float turn = 1.0f - bound(0, pl.m_grabBeatLeft / length, 1);
+	vector clock;
 
 	/* a new beat: the pick starts empty again */
 	if (pl.m_grabHudInfo != info) {
@@ -143,44 +253,50 @@ ArchHud_DrawGame(ncPlayer pl, vector mid)
 		pl.m_grabPick = 0i;
 	}
 
-	drawfill(center - [190, cell * 1.5f + 78], [380, cell * 3 + 144], [0, 0, 0], 0.55f, DRAWFLAG_NORMAL);
-	ArchHud_Text(center - [0, cell * 1.5f + 58], isArch ? "PICK A DIFFERENT DIRECTION" : "PICK THE SAME DIRECTION",
-		24, isArch ? ARCHHUD_ARCH : ARCHHUD_PREY, 1.0f);
-	ArchHud_Text(center - [0, cell * 1.5f + 34], sprintf("Beat %i of %i, %s %i more to escape",
-		GRABINFO_BEAT(info) + 1i, ArchGrab_Beats(stacks), isArch ? "they need" : "match", need), 16, [1, 1, 1], 0.9f);
-
-	for (int dir = 1i; dir <= 4i; dir++) {
-		vector step = (dir == 1i) ? [0, -1] : ((dir == 2i) ? [1, 0] : ((dir == 3i) ? [0, 1] : [-1, 0]));
-		bool open = (mask & (1i << (dir - 1i))) ? true : false;
-		bool mine = (pl.m_grabPick == dir);
-		vector pos = center + step * (cell + 4) - [cell * 0.5f, cell * 0.5f];
-		string label = (dir == 1i) ? "UP" : ((dir == 2i) ? "RIGHT" : ((dir == 3i) ? "DOWN" : "LEFT"));
-		vector rgb = mine ? (isArch ? ARCHHUD_ARCH : ARCHHUD_PREY) : [0.1, 0.1, 0.14];
-
-		drawfill(pos - [2, 2], [cell + 4, cell + 4], open ? [1, 1, 1] : [0, 0, 0], open ? 0.8f : 0.25f, DRAWFLAG_NORMAL);
-		drawfill(pos, [cell, cell], rgb, open ? 0.95f : 0.35f, DRAWFLAG_NORMAL);
-		if (open) {
-			ArchHud_Text(pos + [cell * 0.5f, cell * 0.5f], label, 16, mine ? [0, 0, 0] + [1, 1, 1] : [0.9, 0.9, 0.95], 1.0f);
-		}
-		/* what both picked last beat */
-		if (lastArch == dir) {
-			drawfill(pos + [2, cell - 8], [cell * 0.5f - 3, 6], ARCHHUD_ARCH, 1.0f, DRAWFLAG_NORMAL);
-		}
-		if (lastPrey == dir) {
-			drawfill(pos + [cell * 0.5f + 1, cell - 8], [cell * 0.5f - 3, 6], ARCHHUD_PREY, 1.0f, DRAWFLAG_NORMAL);
+	int mine = pl.m_grabPick;
+	int theirs = 0i;
+	if (GRABINFO_BEAT(info) > 0i && turn < ARCHHUD_REVEAL) {
+		theirs = isArch ? GRABINFO_LASTPREY(info) : GRABINFO_LASTARCH(info);
+		if (!mine) {
+			mine = isArch ? GRABINFO_LASTARCH(info) : GRABINFO_LASTPREY(info);
 		}
 	}
 
-	/* the beat running out */
-	float w = 180;
-	float left = bound(0, pl.m_grabBeatLeft / ArchGrab_BeatTime(stacks), 1);
-	vector bar = center + [-w * 0.5f, cell * 1.5f + 18];
-	drawfill(bar - [2, 2], [w + 4, 12], [0, 0, 0], 0.6f, DRAWFLAG_NORMAL);
-	drawfill(bar, [w * left, 8], [1, 1, 1], 1.0f, DRAWFLAG_NORMAL);
-	if (GRABINFO_BEAT(info) > 0i) {
-		bool matched = (lastPrey != 0i && (lastArch == lastPrey || lastArch == 0i));
-		ArchHud_Text(bar + [w * 0.5f, 28], matched ? "MATCHED" : "NO MATCH", 20,
-			matched ? ARCHHUD_PREY : ARCHHUD_ARCH, 1.0f);
+	ArchHud_GrabPic(mid, "ring.png", 237 * unit);
+	ArchHud_GrabPic(mid, "disc.png", 164 * unit);
+	ArchHud_GrabPic(mid, "pad.png", 249 * unit);
+	if (mine) {
+		ArchHud_GrabPic(mid, sprintf("white_%s.png", ArchHud_GrabArm(mine)), 249 * unit);
+	}
+	if (theirs) {
+		string pink = sprintf("pink_%s.png", ArchHud_GrabArm(theirs));
+		if (theirs == mine) {
+			/* a match: the arm is half white, half pink */
+			bool upright = (theirs == 1i || theirs == 3i);
+			vector from = upright ? [0.5, 0] : [0, 0.5];
+			vector span = upright ? [0.5, 1] : [1, 0.5];
+			drawsubpic(mid + (from - [0.5, 0.5]) * (249 * unit), span * (249 * unit),
+				strcat(ARCHHUD_GRAB, pink), from, span, [1, 1, 1], 1.0f, DRAWFLAG_NORMAL);
+		} else {
+			ArchHud_GrabPic(mid, pink, 249 * unit);
+		}
+	}
+	/* the dot goes once round the ring per beat */
+	clock = [sin(turn * 6.2831853f), -cos(turn * 6.2831853f)] * (108.75f * unit);
+	ArchHud_GrabPic(mid + clock, "dot.png", 42 * unit);
+
+	float out = 176 * unit;
+	if (mask & 1i) {
+		ArchHud_GrabHint(mid - [0, out], "+forward", unit);
+	}
+	if (mask & 2i) {
+		ArchHud_GrabHint(mid + [out, 0], "+moveright", unit);
+	}
+	if (mask & 4i) {
+		ArchHud_GrabHint(mid + [0, out], "+back", unit);
+	}
+	if (mask & 8i) {
+		ArchHud_GrabHint(mid - [out, 0], "+moveleft", unit);
 	}
 }
 
