@@ -94,8 +94,9 @@ entityDef projectile_juliet_min
 	"detonate_on_world"	"1"
 }
 
-/* Charged balls. Keep the hidden sprite for bounds/networking; native particles
- * provide the visible orb. modelscale still controls the existing collision box. */
+/* Charged balls. Keep the hidden sprite for bounds/networking; the client draws
+ * the ball (juliet_charge_fx.qc) with its edge at actor_hit_radius.
+ * modelscale still controls the box that meets walls and other shots. */
 entityDef projectile_juliet_orb
 {
 	"guardParry"			"1"
@@ -128,6 +129,7 @@ entityDef projectile_juliet_mid
 	"def_damage"		"damage_julietMid"
 	"velocity"		"700"
 	"fuse"			"1.2"
+	"actor_hit_radius"	"23"
 }
 
 entityDef projectile_juliet_near
@@ -141,6 +143,7 @@ entityDef projectile_juliet_near
 	"velocity"		"400"
 	"modelscale"		"1.75"
 	"fuse"			"1.6"
+	"actor_hit_radius"	"44"
 }
 
 entityDef projectile_juliet_full
@@ -155,4 +158,5 @@ entityDef projectile_juliet_full
 	"damage_volume_interval" "0.2"
 	"detonate_on_actor" "0"
 	"fuse"			"4.0"
+	"actor_hit_radius"	"80"
 }

@@ -111,6 +111,7 @@ in the game to spawn a projectile. Refer to ncEntity its own documentation for d
 - "clash_size" : Size when meeting other projectiles. 0/unset = ordinary bullet, 1 = small charge shot, 2 and up = ball. 2 is the largest a plain "can_cut" or reflect affects; 3 needs "can_cut" "2"; 4 is immune to bullets and melee.
 - "clash_absorb" : How many smaller projectiles a ball destroys and survives.
 - "no_reflect" : When 1, melee can't reflect it.
+- "actor_hit_radius" : When set, players and monsters are hit within this radius of the center. World and other projectiles still meet the collision box.
 
 # UNUSED
 - "mass" : Reserved.
@@ -392,6 +393,13 @@ private:
 	/* Non-blocking projectile damage volume; per-target cadence. */
 	nonvirtual void _VolumeDamageThink(void);
 	nonvirtual bool DamageVolumeContains(entity);
+	/* Round hit zone against players and monsters. */
+	nonvirtual void _ActorZoneThink(void);
+	nonvirtual bool _ActorZoneTouches(vector, entity);
+	float m_actorHitRadius;
+	vector m_actorZoneFrom;
+	vector m_actorZoneContact;
+	ncTimer m_actorZoneTimer;
 	float m_damageVolumeInterval;
 	ncTimer m_damageVolumeTimer;
 	entity m_damageVolumeTargets[64];
