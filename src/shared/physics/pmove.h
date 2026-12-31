@@ -372,7 +372,6 @@ void ArchCharge_EndFrame(entity pl);
 int ArchGrab_InputDirection(vector move);
 int ArchGrab_Directions(int stacks);
 int ArchGrab_Beats(int stacks);
-int ArchGrab_Needed(int stacks);
 float ArchGrab_BeatTime(int stacks);
 #ifdef SERVER
 void ArchCharge_Respawn(entity pl);

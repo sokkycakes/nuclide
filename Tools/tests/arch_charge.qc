@@ -328,6 +328,22 @@ void AC_Doom(void) {
 }
 
 void AC_Game(void) {
+    /* five beats, one fewer per stack, at least one */
+    for (int bs = 0i; bs <= 5i; bs++) {
+        ACPair(50); userinfo.SetInteger(acArch, ARCHGRAB_STACKKEY, bs); AC_GrabNow();
+        int played = 0i;
+        while (played < 9i && acArch.m_archMove == ARCHMOVE_HOLD && !(acArch.m_grabInfo & GRABINFO_CHOKE)) {
+            int bd = AC_Dir(acArch.m_grabInfo, 0i);
+            AC_Beat(bd, AC_Dir(acArch.m_grabInfo, bd)); played++;
+        }
+        AC(played == ((bs < 5i) ? 5i - bs : 1i), sprintf("%i stacks: %i beats", bs, played));
+        AC_Slam();
+        AC((acFoe.health <= 0) == (bs >= 3i), "kills from three stacks on");
+        ACPair(50); userinfo.SetInteger(acArch, ARCHGRAB_STACKKEY, bs); AC_GrabNow();
+        for (int bl = 1i; bl < played; bl++) { int be = AC_Dir(acArch.m_grabInfo, 0i); AC_Beat(be, AC_Dir(acArch.m_grabInfo, be)); }
+        int bm = AC_Dir(acArch.m_grabInfo, 0i); AC_Beat(bm, bm);
+        AC(acFoe.m_archMove == ARCHMOVE_NONE && acFoe.health == 100 && !acFoe.m_doomInfo, "matching on the last beat still escapes");
+    }
     /* one and two stacks: three directions, one match escapes, winning dooms */
     for (int st = 1i; st <= 2i; st++) {
         ACPair(50); userinfo.SetInteger(acArch, ARCHGRAB_STACKKEY, st); AC_GrabNow();
@@ -347,8 +363,8 @@ void AC_Game(void) {
     AC(n == 2i && acFoe.m_grabInfo == acArch.m_grabInfo, "both see the same two directions");
     AC_Hit(acFoe, acArch, false, ""); AC(acFoe.health == 100, "nobody else gets a hit in");
     int one = AC_Dir(acArch.m_grabInfo, 0i);
-    AC_Beat(one, one); one = AC_Dir(acArch.m_grabInfo, 0i); AC_Beat(one, one);
-    AC(acFoe.m_archMove == ARCHMOVE_NONE && acFoe.health == 100 && !(acFoe.m_nuclideFlags & VFL_FROZEN), "two matches escape");
+    AC_Beat(one, one);
+    AC(acFoe.m_archMove == ARCHMOVE_NONE && acFoe.health == 100 && !(acFoe.m_nuclideFlags & VFL_FROZEN), "one match escapes");
     AC(acArch.m_archMove == ARCHMOVE_STUMBLE, "and he stumbles");
 
     ACPair(50); userinfo.SetInteger(acArch, ARCHGRAB_STACKKEY, 5i); AC_GrabNow();

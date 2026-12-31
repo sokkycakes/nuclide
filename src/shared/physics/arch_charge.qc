@@ -27,8 +27,8 @@
  * (arch_doom.qc): that kills at once.
  *
  * Grab mini game: every beat both players pick a direction with their
- * movement keys. The prey wants to match, Arch does not. Matching often
- * enough escapes. Otherwise he slams them down: with fewer than three stacks
+ * movement keys. The prey wants to match, Arch does not. One match escapes.
+ * Otherwise he slams them down: with fewer than three stacks
  * that places a Doom Counter and stuns them for 1.7 s, from three on it kills. More stacks leave fewer
  * directions and make it faster and shorter.
  *
@@ -39,10 +39,12 @@
 
 var float autocvar_arch_charge_debug = 0;
 
-/* Grab stacks before this grab, 0..5: directions, beats, matches needed to
- * escape, seconds a beat. From three stacks on, two random directions are
- * drawn every beat. If both pick at random, the prey escapes 90, 91, 87, 81,
- * 69 and 50% of them. */
+/* Grab stacks before this grab, 0..5: directions, beats, seconds a beat. One
+ * match escapes. From three stacks on, two random directions are drawn every
+ * beat. Beats start at 5 and drop by one per stack (sokky, 2026-12-31), never
+ * below one. If both pick at random, the prey escapes 76, 80, 70, 75, 50 and
+ * 50% of them. */
+#define ARCHGRAB_NEEDED	1i
 int
 ArchGrab_Directions(int stacks)
 {
@@ -51,19 +53,7 @@ ArchGrab_Directions(int stacks)
 int
 ArchGrab_Beats(int stacks)
 {
-	switch (stacks) {
-	case 0i: return 8i;
-	case 1i: return 6i;
-	case 2i:
-	case 3i: return 5i;
-	case 4i: return 4i;
-	}
-	return 3i;
-}
-int
-ArchGrab_Needed(int stacks)
-{
-	return (stacks <= 2i) ? 1i : 2i;
+	return (stacks < 5i) ? 5i - stacks : 1i;
 }
 float
 ArchGrab_BeatTime(int stacks)
@@ -1082,14 +1072,14 @@ ArchGrab_Tick(entity archEnt, entity callerEnt)
 	}
 	if (autocvar_arch_charge_debug) {
 		print(sprintf("[arch_grab] beat %i/%i arch=%i prey=%i matches=%i/%i\n", beat,
-			ArchGrab_Beats(stacks), archPick, preyPick, matches, ArchGrab_Needed(stacks)));
+			ArchGrab_Beats(stacks), archPick, preyPick, matches, ARCHGRAB_NEEDED));
 	}
-	if (matches >= ArchGrab_Needed(stacks)) {
+	if (matches >= ARCHGRAB_NEEDED) {
 		ArchGrab_Escape(arch, prey);
 		return;
 	}
 	/* out of beats, or too few left to still get away */
-	if (matches + ArchGrab_Beats(stacks) - beat < ArchGrab_Needed(stacks)) {
+	if (matches + ArchGrab_Beats(stacks) - beat < ARCHGRAB_NEEDED) {
 		ArchGrab_SetInfo(arch, prey, stacks | GRABINFO_CHOKE, ARCHGRAB_SLAM);
 		ArchGrab_Choke(arch, prey);
 		return;
