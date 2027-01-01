@@ -4,13 +4,13 @@ var float autocvar_cg_grooveLabel = 1;
 /* 0 hides the callout over your own hero in third person. */
 var float autocvar_cg_grooveLabelSelf = 1;
 
-/* A PSO window's open and close, reversed (sokky, 2027-01-01; PSO's own
- * timings not checked): a thin upright sliver grows to full height from the
- * middle, then widens; closing narrows back to the sliver, then shrinks. */
-#define HERO_GROOVE_LABEL_OPEN_TALL	0.08f
-#define HERO_GROOVE_LABEL_OPEN_WIDE	0.10f
-#define HERO_GROOVE_LABEL_CLOSE_NARROW	0.08f
-#define HERO_GROOVE_LABEL_CLOSE_FLAT	0.07f
+/* Open and close (sokky, 2027-01-01, after PSO's windows): a thin upright
+ * sliver 1.5x the text's height shrinks to the text's height, then widens to
+ * full width; closing squashes to a horizontal sliver. */
+#define HERO_GROOVE_LABEL_OPEN_TALL	0.08f	/* sliver: 1.5x tall to 1x */
+#define HERO_GROOVE_LABEL_OPEN_WIDE	0.10f	/* then out to full width */
+#define HERO_GROOVE_LABEL_CLOSE		0.12f	/* full height to nothing */
+#define HERO_GROOVE_LABEL_SLIVER_TALL	1.5f	/* of the text's height */
 #define HERO_GROOVE_LABEL_BAR		0.06f	/* sliver width, of the full text */
 /* Units above the player origin. Hero hulls are taller than the visible models,
  * so heroes override "groove_label_height" instead of using the hull top. */
@@ -55,14 +55,15 @@ HeroGrooveLabel_Ease(float t)
 vector
 HeroGrooveLabel_Stretch(float shown, float left)
 {
-	vector open, shut;
-	open[1] = HeroGrooveLabel_Ease(shown / HERO_GROOVE_LABEL_OPEN_TALL);
-	open[0] = HERO_GROOVE_LABEL_BAR + (1 - HERO_GROOVE_LABEL_BAR)
-		* HeroGrooveLabel_Ease((shown - HERO_GROOVE_LABEL_OPEN_TALL) / HERO_GROOVE_LABEL_OPEN_WIDE);
-	shut[1] = HeroGrooveLabel_Ease(left / HERO_GROOVE_LABEL_CLOSE_FLAT);
-	shut[0] = HERO_GROOVE_LABEL_BAR + (1 - HERO_GROOVE_LABEL_BAR)
-		* HeroGrooveLabel_Ease((left - HERO_GROOVE_LABEL_CLOSE_FLAT) / HERO_GROOVE_LABEL_CLOSE_NARROW);
-	return [min(open[0], shut[0]), min(open[1], shut[1])];
+	float tall = HeroGrooveLabel_Ease(shown / HERO_GROOVE_LABEL_OPEN_TALL);
+	float wide = HeroGrooveLabel_Ease((shown - HERO_GROOVE_LABEL_OPEN_TALL) / HERO_GROOVE_LABEL_OPEN_WIDE);
+	vector stretch;
+	stretch[0] = HERO_GROOVE_LABEL_BAR + (1 - HERO_GROOVE_LABEL_BAR) * wide;
+	stretch[1] = HERO_GROOVE_LABEL_SLIVER_TALL + (1 - HERO_GROOVE_LABEL_SLIVER_TALL) * tall;
+	if (left < HERO_GROOVE_LABEL_CLOSE) {
+		stretch[1] *= HeroGrooveLabel_Ease(left / HERO_GROOVE_LABEL_CLOSE);
+	}
+	return stretch;
 }
 
 /** On-screen height of the callout, so the Doom number can sit above it. */
