@@ -79,9 +79,11 @@ void EXTether(void) {
     EXE(knife.classname == "ex_tether_knife" && !Projectile_Is(knife), "not a projectile_*: can't be cut, clashed or reflected");
     EXE(vag.m_heroGrooveActionKind == HERO_GROOVE_ACTION_TETHER_KNIFE, "announces the cut-in kind");
     EXE(!HeroEXTether_Warp(vag), "no warp before it plants");
+    /* through the virtual, as the engine calls it: the def's spawnclass
+     * must keep the tether's own Touch, or it never plants on a hit */
+    knife.Touch(world);
+    EXE(knife.m_tetherPlanted, "hitting the world plants it");
     setorigin(knife, foe.origin + [-60, 0, -40]);
-    knife.Plant([0, 0, 1]);
-    EXE(knife.m_tetherPlanted, "plants");
     HeroEX_UpdateSnare(foe);
     EXE(foe.m_stilettoSnareInside == 1, "enemy inside is snared");
     EXE(foe.health == 3, "1 damage on entering");

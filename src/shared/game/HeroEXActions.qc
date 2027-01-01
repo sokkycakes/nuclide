@@ -51,6 +51,24 @@ var float autocvar_ex_well_damage = 2.0f;	/* the burst at the end */
 
 var bool autocvar_ex_moves_debug = false;
 
+/* A flat ring of beam segments that marks a field's edge. It sits on the
+ * floor under `centre` when there is one close below, so the edge reads
+ * against the ground instead of floating at knife or orb height. */
+static void
+HeroEX_Ring(string effect, entity src, vector centre, float radius)
+{
+	traceline(centre, centre - [0, 0, 96], MOVE_NOMONSTERS, src);
+	if (trace_fraction < 1.0f) centre = trace_endpos + [0, 0, 4];
+	float fx = particleeffectnum(effect);
+	vector prev = centre + [radius, 0, 0];
+	for (int i = 1i; i <= 16i; i++) {
+		float a = (float)i * (M_PI * 2.0f / 16.0f);
+		vector cur = centre + [cos(a) * radius, sin(a) * radius, 0];
+		trailparticles(fx, src, prev, cur);
+		prev = cur;
+	}
+}
+
 /* Opponent of `pl` that the EX moves may touch. */
 static bool
 HeroEX_Enemy(ncPlayer pl, entity e)
@@ -150,6 +168,8 @@ HeroEXMagnum_CastFrame(entity player)
 	string effect = (time < pl.m_exLaserCastEnd - autocvar_ex_magnum_lockTime)
 		? "ex_moves.magnum_sight" : "ex_moves.magnum_sight_locked";
 	trailparticles(particleeffectnum(effect), pl, eye + forward * 16, end);
+	/* the dot where it lands tells the target they're the one painted */
+	pointparticles(particleeffectnum("ex_moves.magnum_dot"), end - forward * 4, -forward, 1);
 }
 
 bool
@@ -188,6 +208,8 @@ HeroEXMagnum_Launch(entity player)
 		skip = hit;
 		start = at + forward * 1.0f;
 	}
+	if (autocvar_ex_moves_debug)
+		print(sprintf("[ex_magnum] rail %v -> %v aim %v\n", eye, end, pl.m_exLaserAim));
 	trailparticles(particleeffectnum("ex_moves.magnum_rail"), pl, eye + forward * 16, end);
 	pointparticles(particleeffectnum("ex_moves.magnum_impact"), end, forward * -1, 1);
 	string snd = pl.m_activeWeapon ? pl.m_activeWeapon.GetDefString("snd_fire") : "";
@@ -261,6 +283,7 @@ ncEXTetherKnife::TetherThink(void)
 	} else if (time >= m_tetherNextFX) {
 		m_tetherNextFX = time + 0.25f;
 		pointparticles(particleeffectnum("ex_moves.tether_field"), origin, [0, 0, 1], 1);
+		HeroEX_Ring("ex_moves.tether_ring", this, origin, autocvar_ex_tether_radius);
 	}
 	ScheduleThink(TetherThink, 0.05f);
 }
@@ -371,6 +394,8 @@ ncEXGravityWell::WellThink(void)
 	if (time >= m_wellNextFX) {
 		m_wellNextFX = time + 0.2f;
 		pointparticles(particleeffectnum("ex_moves.well_field"), origin, [0, 0, 1], 1);
+		pointparticles(particleeffectnum("ex_moves.well_core"), origin, [0, 0, 1], 1);
+		HeroEX_Ring("ex_moves.well_ring", this, origin, autocvar_ex_well_radius);
 	}
 	ScheduleThink(WellThink, 0.05f);
 }
@@ -434,6 +459,8 @@ HeroEXNova_Repulse(ncPlayer pl)
 		shot.Destroy();
 	}
 	pointparticles(particleeffectnum("ex_moves.nova_wave"), centre, [0, 0, 1], 1);
+	pointparticles(particleeffectnum("ex_moves.nova_flash"), centre, [0, 0, 1], 1);
+	HeroEX_Ring("ex_moves.nova_ring", pl, centre, r);
 	/* Stage 3 banked: Psycho Blade on melee, Full Orb on the tool reload. */
 	pl.m_julietStoredCharge = 1.0f;
 	pl.SendFlags |= PLAYER_STILETTO | PLAYER_HERO_ACTIONS;
@@ -547,6 +574,13 @@ HeroEX_Init(void)
 	particleeffectnum("ex_moves.magnum_impact");
 	particleeffectnum("ex_moves.tether_plant");
 	particleeffectnum("ex_moves.tether_field");
+	particleeffectnum("ex_moves.tether_ring");
+	particleeffectnum("ex_moves.magnum_dot");
+	particleeffectnum("ex_moves.nova_flash");
+	particleeffectnum("ex_moves.nova_ring");
+	particleeffectnum("ex_moves.well_core");
+	particleeffectnum("ex_moves.well_ring");
+	precache.Sound("weapon_vagrant_knife.flyloop");
 	particleeffectnum("ex_moves.nova_wave");
 	particleeffectnum("ex_moves.well_field");
 	particleeffectnum("ex_moves.well_burst");

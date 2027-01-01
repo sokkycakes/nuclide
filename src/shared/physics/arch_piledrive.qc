@@ -196,6 +196,7 @@ ArchVault_Land(ncPlayer arch)
 	Stiletto_Lunge_Clear(arch);
 	arch.StartSoundDef("Player.ArchPiledrive", CHAN_AUTO, true);
 	pointparticles(particleeffectnum("ex_moves.vault_slam"), impact, [0, 0, 1], 1);
+	pointparticles(particleeffectnum("ex_moves.vault_shock"), impact + [0, 0, 8], [0, 0, 1], 1);
 	if (!victim || wasfreed(victim) || !is.Alive(victim)) {
 		return;
 	}
@@ -467,6 +468,7 @@ ArchSlam_Init(void)
 	precache.Sound("Player.DoomTick");
 	particleeffectnum("fx_explosion.main");
 	particleeffectnum("ex_moves.vault_slam");
+	particleeffectnum("ex_moves.vault_shock");
 	particleeffectnum("ex_moves.vault_launch");
 #endif
 }
