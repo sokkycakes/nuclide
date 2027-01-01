@@ -339,8 +339,9 @@ void Stiletto_PredReplayCheck(entity pl);
 #define ARCHGRAB_LEAD		0.7f	/* to read the screen before beat one */
 #define ARCHGRAB_CHOKE		0.85f	/* on a doomed player, no mini game: caught, lifted, slammed */
 #define ARCHGRAB_SLAM		0.22f	/* the last part of it */
-#define ARCHGRAB_ESCAPE_PUSH	320.0f
-#define ARCHGRAB_ESCAPE_SAFE	0.6f
+/* An escape is a reset (sokky, 2027-01-01): both are pushed apart like a hit
+ * on Guard, and for this long the prey can neither attack nor be hurt. */
+#define ARCHGRAB_ESCAPE_LOCK	1.2f
 #define ARCHGRAB_MAX_STACKS	5
 /* userinfo: stacks (cleared by the arena rules) and "leave us alone" */
 #define ARCHGRAB_STACKKEY	"*archgrabs"
@@ -375,6 +376,7 @@ bool ArchCharge_GrabReady(entity pl);
 bool ArchCharge_ShowsArmor(entity pl);
 bool ArchCharge_Locked(entity pl);
 bool ArchCharge_BlocksAttacks(entity pl);
+bool ArchGrab_EscapeLocked(entity pl);
 string ArchCharge_AttackDef(int move);
 string ArchCharge_PlayingAttack(entity pl);
 void ArchCharge_Clear(entity pl);

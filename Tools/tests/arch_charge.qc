@@ -365,7 +365,7 @@ void AC_Game(void) {
     int one = AC_Dir(acArch.m_grabInfo, 0i);
     AC_Beat(one, one);
     AC(acFoe.m_archMove == ARCHMOVE_NONE && acFoe.health == 100 && !(acFoe.m_nuclideFlags & VFL_FROZEN), "one match escapes");
-    AC(acArch.m_archMove == ARCHMOVE_STUMBLE, "and he stumbles");
+    AC(acArch.m_archMove == ARCHMOVE_NONE, "and he does not stumble");
 
     ACPair(50); userinfo.SetInteger(acArch, ARCHGRAB_STACKKEY, 5i); AC_GrabNow();
     for (int i = 0i; i < 3i && acFoe.health > 0; i++) {
@@ -373,6 +373,88 @@ void AC_Game(void) {
     }
     AC_Slam();
     AC(acFoe.health <= 0 && AC_Stacks() == 5i, "never matching loses at once; five stacks is the most");
+}
+/* Escaping is a reset (sokky, 2027-01-01): both pushed apart, Arch keeps his
+ * hands, the prey can neither hurt anyone nor be hurt for 1.2 s. */
+int AC_Shots(entity who) {
+    int n = 0i;
+    for (entity e = world; (e = nextent(e));) if (e.owner == who && Projectile_Is(e)) n++;
+    return n;
+}
+/* every button at once; what got out (1 melee, 2 tool, 4 EX) */
+int AC_TryAll(ncPlayer pl) {
+    int out = 0i;
+    input_movevalues = '400 0 0';
+    pl.m_heroGrooveType = HERO_GROOVE_EX; pl.m_exMax = 100; pl.m_ex = 100;
+    pl.m_heroActionNextTime = pl.m_heroMeleeNextTime = 0;
+    pl.m_timeUntilNextAttack = pl.m_heroMeleeCooldown = pl.m_heroMeleeHolster = pl.m_stilettoLungeCooldown = 0;
+    HeroActions_MeleePress(pl);
+    if (pl.m_heroMeleeNextTime > 0) out |= 1i;
+    pl.m_timeUntilNextAttack = pl.m_heroMeleeCooldown = pl.m_heroMeleeHolster = 0;
+    pl.m_stilettoGrappleActionHeld = 0;
+    HeroActions_HeroToolPress(pl);
+    if (pl.m_stilettoGrappleActionHeld || pl.m_archMove) out |= 2i;
+    HeroActions_HeroToolRelease(pl);
+    pl.m_archMove = 0; pl.m_timeUntilNextAttack = pl.m_heroMeleeCooldown = pl.m_heroMeleeHolster = 0;
+    pl.m_julietDashRecovery = 0;
+    HeroActions_RequestSlot(pl, 0, "groove");
+    if (pl.m_ex < 100 || pl.m_exLaserCastEnd > 0 || pl.m_archSlam) out |= 4i;
+    input_movevalues = '0 0 0';
+    return out;
+}
+void AC_EscapeNow(string hero) {
+    ACPair(50);
+    acFoe.declclass = hero;
+    acFoe.m_exLaserCastEnd = 0; acFoe.m_archSlam = 0; acFoe.m_exTetherKnife = __NULL__;
+    AC_GrabNow();
+    int d = AC_Dir(acArch.m_grabInfo, 0i); AC_Beat(d, d);
+}
+bool AC_Regrab(void) {
+    ArchCharge_Respawn(acArch);
+    acArch.velocity = acFoe.velocity = '0 0 0';
+    setorigin(acFoe, acArch.origin + '50 0 0');
+    AC_GrabNow();
+    return (acArch.m_archMove == ARCHMOVE_HOLD);
+}
+void AC_Lock(ncPlayer pl, float secs) {
+    input_timelength = secs; input_buttons = 0;
+    Stiletto_EndPhysicsFrame(pl, 0i);
+}
+void AC_Escape(void) {
+    string heroes[4] = { "hero_collier", "hero_vagrant", "hero_juliet", "hero_archstiletto" };
+    for (int h = 0i; h < 4i; h++) {
+        string n = heroes[h];
+        AC_EscapeNow(n);
+        AC(acFoe.m_archMove == ARCHMOVE_NONE && acFoe.m_archEscapeLock > 1.19, sprintf("%s is out and locked (%g)", n, acFoe.m_archEscapeLock));
+        int shots = AC_Shots(acFoe);
+        int got = AC_TryAll(acFoe);
+        AC(got == 0i && AC_Shots(acFoe) == shots, sprintf("%s has nothing at once (%i)", n, got));
+        AC(!HeroActions_CanAttack(acFoe), sprintf("%s can't fire", n));
+        AC_Lock(acFoe, 1.15); got = AC_TryAll(acFoe);
+        AC(got == 0i, sprintf("%s has nothing at 1.15 s (%i)", n, got));
+        AC_Lock(acFoe, 0.06);
+        AC(HeroActions_CanAttack(acFoe), sprintf("%s can attack at 1.2 s", n));
+        got = AC_TryAll(acFoe);
+        AC(got == 7i, sprintf("%s melee, tool and EX all work again (%i)", n, got));
+    }
+    AC_EscapeNow("hero_collier");
+    AC(acArch.velocity[0] < -300 && acFoe.velocity[0] > 300, sprintf("pushed apart (%v, %v)", acArch.velocity, acFoe.velocity));
+    /* the reach's own lock is from the press; beat one alone outlasts it */
+    AC(ARCHGRAB_LEAD + ArchGrab_BeatTime(5i) >= ARCHGRAB_REACH + ARCHGRAB_WHIFF, "the reach is over by the first escape");
+    acArch.m_timeUntilNextAttack = 0;
+    AC(HeroActions_CanAttack(acArch) && acArch.m_activeWeapon.CanFire() && !ArchCharge_Locked(acArch), "Arch can act at once");
+    AC_Hit(acArch, acFoe, false, "ignoreHitInvulnerability");
+    AC(acArch.health == 100, "shots already out don't hurt Arch");
+    /* AC_Hit clears i-frames, so ask for them here */
+    AC(acFoe.m_stilettoInvulnEnd > time + 1.19, "the prey is safe as well");
+    AC(!AC_Regrab(), "no grabbing them again yet");
+    AC_Guard(acFoe); AC(HeroActions_IsGuardActive(acFoe), "the prey can guard"); acFoe.m_heroGuardState = HERO_GUARD_OFF; acFoe.m_heroGuardHeld = false;
+    AC_Lock(acFoe, 1.21);
+    AC_Hit(acArch, acFoe, false, "");
+    AC(acArch.health == 90, "and they hurt him again afterwards");
+    AC(AC_Regrab(), "and can be grabbed again");
+    AC_EscapeNow("hero_collier"); ACPair(50);
+    AC(acFoe.m_archEscapeLock == 0, "a respawn clears it");
 }
 void AC_AxeStacks(void) {
     ACPair(60); acArch.m_archSwingStacked = false;
@@ -388,7 +470,7 @@ void AC_AxeStacks(void) {
 
 void AC_Run(void) {
     input_movevalues = '0 0 0';
-    AC_Tiers(); AC_Armor(); AC_Cancels(); AC_Dash(); AC_Flurry(); ACSlots(); AC_Doom(); AC_Game(); AC_AxeStacks();
+    AC_Tiers(); AC_Armor(); AC_Cancels(); AC_Dash(); AC_Flurry(); ACSlots(); AC_Doom(); AC_Game(); AC_Escape(); AC_AxeStacks();
 }
 __wrap void StartFrame(void) {
     prior();

@@ -971,8 +971,9 @@ ncBot::StilettoRunAI(void)
 		if (stompLane) {
 			/* pure pursuit of their xy while falling */
 			wishDir = (vlen(wishDir) > 0.1f) ? wishDir : g_vec_null;
-		} else if (guarding) {
-			/* hold ground while blocking; back off slightly */
+		} else if (guarding || ArchGrab_EscapeLocked(pl)) {
+			/* hold ground while blocking, or while an escaped grab keeps us
+			   from attacking; back off slightly */
 			wishDir = normalize(side * 0.6f - wishDir * 0.4f);
 		} else if (dist <= meleeReach * 1.1f && meleeReach > 0.0f) {
 			/* inside reach: keep pressing in with a little sidestep */
@@ -1346,7 +1347,8 @@ ncBot::StilettoRunAI(void)
 				STBLog("juliet: charging for %.2f at %d (have %.2f)", m_stbJulietWant, dist, julLevel);
 			}
 		}
-	} else if (target && targetVisible && !guarding && HeroActions_CanAttack(pl)) {
+	} else if (target && targetVisible && !guarding && HeroActions_CanAttack(pl)
+	    && !ArchGrab_EscapeLocked(target)) {
 		float atkFacing = normalize(toTarget) * anglesToForward(v_angle);
 
 		/* melee when inside reach and roughly facing them */

@@ -351,6 +351,8 @@ private:
 	/* bullet limb hits (LimbHits.qc): weapon lockout, fading slow.
 	 * Owner-predicted like the other PLAYER_STILETTO timers. */
 	NETWORKED_FLOAT(m_limbDisarmTime)
+	/* no attacks or abilities after escaping ArchStiletto's grab */
+	NETWORKED_FLOAT(m_archEscapeLock)
 	NETWORKED_FLOAT(m_limbSlowTime)
 	NETWORKED_FLOAT(m_limbSlowTotal)
 	NETWORKED_FLOAT(m_stilettoAirDodgeCharges)

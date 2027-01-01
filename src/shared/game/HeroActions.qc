@@ -1041,7 +1041,8 @@ HeroActions_CanAttack(entity player)
 	}
 	if (pl.m_exLaserCastEnd > 0) return false;
 #endif
-	if (HeroActions_IsGuardActive(pl) || ArchCharge_BlocksAttacks(pl)) {
+	if (HeroActions_IsGuardActive(pl) || ArchCharge_BlocksAttacks(pl)
+	    || ArchGrab_EscapeLocked(pl)) {
 		return (false);
 	}
 	if (pl.m_heroWarpTime > 0 || pl.m_heroWarpRecovery > 0) return false;

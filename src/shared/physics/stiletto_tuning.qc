@@ -859,6 +859,7 @@ Stiletto_EndPhysicsFrame(entity e, int curButtons)
 
 	pl.m_stilettoWallJumpCooldown = max(0.0f, pl.m_stilettoWallJumpCooldown - input_timelength);
 	pl.m_limbDisarmTime = max(0.0f, pl.m_limbDisarmTime - input_timelength);
+	pl.m_archEscapeLock = max(0.0f, pl.m_archEscapeLock - input_timelength);
 	pl.m_limbSlowTime = max(0.0f, pl.m_limbSlowTime - input_timelength);
 	pl.m_stilettoParryTime = max(0.0f, pl.m_stilettoParryTime - input_timelength);
 	pl.m_stilettoAirStallTime = max(0.0f, pl.m_stilettoAirStallTime - input_timelength);

@@ -99,6 +99,7 @@ ncPlayer::ncPlayer(void)
 	m_stilettoWallNorm = g_vec_null;
 	m_stilettoWallJumpCooldown = 0.0f;
 	m_limbDisarmTime = 0.0f;
+	m_archEscapeLock = 0.0f;
 	m_limbSlowTime = 0.0f;
 	m_limbSlowTotal = 0.0f;
 	m_stilettoAirDodgeCharges = 1.0f;
@@ -2889,6 +2890,7 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_COORD(m_stilettoWallNorm[2], PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoWallJumpCooldown, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_limbDisarmTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_archEscapeLock, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_limbSlowTime, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_limbSlowTotal, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoAirDodgeCharges, PLAYER_STILETTO)
@@ -3136,6 +3138,7 @@ ncPlayer::PredictPreFrame(void)
 	SAVE_STATE(m_stilettoWallNorm)
 	SAVE_STATE(m_stilettoWallJumpCooldown)
 	SAVE_STATE(m_limbDisarmTime)
+	SAVE_STATE(m_archEscapeLock)
 	SAVE_STATE(m_limbSlowTime)
 	SAVE_STATE(m_limbSlowTotal)
 	SAVE_STATE(m_stilettoAirDodgeCharges)
@@ -3261,6 +3264,7 @@ ncPlayer::PredictPostFrame(void)
 	ROLL_BACK(m_stilettoWallNorm)
 	ROLL_BACK(m_stilettoWallJumpCooldown)
 	ROLL_BACK(m_limbDisarmTime)
+	ROLL_BACK(m_archEscapeLock)
 	ROLL_BACK(m_limbSlowTime)
 	ROLL_BACK(m_limbSlowTotal)
 	ROLL_BACK(m_stilettoAirDodgeCharges)
@@ -3424,6 +3428,7 @@ ncPlayer::Save(float handle)
 	SaveVector(handle, "m_stilettoWallNorm", m_stilettoWallNorm);
 	SaveFloat(handle, "m_stilettoWallJumpCooldown", m_stilettoWallJumpCooldown);
 	SaveFloat(handle, "m_limbDisarmTime", m_limbDisarmTime);
+	SaveFloat(handle, "m_archEscapeLock", m_archEscapeLock);
 	SaveFloat(handle, "m_limbSlowTime", m_limbSlowTime);
 	SaveFloat(handle, "m_limbSlowTotal", m_limbSlowTotal);
 	SaveFloat(handle, "m_stilettoAirDodgeCharges", m_stilettoAirDodgeCharges);
@@ -3607,6 +3612,9 @@ ncPlayer::Restore(string keyName, string setValue)
 		break;
 	case "m_limbDisarmTime":
 		m_limbDisarmTime = ReadFloat(setValue);
+		break;
+	case "m_archEscapeLock":
+		m_archEscapeLock = ReadFloat(setValue);
 		break;
 	case "m_limbSlowTime":
 		m_limbSlowTime = ReadFloat(setValue);
@@ -4224,6 +4232,7 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_VECTOR(m_stilettoWallNorm, 2, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoWallJumpCooldown, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_limbDisarmTime, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_archEscapeLock, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_limbSlowTime, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_limbSlowTotal, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoAirDodgeCharges, PLAYER_STILETTO)
@@ -4429,6 +4438,7 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_COORD(m_stilettoWallNorm[2], PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoWallJumpCooldown, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_limbDisarmTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_archEscapeLock, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_limbSlowTime, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_limbSlowTotal, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoAirDodgeCharges, PLAYER_STILETTO)
@@ -4869,6 +4879,13 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 
 	/* sanity check */
 	if (is.Alive(this) == false) {
+		return;
+	}
+
+	/* Just out of ArchStiletto's grab: orbs, wells and shots they already had
+	 * out don't hurt anyone either (arch_charge.qc). Doom still runs out. */
+	if (this != attacker && is.Player(attacker) && !damageDecl.GetBool("archGrab")
+	    && ArchGrab_EscapeLocked(attacker)) {
 		return;
 	}
 

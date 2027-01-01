@@ -125,6 +125,13 @@ ArchCharge_Locked(entity e)
 	return (((ncPlayer)e).m_archMove >= ARCHMOVE_DASH);
 }
 
+/** Just escaped a grab: free to move and guard, not to attack. */
+bool
+ArchGrab_EscapeLocked(entity e)
+{
+	return (((ncPlayer)e).m_archEscapeLock > 0.0f);
+}
+
 /** No attacks or abilities from here (the flurry is an attack itself). */
 bool
 ArchCharge_BlocksAttacks(entity e)
@@ -220,6 +227,7 @@ ArchCharge_Respawn(entity e)
 	pl.m_archRecentHit = 0.0f;
 	pl.m_archNeedRelease = 0i;
 	pl.m_grabInfo = 0;
+	pl.m_archEscapeLock = 0.0f;
 	pl.m_grabBeatLeft = 0.0f;
 	pl.m_archPartner = __NULL__;
 	ArchDoom_Clear(pl);
@@ -360,6 +368,10 @@ ArchCharge_ToolPress(entity e)
 	}
 #endif
 
+	/* not even the grab out of Guard */
+	if (ArchGrab_EscapeLocked(pl)) {
+		return (true);
+	}
 	if (HeroActions_IsGuardActive(pl)) {
 		/* Blocked a moment ago: cancel Guard into the grab. */
 		if (pl.m_archGrabWindow <= 0.0f || !ArchCharge_HoldsAxe(pl)) {
@@ -775,7 +787,8 @@ ArchGrab_ValidPrey(ncPlayer pl, entity hit)
 	ncPlayer prey = (ncPlayer)hit;
 	if (!is.Alive(prey) || prey.team == TEAM_SPECTATOR || is.GodMode(prey)
 	    || prey.HasVFlags(VFL_FAKESPEC | VFL_INCAPACITATED) || prey.movetype == MOVETYPE_NONE
-	    || prey.m_heroWarpTime > 0 || prey.m_archSlam || prey.m_archSlamVictim) {
+	    || prey.m_heroWarpTime > 0 || prey.m_archSlam || prey.m_archSlamVictim
+	    || ArchGrab_EscapeLocked(prey)) {
 		return (false);
 	}
 	/* the flurry can't be interrupted; one grab at a time */
@@ -968,14 +981,17 @@ ArchGrab_Kill(entity archEnt, entity preyEnt, vector dir)
 static void
 ArchGrab_Escape(ncPlayer arch, ncPlayer prey)
 {
-	vector away = anglesToForward([0, arch.m_archMoveYaw, 0]);
-
+	/* A reset for both: nobody is left standing for a free hit. Arch keeps
+	 * his hands, the prey has to wait, and the gap is a Guard pushback's. */
 	ArchGrab_Release(arch);
-	prey.velocity = away * ARCHGRAB_ESCAPE_PUSH + [0, 0, 160];
-	prey.RemoveFlags(FL_ONGROUND);
-	prey.m_stilettoInvulnEnd = max(prey.m_stilettoInvulnEnd, time + ARCHGRAB_ESCAPE_SAFE);
-	prey.SendFlags |= PLAYER_VELOCITY | PLAYER_FLAGS;
-	ArchCharge_Break(arch, prey.origin);
+	MeleeClash_PushAway(arch, prey.origin, autocvar_stiletto_guard_pushback, 0);
+	MeleeClash_PushAway(prey, arch.origin, autocvar_stiletto_guard_pushback, 0);
+	prey.m_archEscapeLock = ARCHGRAB_ESCAPE_LOCK;
+	prey.m_stilettoInvulnEnd = max(prey.m_stilettoInvulnEnd, time + ARCHGRAB_ESCAPE_LOCK);
+	prey.SendFlags |= PLAYER_VELOCITY | PLAYER_FLAGS | PLAYER_STILETTO;
+	arch.SendFlags |= PLAYER_VELOCITY;
+	arch.StartSoundDef("Player.BlockImpact", CHAN_AUTO, true);
+	prey.StartSoundDef("Player.BlockImpact", CHAN_AUTO, true);
 }
 
 /* Arch loses a beat by matching, and by not choosing when the prey did. */

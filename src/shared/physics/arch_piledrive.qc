@@ -226,7 +226,8 @@ ArchVault_Catchable(ncPlayer arch, ncPlayer opp)
 	if (opp == arch || !is.Alive(opp) || opp.classname == "spectator"
 	    || opp.IsFakeSpectator() || opp.IsRealSpectator()) return (false);
 	if (opp.flags & FL_ONGROUND) return (false);
-	if (opp.m_archSlam != ARCH_SLAM_NONE || opp.m_archMove == ARCHMOVE_GRABBED) return (false);
+	if (opp.m_archSlam != ARCH_SLAM_NONE || opp.m_archMove == ARCHMOVE_GRABBED
+	    || ArchGrab_EscapeLocked(opp)) return (false);
 	if (!opp.IsVulnerable() || !PP_Compatible(arch, opp)) return (false);
 	ncRuleDelegate rules = (ncRuleDelegate)ncRuleDelegate::ActiveInstance();
 	if (rules && rules.IsTeamplay() && opp.team == arch.team) return (false);

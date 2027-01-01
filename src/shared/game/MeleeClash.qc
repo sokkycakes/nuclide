@@ -62,7 +62,7 @@ ncWeaponBaseMelee::_MeleeClashLive(void)
 
 /* Push a player away from a point, flat. Velocity toward the point is
  * removed first, so a lunging swinger stops instead of sliding through. */
-static void
+void
 MeleeClash_PushAway(ncPlayer pl, vector from, float speed, float lift)
 {
 	vector away = pl.origin - from;
