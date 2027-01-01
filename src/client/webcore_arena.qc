@@ -130,7 +130,9 @@ WebCoreArena_FindPlayer(string playerName)
 		if (getplayerkeyvalue(i, "name") != playerName) {
 			continue;
 		}
-		entity candidate = findfloat(world, ::entnum, i + 1i);
+		/* findfloat's match is a __variant: an int argument is compared
+		 * bit for bit against the float entnum and never matches. */
+		entity candidate = findfloat(world, ::entnum, (float)(i + 1i));
 		if (candidate && candidate._isPlayer) {
 			return ((ncPlayer)candidate);
 		}

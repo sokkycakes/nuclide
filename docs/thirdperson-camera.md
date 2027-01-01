@@ -77,10 +77,14 @@ default is already 90, so it is unchanged.
   amount so walking stays relative to the camera. Set it to 0 to aim parallel to
   the camera; shots then land off the crosshair at close range. Before this the
   camera itself turned, up to 40 degrees, whenever the target distance jumped.
-* The crosshair marks the landing point of a projectile that arcs, in third
-  person only. A weapon opts in with `crosshair_projectile` and
-  `crosshair_gravity` in its entityDef; Vagrant's knife does. Everything else
-  keeps the engine's crosshair in the centre. Code: `Cross_DrawArc` in
+* For a projectile that arcs, a second, half-transparent crosshair marks its
+  landing point, in third person only; the normal crosshair stays in the
+  centre. The landing marker is full size within `cl_crossLandNear` (256)
+  units of the throw and shrinks with distance beyond that, down to
+  `cl_crossLandMinScale` (0.5). `cl_crossLandAlpha` (0.5) sets its
+  transparency. It is hidden when the landing point is behind the camera. A
+  weapon opts in with `crosshair_projectile` and `crosshair_gravity` in its
+  entityDef; Vagrant's knife does. Code: `Cross_DrawArc` in
   `src/client/crosshair.qc`.
 
 Not ported: the zoomed (`gunaim`) pose, camera wobble, and each hero's own

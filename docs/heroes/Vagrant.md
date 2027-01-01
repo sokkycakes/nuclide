@@ -47,6 +47,19 @@ python Tools/stiletto/build_vagrant_coldsteel.py "D:/Games/CSOnline Extracted/ds
 | **M2** | Warpknife: throw / teleport / hold-to-pickup (1.5s) |
 | **R**  | — (no function) |
 
+### One knife (shared cooldown)
+
+Vagrant has one knife (sokky, 2027-01-01). The primary throw, the warpknife
+throw and the melee all start the same **2 s** cooldown
+(`vagrant_knifeCooldown`), and none of the three can start while it runs.
+The melee therefore no longer repeats every 0.5 s.
+
+While the warpknife is out (flying or stuck), the throw and the melee are
+also blocked, until Vagrant warps to it, picks it up or it despawns
+(`vagrant_oneKnifeOut 0` turns this part off). Warping to the knife, the
+phase charge, and the wall cling kick and dash are not knife uses and keep
+their own cooldowns.
+
 ## Backstab
 
 Hitting an enemy from **behind** with Q instantly sets their health to **0**,
@@ -106,7 +119,7 @@ freeze; the cling windup is the cost there.
 
 - 1 round clip, 2-second reload
 - Projectile: MOVETYPE_TOSS, gravity 1.0, velocity 1100, modelscale 5
-- During the 2s reload: melee, throw, and warpknife throw are all blocked
+- During the 2s reload: melee, throw, and warpknife throw are all blocked (the shared knife cooldown above; the same happens after a melee or a warpknife throw)
 
 ## Melee
 

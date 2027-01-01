@@ -4,6 +4,15 @@
 
 var bool autocvar_hero_actions_debug = false;
 
+/* Vagrant has one knife (sokky 2027-01-01): the primary throw, the warpknife
+ * throw and the melee each start this shared cooldown, in seconds, and none
+ * of them can start while it runs. */
+var float autocvar_vagrant_knifeCooldown = 2.0f;
+/* 1: while the warpknife is out (stuck or flying), the throw and the melee
+ * are blocked too, until Vagrant warps to it, picks it up or it despawns.
+ * Warping to it and the wall cling kick and dash still work. */
+var float autocvar_vagrant_oneKnifeOut = 1;
+
 #define HERO_GROOVE_DRIVE 0
 #define HERO_GROOVE_EX    1
 /* Boss Rage meter: the EX bar fed by damage taken (arch_install.qc). */
@@ -19,8 +28,9 @@ var bool autocvar_hero_actions_debug = false;
 #define HERO_GROOVE_ACTION_DOUBLE_LASER 1
 #define HERO_GROOVE_ACTION_EX_PULSE 2
 #define HERO_GROOVE_ACTION_DRIVE_PULSE 3
-/* 4 is taken by Rage Install (nuclide PR 50). Per-hero EX moves,
- * HeroEXActions.qc (sokky, 2027-01-01). */
+/* ArchStiletto's Gauge Action: Rage Install started early by Shift release */
+#define HERO_GROOVE_ACTION_RAGE_INSTALL 4
+/* Per-hero EX moves, HeroEXActions.qc (sokky, 2027-01-01). */
 #define HERO_GROOVE_ACTION_PIERCING_MAGNUM 5
 #define HERO_GROOVE_ACTION_TETHER_KNIFE 6
 #define HERO_GROOVE_ACTION_SEISMIC_VAULT 7
@@ -51,6 +61,8 @@ bool HeroActions_IsGuardActive(entity player);
 bool HeroActions_InMovementAbility(entity player);
 bool HeroActions_GuardLocked(entity player);
 bool HeroActions_CanAttack(entity player);
+bool HeroActions_VagrantKnifeBusy(entity player);
+void HeroActions_VagrantKnifeSpend(entity player);
 float HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage, bool parryable);
 void HeroActions_InitResources(entity player);
 #ifdef SERVER
