@@ -222,12 +222,14 @@ HUD_Init(void)
 }
 
 void WebCoreHud_RendererRestarted(void);
+void WebCoreCutIn_Invalidate(void);
 
 void
 HUD_ReloadVideoResources(void)
 {
 	/* vid_restart / video mode changes rebuild every shader. */
 	WebCoreHud_RendererRestarted();
+	WebCoreCutIn_Invalidate();
 	font.Load("fonts/font20.font", FONT_20);
 	font.Load("fonts/chat.font", FONT_CHAT);
 
@@ -506,6 +508,92 @@ WebCoreHud_Ensure(void)
 	}
 }
 
+/* The Groove Action cut-in (bulwark-engine layout/web/hud/cutin.xml): its
+ * own view, drawn over the whole screen instead of the 4:3 HUD rectangle so
+ * its panel presses against the screen's left edge at any aspect ratio.
+ * This watches the local player's Groove Action counter, which the client
+ * game publishes as webcore_hud_groove_action ("<sequence> <kind>"), tells
+ * the page to play, and draws the view only while it plays. The first value
+ * seen is adopted silently, so joining never replays an old action.
+ * hud_cutin 0 turns it off (the page checks it too). */
+var float autocvar_hud_cutin = 1;
+var string autocvar_webcore_cutin_url = "fte://data/web/hud/cutin.html";
+#define WEBCORE_CUTIN_TIME 1.4
+var string g_webcoreCutInShader = "webcore_cutin";
+var float g_webcoreCutInGeneration;
+var float g_webcoreCutInAlive;
+var float g_webcoreCutInRetryTime;
+var float g_webcoreCutInSeq = -1;
+var float g_webcoreCutInUntil;
+
+void
+WebCoreCutIn_Invalidate(void)
+{
+	if (g_webcoreCutInAlive)
+		gecko_destroy(g_webcoreCutInShader);
+	g_webcoreCutInAlive = 0;
+	string previous = g_webcoreCutInShader;
+	g_webcoreCutInGeneration++;
+	g_webcoreCutInShader = strzone(sprintf("webcore_cutin_%d", g_webcoreCutInGeneration));
+	if (g_webcoreCutInGeneration > 1)
+		strunzone(previous);
+	g_webcoreCutInRetryTime = 0;
+	g_webcoreCutInUntil = 0;
+}
+
+void
+WebCoreCutIn_Ensure(void)
+{
+	if (g_webcoreCutInAlive) {
+		vector extent = gecko_get_texture_extent(g_webcoreCutInShader);
+		if (extent[0] > 0 && extent[1] > 0)
+			return;
+		WebCoreCutIn_Invalidate();
+	}
+	/* engines without the page (FTE's WebCore has no cutin.html): retry rarely */
+	if (time < g_webcoreCutInRetryTime && g_webcoreCutInRetryTime - time <= 10)
+		return;
+	if (gecko_create(g_webcoreCutInShader, sprintf("webcore:%s", autocvar_webcore_cutin_url))) {
+		gecko_navigate(g_webcoreCutInShader, "cmd:transparent");
+		g_webcoreCutInAlive = 1;
+	} else {
+		WebCoreCutIn_Invalidate();
+		g_webcoreCutInRetryTime = time + 10;
+	}
+}
+
+void
+WebCoreCutIn_Draw(void)
+{
+	if (autocvar_hud_cutin <= 0)
+		return;
+	WebCoreCutIn_Ensure();
+	if (!g_webcoreCutInAlive)
+		return;
+
+	tokenize(cvar_string("webcore_hud_groove_action"));
+	float seq = stof(argv(0));
+	if (argv(0) != "" && seq != g_webcoreCutInSeq) {
+		if (g_webcoreCutInSeq >= 0 && seq > g_webcoreCutInSeq) {
+			gecko_navigate(g_webcoreCutInShader, sprintf(
+				"javascript:window.StilettoCutIn&&window.StilettoCutIn.Trigger(%d,%d);", seq, stof(argv(1))));
+			g_webcoreCutInUntil = time + WEBCORE_CUTIN_TIME;
+		}
+		g_webcoreCutInSeq = seq;
+	}
+	if (time >= g_webcoreCutInUntil)
+		return;
+
+	vector screenPos = screen.Mins();
+	vector screenSize = screen.Size();
+	vector physicalSize = (vector)getviewprop(VF_SCREENPSIZE);
+	vector virtualSize = (vector)getviewprop(VF_SCREENVSIZE);
+	float pixelWidth = rint(screenSize[0] * physicalSize[0] / max(1, virtualSize[0]));
+	float pixelHeight = rint(screenSize[1] * physicalSize[1] / max(1, virtualSize[1]));
+	gecko_resize(g_webcoreCutInShader, max(1, pixelWidth), max(1, pixelHeight));
+	drawpic(screenPos, g_webcoreCutInShader, screenSize, [1, 1, 1], 1, 0);
+}
+
 /* Push state as well as exposing getarena: HUD animation callbacks can run
  * outside the native query window. Resend occasionally until the page is ready. */
 var string g_webcoreBossSnapshot;
@@ -736,6 +824,7 @@ HUD_Draw(void)
 	if (autocvar_webcore_hud > 0) {
 		HLHUD_ClampTimers();
 		WebCoreHud_Draw(false);
+		WebCoreCutIn_Draw();
 		return;
 	}
 
