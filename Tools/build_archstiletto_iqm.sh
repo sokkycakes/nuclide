@@ -37,7 +37,8 @@ python3 Tools/retarget_iqm.py --profile mhp3 \
 	Esc_BoostDash_Air_Back Esc_BoostDash_Air_Back_L45 Esc_BoostDash_Air_Back_R45 \
 	Esc_BoostDash_Down_Fwd Esc_BoostDash_Down \
 	Dam_Stand_Stumble Dam_FlyDie_Left \
-	Stun_Begin Stun_Loop Stun_End
+	Stun_Begin Stun_Loop Stun_End \
+	Jmp_FrontAir_Roll_Start Jmp_FrontAir_Roll_Loop Jmp_FrontAir_Roll_End
 
 python3 Tools/stiletto/make_arch_twirl.py --iqm "$TMP/retarget.iqm" --out "$TMP/twirl.iqm"
 

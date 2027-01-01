@@ -540,6 +540,8 @@ private:
 	vector m_exLaserAim;
 	/* Which EX move the shared cast timer above is winding up (EX_CAST_*). */
 	int m_exCastKind;
+	/* Vault cleave landing: no attacks or guard until this time. */
+	float m_archCleaveRecoverEnd;
 	/* Vagrant's EX Tether Knife and whether she has warped to it yet. */
 	entity m_exTetherKnife;
 	/* The EX tether field that already hit this player. */
@@ -621,6 +623,8 @@ private:
 	bool m_agPrevOnGround;
 	bool m_agPrevStunned;
 	float m_agPrevBall;
+	float m_agCleaveSpinAt;	/* client: when the Vault cleave's ball spin began */
+	int m_agPrevArchSlam;
 	float m_agPrevVelZ;
 	float m_agPrevTop;
 	float m_agPrevTopTime;

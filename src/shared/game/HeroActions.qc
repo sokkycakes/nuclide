@@ -880,6 +880,10 @@ HeroActions_GuardLocked(entity player)
 {
 	if (!player) return (false);
 	if (((ncPlayer)player).m_stilettoPunishState) return (true);
+#ifdef SERVER
+	/* landing recovery of the Seismic Vault cleave */
+	if (time < ((ncPlayer)player).m_archCleaveRecoverEnd) return (true);
+#endif
 	return HeroActions_InMovementAbility(player);
 }
 
