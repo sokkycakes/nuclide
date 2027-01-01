@@ -154,6 +154,7 @@ bool Util_IsFocused(void);
 font_s FONT_16;
 font_s FONT_20;
 font_s FONT_GROOVENUMBER;	/* Groove gauge and countdown numbers */
+font_s FONT_GROOVETEXT;	/* same face with letters: Groove Action callouts */
 font_s FONT_GAMEMESSAGE;	/* game_text / centerprint HUD messages (text.qc) */
 font_s FONT_CON;
 font_s FONT_CENTERPRINT;

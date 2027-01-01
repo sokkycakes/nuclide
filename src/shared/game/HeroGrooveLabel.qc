@@ -4,13 +4,72 @@ var float autocvar_cg_grooveLabel = 1;
 /* 0 hides the callout over your own hero in third person. */
 var float autocvar_cg_grooveLabelSelf = 1;
 
-#define HERO_GROOVE_LABEL_FADE		0.2f
+/* Open and close like a PSO window (sokky, 2027-01-01; PSO's own timings not
+ * checked): a thin bar widens from the middle, then grows to full height;
+ * closing folds back to the bar, then narrows to nothing. */
+#define HERO_GROOVE_LABEL_OPEN_WIDE	0.08f
+#define HERO_GROOVE_LABEL_OPEN_TALL	0.10f
+#define HERO_GROOVE_LABEL_CLOSE_FLAT	0.08f
+#define HERO_GROOVE_LABEL_CLOSE_NARROW	0.07f
+#define HERO_GROOVE_LABEL_BAR		0.12f	/* bar height, of the full text */
 /* Units above the player origin. Hero hulls are taller than the visible models,
  * so heroes override "groove_label_height" instead of using the hull top. */
 #define HERO_GROOVE_LABEL_HEIGHT	26
 /* Closer than this the camera is inside the hero: a first-person view. */
 #define HERO_GROOVE_LABEL_NEAR		32
-#define HERO_GROOVE_LABEL_COLOR		[1.0, 0.85, 0.3]
+/* The callout uses the Groove gauge / Doom number lettering (sokky,
+ * 2027-01-01): Helvetica Neue 97 Black Condensed Oblique, the face of the
+ * HUD's EX count and of the Doom number, black with a white outline like Doom.
+ * GrooveNumber.otf is that face cut down to digits, so the callout loads the
+ * whole font as FONT_GROOVETEXT. */
+#define HERO_GROOVE_LABEL_SIZE		30	/* cell height in a 1080 line view */
+#define HERO_GROOVE_LABEL_MIN_SIZE	20
+#define HERO_GROOVE_LABEL_FILL		[0, 0, 0]
+#define HERO_GROOVE_LABEL_EDGE		[1, 1, 1]
+
+/** Groove gauge lettering: fill colour with a ring of edge colour around it.
+ * pos is the top left corner of the text. Shared with the Doom number. */
+void
+HeroGrooveLabel_DrawLettering(vector pos, string text, vector cell, vector fill, vector edge, float alpha)
+{
+	float width = max(1.5f, cell[1] * 0.05f);
+
+	/* drawfont is the caller's: GrooveNumber.otf holds only the digits */
+	pos[2] = 0;
+	for (float i = 0; i < 16; i++) {
+		float turn = i * (6.2831853f / 16);
+		drawstring(pos + [cos(turn), sin(turn)] * width, text, cell, edge, alpha, DRAWFLAG_NORMAL);
+	}
+	drawstring(pos, text, cell, fill, alpha, DRAWFLAG_NORMAL);
+}
+
+static float
+HeroGrooveLabel_Ease(float t)
+{
+	t = bound(0, t, 1);
+	return 1 - (1 - t) * (1 - t);
+}
+
+/** Open/close stretch of the callout: [width, height] as parts of full size. */
+vector
+HeroGrooveLabel_Stretch(float shown, float left)
+{
+	vector open, shut;
+	open[0] = HeroGrooveLabel_Ease(shown / HERO_GROOVE_LABEL_OPEN_WIDE);
+	open[1] = HERO_GROOVE_LABEL_BAR + (1 - HERO_GROOVE_LABEL_BAR)
+		* HeroGrooveLabel_Ease((shown - HERO_GROOVE_LABEL_OPEN_WIDE) / HERO_GROOVE_LABEL_OPEN_TALL);
+	shut[0] = HeroGrooveLabel_Ease(left / HERO_GROOVE_LABEL_CLOSE_NARROW);
+	shut[1] = HERO_GROOVE_LABEL_BAR + (1 - HERO_GROOVE_LABEL_BAR)
+		* HeroGrooveLabel_Ease((left - HERO_GROOVE_LABEL_CLOSE_NARROW) / HERO_GROOVE_LABEL_CLOSE_FLAT);
+	return [min(open[0], shut[0]), min(open[1], shut[1])];
+}
+
+/** On-screen height of the callout, so the Doom number can sit above it. */
+float
+HeroGrooveLabel_Size(void)
+{
+	return rint(max(HERO_GROOVE_LABEL_MIN_SIZE, HERO_GROOVE_LABEL_SIZE * g_hudres[1] / 1080));
+}
 
 string
 HeroGrooveLabel_Text(int kind)
@@ -75,13 +134,18 @@ HeroGrooveLabel_Draw(ncPlayer pl)
 	if (trace_fraction < 1.0) return (false);
 
 	string text = HeroGrooveLabel_Text(pl.m_grooveLabelKind);
-	float alpha = bound(0, (pl.m_grooveLabelUntil - cltime) / HERO_GROOVE_LABEL_FADE, 1);
+	float left = pl.m_grooveLabelUntil - cltime;
+	vector stretch = HeroGrooveLabel_Stretch(HERO_GROOVE_LABEL_TIME - left, left);
+	if (stretch[0] <= 0) return (true);
+	float size = HeroGrooveLabel_Size();
+	vector cell = [size * stretch[0], size * stretch[1]];
 	vector pos = project(head);
-	pos[0] -= Font_StringWidth(text, false, FONT_SPEC) / 2;
-	pos[1] -= Font_GetHeight(FONT_SPEC);
-	pos[2] = 0;
-	Font_DrawText_RGBA(pos + [1, 1], text, [0, 0, 0], alpha, FONT_SPEC);
-	Font_DrawText_RGBA(pos, text, HERO_GROOVE_LABEL_COLOR, alpha, FONT_SPEC);
+	drawfont = Font_GetID(FONT_GROOVETEXT);
+	/* grows from the middle of where the full text sits */
+	pos[0] = rint(pos[0] - stringwidth(text, false, cell) * 0.5f);
+	pos[1] = rint(pos[1] - size * 0.5f - cell[1] * 0.5f);
+	HeroGrooveLabel_DrawLettering(pos, text, cell, HERO_GROOVE_LABEL_FILL, HERO_GROOVE_LABEL_EDGE, 1.0f);
+	drawfont = 0;
 	return (true);
 }
 #endif
