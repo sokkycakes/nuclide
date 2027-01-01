@@ -843,6 +843,9 @@ PMove_Init(void)
 	}
 	GoombaStomp_Init();
 	ArchSlam_Init();
+#ifdef SERVER
+	HeroEX_Init();
+#endif
 
 	if (g_waterDecl.GetString("def_damage") == "") {
 		g_waterDamageDecl = spawn(ncDict);

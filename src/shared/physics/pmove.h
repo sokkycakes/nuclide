@@ -157,6 +157,18 @@ void GoombaStomp_PostMove(entity e, float fallSpeed);
 #define ARCH_SLAM_CARRY_FORWARD		40.0f	/* victim offset ahead of the boss hull */
 #define ARCH_SLAM_CARRY_UP			8.0f
 #define ARCH_SLAM_PROBE				24.0f	/* grab probe along the lunge path */
+/* ArchStiletto's EX Seismic Vault (arch_piledrive.qc): an armored upward
+ * leap that catches an airborne enemy and spikes them into the floor. It
+ * reuses the piledrive's plunge and carry; only the landing differs. */
+#define ARCH_SLAM_VAULT				3
+#define ARCH_VAULT_UP_SPEED			640.0f	/* launch, about 190u of height */
+#define ARCH_VAULT_FORWARD_SPEED	240.0f	/* along his facing, for the arc */
+#define ARCH_VAULT_REACH			48.0f	/* catch box grows this far past his hull */
+#define ARCH_VAULT_DAMAGE			2
+#define ARCH_VAULT_BOUNCE_UP		240.0f	/* ground bounce of the slammed player */
+#define ARCH_VAULT_STAGGER			0.6f	/* their stun from the bounce */
+bool ArchVault_Start(entity pl);
+bool ArchVault_Armored(entity pl);
 void ArchSlam_Init(void);
 void ArchSlam_OnTouch(entity mover, entity hitEnt);
 void ArchSlam_PreMove(entity pl);

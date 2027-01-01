@@ -463,7 +463,7 @@ ncPlayer::Physics_MaxSpeed(void)
 			/* While sliding we want to maintain momentum, not cap to
 			 * crouch speed. Use current horizontal speed as the cap. */
 			float slideSpeed = Slide_HorizSpeed(this);
-			wishSpeed = (m_stilettoBackstabSlowTime > 0 || m_julietOrbInside > 0) ? walkSpeed : max(slideSpeed, crouchSpeed);
+			wishSpeed = (m_stilettoBackstabSlowTime > 0 || m_julietOrbInside > 0 || m_stilettoSnareInside > 0) ? walkSpeed : max(slideSpeed, crouchSpeed);
 		} else {
 			wishSpeed = crouchSpeed;
 		}
@@ -479,7 +479,8 @@ ncPlayer::Physics_MaxSpeed(void)
 	if (m_limbSlowTime > 0.0f && m_limbSlowTotal > 0.0f) {
 		limbSlow = 1.0f - LIMB_SLOW_STRENGTH * (m_limbSlowTime / m_limbSlowTotal);
 	}
-	return limbSlow * wishSpeed * speedMod * ArchInstall_MoveScale(this) * (m_stilettoBackstabSlowTime > 0.0f ? 0.3f : (m_julietOrbInside > 0.0f ? 0.75f : 1.0f));
+	return limbSlow * wishSpeed * speedMod * ArchInstall_MoveScale(this) * (m_stilettoBackstabSlowTime > 0.0f ? 0.3f : (m_julietOrbInside > 0.0f ? 0.75f : 1.0f))
+		* (m_stilettoSnareInside > 0.0f ? EX_SNARE_MOVE_SCALE : 1.0f);
 }
 
 void

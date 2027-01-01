@@ -35,6 +35,7 @@
 #define STILETTO_PUNISH_GUARDBREAK	2	/* guard HP ran out: same lock, longer stun */
 #define STILETTO_PUNISH_DOOMSLAM	3	/* ArchStiletto's Doom slam: same lock, fixed stun */
 #define STILETTO_DOOMSLAM_STUN	1.7f	/* sokky, 2026-12-31 */
+#define STILETTO_PUNISH_VAULTSLAM	4	/* EX Seismic Vault slam: same lock, ARCH_VAULT_STAGGER */
 /* Successive Guard Breaks stun longer, so a stalled round ends (sokky,
  * 2026-12-29): 3s, then 5s, then 8s for every later break. The count is the
  * player's *gbreaks userinfo key; the arena rules clear it each round (cvar
@@ -130,7 +131,8 @@ void Stiletto_Combat_UpdateOrbOverlap(entity e)
 void Stiletto_Backstab_ClampSpeed(entity e)
 {
     ncPlayer pl = (ncPlayer)e;
-    if (pl.m_stilettoBackstabSlowTime <= 0.0f && pl.m_julietOrbInside <= 0.0f) return;
+    if (pl.m_stilettoBackstabSlowTime <= 0.0f && pl.m_julietOrbInside <= 0.0f
+        && pl.m_stilettoSnareInside <= 0.0f) return;
     vector flat = [pl.velocity[0], pl.velocity[1], 0];
     float speed = vlen(flat);
     float limit = pl.Physics_MaxSpeed();
@@ -194,6 +196,7 @@ Stiletto_Combat_PostMove(entity e)
 	ncPlayer pl = (ncPlayer)e;
 #ifdef SERVER
 	Stiletto_Combat_UpdateOrbOverlap(pl);
+	HeroEX_UpdateSnare(pl);
 #endif
 	Stiletto_Backstab_ClampSpeed(pl);
 	/* Remember actual tool-assisted flight even after release/grace expiry. */
@@ -215,6 +218,8 @@ Stiletto_Combat_PostMove(entity e)
 					pl.m_stilettoPunishTime = Stiletto_Combat_GuardBreakStun(pl);
 				} else if (pl.m_stilettoPunishState == STILETTO_PUNISH_DOOMSLAM) {
 					pl.m_stilettoPunishTime = STILETTO_DOOMSLAM_STUN;
+				} else if (pl.m_stilettoPunishState == STILETTO_PUNISH_VAULTSLAM) {
+					pl.m_stilettoPunishTime = ARCH_VAULT_STAGGER;
 				} else {
 					pl.m_stilettoPunishTime = STILETTO_PUNISH_STUN;
 				}
@@ -440,6 +445,7 @@ Stiletto_Combat_Respawn(entity e)
 	pl.m_stilettoBackstabSlowTime = 0.0f;
 	pl.m_julietOrbDebuffTime = 0.0f;
 	pl.m_julietOrbInside = 0.0f;
+	pl.m_stilettoSnareInside = 0.0f;
 	ArchCharge_Respawn(pl);
 	Stiletto_Lunge_Clear(pl);
 

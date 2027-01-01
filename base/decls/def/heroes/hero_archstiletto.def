@@ -58,4 +58,6 @@ entityDef hero_archstiletto
 	// lockout is the shortest. The lock also covers his axe primary,
 	// because every held melee weapon is locked (EX moves never are).
 	"melee_clash_lockout"		"2"
+	// Own EX move (HeroEXActions.qc) in place of Double Lasers.
+	"groove_action_z"		"seismic_vault"
 }

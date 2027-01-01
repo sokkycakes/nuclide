@@ -660,6 +660,13 @@ ArchCharge_AbsorbHit(entity e, entity inflictor, entity attacker, ncDict damageD
 		pl.m_archRecentHit = ARCHCANCEL_HIT_WINDOW;
 		pl.SendFlags |= PLAYER_HERO_ACTIONS;
 	}
+	/* EX Seismic Vault: armored like the flurry, nothing breaks it. */
+	if (damagePoints > 0 && ArchVault_Armored(pl) && !damageDecl.GetBool("noGod")
+	    && !damageDecl.GetBool("unblockable") && !ArchInstall_LethalAttacker(attacker)) {
+		HeroGuardImpact_Send(pl, attacker, dmgDir, hitLocation);
+		pl.StartSoundDef("Player.BlockImpact", CHAN_AUTO, true);
+		return (true);
+	}
 	if (!pl.m_archMove) {
 		return (false);
 	}

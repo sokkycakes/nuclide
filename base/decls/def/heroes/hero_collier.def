@@ -28,4 +28,6 @@ entityDef hero_collier
 	"weapon"				"weapon_collier_sidearm"
 	"current_weapon"		"0"
 	"hero_melee_weapon"		"hero_collier_melee"
+	// Own EX move (HeroEXActions.qc) in place of Double Lasers.
+	"groove_action_z"		"piercing_magnum"
 }

@@ -129,6 +129,7 @@ ncPlayer::ncPlayer(void)
 	m_stilettoBackstabSlowTime = 0.0f;
 	m_julietOrbDebuffTime = 0.0f;
 	m_julietOrbInside = 0.0f;
+	m_stilettoSnareInside = 0.0f;
 	m_stilettoLungeCharging = 0i;
 	m_stilettoLungeCharge = 0.0f;
 	m_stilettoLungeSeqStrength = 0.0f;
@@ -2919,6 +2920,7 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_FLOAT(m_stilettoBackstabSlowTime, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_julietOrbDebuffTime, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_julietOrbInside, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoSnareInside, PLAYER_STILETTO)
 	READENTITY_INT(m_stilettoLungeCharging, PLAYER_HERO_ACTIONS)
 	READENTITY_FLOAT(m_stilettoLungeCharge, PLAYER_HERO_ACTIONS)
 	READENTITY_FLOAT(m_stilettoLungeSeqStrength, PLAYER_STILETTO)
@@ -3163,6 +3165,7 @@ ncPlayer::PredictPreFrame(void)
 	SAVE_STATE(m_stilettoBackstabSlowTime)
 	SAVE_STATE(m_julietOrbDebuffTime)
 	SAVE_STATE(m_julietOrbInside)
+	SAVE_STATE(m_stilettoSnareInside)
 	SAVE_STATE(m_stilettoLungeCharging)
 	SAVE_STATE(m_stilettoLungeCharge)
 	SAVE_STATE(m_stilettoLungeSeqStrength)
@@ -3287,6 +3290,7 @@ ncPlayer::PredictPostFrame(void)
 	ROLL_BACK(m_stilettoBackstabSlowTime)
 	ROLL_BACK(m_julietOrbDebuffTime)
 	ROLL_BACK(m_julietOrbInside)
+	ROLL_BACK(m_stilettoSnareInside)
 	ROLL_BACK(m_stilettoLungeCharging)
 	ROLL_BACK(m_stilettoLungeCharge)
 	ROLL_BACK(m_stilettoLungeSeqStrength)
@@ -3435,6 +3439,7 @@ ncPlayer::Save(float handle)
 	SaveFloat(handle, "m_stilettoBackstabSlowTime", m_stilettoBackstabSlowTime);
 	SaveFloat(handle, "m_julietOrbDebuffTime", m_julietOrbDebuffTime);
 	SaveFloat(handle, "m_julietOrbInside", m_julietOrbInside);
+	SaveFloat(handle, "m_stilettoSnareInside", m_stilettoSnareInside);
 	SaveInt(handle, "m_stilettoLungeCharging", m_stilettoLungeCharging);
 	SaveFloat(handle, "m_stilettoLungeCharge", m_stilettoLungeCharge);
 	SaveFloat(handle, "m_stilettoLungeSeqStrength", m_stilettoLungeSeqStrength);
@@ -3638,6 +3643,9 @@ ncPlayer::Restore(string keyName, string setValue)
 		break;
 	case "m_julietOrbInside":
 		m_julietOrbInside = ReadFloat(setValue);
+		break;
+	case "m_stilettoSnareInside":
+		m_stilettoSnareInside = ReadFloat(setValue);
 		break;
 	case "m_julietOrbDebuffTime":
 		m_julietOrbDebuffTime = ReadFloat(setValue);
@@ -4246,6 +4254,7 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_FIELD(m_stilettoBackstabSlowTime, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_julietOrbDebuffTime, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_julietOrbInside, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoSnareInside, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoLungeCharging, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_stilettoLungeCharge, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_stilettoLungeSeqStrength, PLAYER_STILETTO)
@@ -4450,6 +4459,7 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_FLOAT(m_stilettoBackstabSlowTime, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_julietOrbDebuffTime, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_julietOrbInside, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoSnareInside, PLAYER_STILETTO)
 	SENDENTITY_INT(m_stilettoLungeCharging, PLAYER_HERO_ACTIONS)
 	SENDENTITY_FLOAT(m_stilettoLungeCharge, PLAYER_HERO_ACTIONS)
 	SENDENTITY_FLOAT(m_stilettoLungeSeqStrength, PLAYER_STILETTO)

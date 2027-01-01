@@ -47,4 +47,6 @@ entityDef hero_vagrant
 
 	// Melee clash lockout for melee-focused heroes (default 3 s).
 	"melee_clash_lockout"		"2.5"
+	// Own EX move (HeroEXActions.qc) in place of Double Lasers.
+	"groove_action_z"		"tether_knife"
 }

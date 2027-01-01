@@ -37,6 +37,7 @@ game/WeaponArchstiletto.qc
 game/HeroGuardImpact.qc
 game/HeroActions.qc
 game/HeroDoubleLaser.qc
+game/HeroEXActions.qc
 physics/Portal.qc
 physics/Debris.qc
 audio/Sound.qc

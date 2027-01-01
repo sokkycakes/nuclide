@@ -183,6 +183,85 @@ ArchSlam_Shockwave(ncPlayer boss, ncPlayer victim, vector impact)
 	}
 }
 
+/* EX Seismic Vault landing: 2 damage that Guard can't stop (he caught
+ * them in the air; grabs beat Guard), then a short floor stun. */
+static void
+ArchVault_Land(ncPlayer arch)
+{
+	ncPlayer victim = (ncPlayer)arch.m_archSlamVictim;
+	vector impact = arch.origin;
+
+	impact[2] += arch.mins[2];
+	ArchSlam_Release(arch);
+	Stiletto_Lunge_Clear(arch);
+	arch.StartSoundDef("Player.ArchPiledrive", CHAN_AUTO, true);
+	pointparticles(particleeffectnum("ex_moves.vault_slam"), impact, [0, 0, 1], 1);
+	if (!victim || wasfreed(victim) || !is.Alive(victim)) {
+		return;
+	}
+
+	ncDict damageDecl = spawn(ncDict);
+	damageDecl.AddKey("damage", itos(ARCH_VAULT_DAMAGE));
+	damageDecl.AddKey("unblockable", "1");
+	damageDecl.AddKey("ignoreHitInvulnerability", "1");
+	damageDecl.AddKey("weapon", "ex_seismic_vault");
+	victim.Damage(arch, arch, damageDecl, 1.0, [0, 0, -1], impact);
+	remove(damageDecl);
+
+	if (is.Alive(victim) && victim.m_stilettoPunishState == STILETTO_PUNISH_NONE
+	    && !Stiletto_Combat_IsArenaBoss(victim) && !victim.GetDefFloat("stiletto_arch_boss")) {
+		victim.m_stilettoPunishState = STILETTO_PUNISH_VAULTSLAM;
+		victim.m_stilettoPunishTime = 0.0f;
+		victim.velocity = [0, 0, -STILETTO_PUNISH_FALL_SPEED];
+		victim.RemoveFlags(FL_ONGROUND);
+		victim.SendFlags |= PLAYER_VELOCITY | PLAYER_FLAGS | PLAYER_STILETTO | PLAYER_HERO_ACTIONS;
+	}
+}
+
+/* An enemy in the air whose hull is within ARCH_VAULT_REACH of his. */
+static bool
+ArchVault_Catchable(ncPlayer arch, ncPlayer opp)
+{
+	if (opp == arch || !is.Alive(opp) || opp.classname == "spectator"
+	    || opp.IsFakeSpectator() || opp.IsRealSpectator()) return (false);
+	if (opp.flags & FL_ONGROUND) return (false);
+	if (opp.m_archSlam != ARCH_SLAM_NONE || opp.m_archMove == ARCHMOVE_GRABBED) return (false);
+	if (!opp.IsVulnerable() || !PP_Compatible(arch, opp)) return (false);
+	ncRuleDelegate rules = (ncRuleDelegate)ncRuleDelegate::ActiveInstance();
+	if (rules && rules.IsTeamplay() && opp.team == arch.team) return (false);
+	for (int i = 0; i < 3; i++) {
+		if (opp.absmin[i] > arch.absmax[i] + ARCH_VAULT_REACH) return (false);
+		if (opp.absmax[i] < arch.absmin[i] - ARCH_VAULT_REACH) return (false);
+	}
+	return (true);
+}
+
+/* Rising: catch the first airborne enemy in reach and spike them down. */
+static void
+ArchVault_Probe(ncPlayer arch)
+{
+	if (time - arch.m_archSlamStart > ARCH_SLAM_TIMEOUT) {
+		arch.m_archSlam = ARCH_SLAM_NONE;
+		arch.SendFlags |= PLAYER_STILETTO;
+		return;
+	}
+	for (entity e = world; (e = next.Player(e));) {
+		ncPlayer opp = (ncPlayer)e;
+		if (!ArchVault_Catchable(arch, opp)) continue;
+		ArchSlam_Grab(arch, opp);
+		/* straight into the plunge: no hop at the catch */
+		arch.m_archSlam = ARCH_SLAM_PLUNGE;
+		arch.velocity = [0, 0, -ARCH_SLAM_PLUNGE_SPEED];
+		/* A held opponent can't fire, guard or use a tool mid-slam. */
+		Grapple_BreakFromHit(opp);
+		HeroActions_WarpknifeClear(opp);
+		HeroActions_ClearGuard(opp);
+		opp.RemoveVFlags(VFL_STILETTO_WALL | VFL_WARP_CLING);
+		Stiletto_WallMoves_Clear(opp);
+		return;
+	}
+}
+
 static void
 ArchSlam_Land(ncPlayer boss)
 {
@@ -256,6 +335,17 @@ ArchSlam_PreMove(entity e)
 		return;
 	}
 
+	/* EX vault: a committed arc, no steering. The apex without a catch
+	 * ends it and he falls normally; a catch (server) starts the plunge. */
+	if (pl.m_archSlam == ARCH_SLAM_VAULT) {
+		input_movevalues = [0, 0, 0];
+		input_buttons &= ~(INPUT_JUMP | INPUT_CROUCH);
+		pl.m_stilettoAirStallTime = 0.0f;
+		pl.m_stilettoDashAddVel = g_vec_null;
+		if (pl.velocity[2] <= 0.0f) pl.m_archSlam = ARCH_SLAM_NONE;
+		return;
+	}
+
 	input_movevalues = [0, 0, 0];
 	input_buttons &= ~(INPUT_JUMP | INPUT_CROUCH);
 	pl.m_stilettoLungeFlight = 1;
@@ -289,6 +379,12 @@ ArchSlam_PostMove(entity e)
 		return;
 	}
 
+	if (pl.m_archSlam == ARCH_SLAM_VAULT) {
+		if (!is.Alive(pl)) ArchSlam_Release(pl);
+		else ArchVault_Probe(pl);
+		return;
+	}
+
 	if (pl.m_archSlam == ARCH_SLAM_NONE) {
 		/* Short probe along the flight path: the touch path can miss a
 		 * glancing contact, and this forgives stopping just short. */
@@ -316,12 +412,50 @@ ArchSlam_PostMove(entity e)
 	}
 
 	if (pl.m_archSlam == ARCH_SLAM_PLUNGE && (pl.flags & FL_ONGROUND)) {
-		ArchSlam_Land(pl);
+		if (ArchSlam_IsBoss(pl)) ArchSlam_Land(pl);
+		else ArchVault_Land(pl);
 		return;
 	}
 
 	ArchSlam_Carry(pl, victim);
 #endif
+}
+
+/** EX Seismic Vault (HeroEXActions.qc spends the meter after this). */
+bool
+ArchVault_Start(entity e)
+{
+	ncPlayer pl = (ncPlayer)e;
+#ifdef SERVER
+	if (!is.Alive(pl) || pl.m_archSlam != ARCH_SLAM_NONE || pl.m_archMove
+	    || pl.m_stilettoPunishState != STILETTO_PUNISH_NONE) return (false);
+	Stiletto_Lunge_Clear(pl);
+	makevectors([0, pl.v_angle[1], 0]);
+	pl.m_archSlam = ARCH_SLAM_VAULT;
+	pl.m_archSlamVictim = __NULL__;
+	pl.m_archSlamStart = time;
+	pl.velocity = v_forward * ARCH_VAULT_FORWARD_SPEED + [0, 0, ARCH_VAULT_UP_SPEED];
+	pl.RemoveFlags(FL_ONGROUND);
+	pl.m_stilettoAirStallTime = 0.0f;
+	pl.m_stilettoDashAddVel = g_vec_null;
+	pl.RemoveVFlags(VFL_STILETTO_WALL);
+	Stiletto_WallMoves_Clear(pl);
+	pl.SendFlags |= PLAYER_VELOCITY | PLAYER_FLAGS | PLAYER_STILETTO;
+	pl.StartSoundDef("Player.ArchGrab", CHAN_AUTO, true);
+	pointparticles(particleeffectnum("ex_moves.vault_launch"), pl.origin + [0, 0, pl.mins[2]], [0, 0, 1], 1);
+	return (true);
+#else
+	return (false);
+#endif
+}
+
+/** Armor for the whole vault, and for the spike if he caught someone. */
+bool
+ArchVault_Armored(entity e)
+{
+	ncPlayer pl = (ncPlayer)e;
+	if (pl.m_archSlam == ARCH_SLAM_VAULT) return (true);
+	return (pl.m_archSlam == ARCH_SLAM_PLUNGE && !ArchSlam_IsBoss(pl));
 }
 
 void
@@ -332,5 +466,7 @@ ArchSlam_Init(void)
 	precache.Sound("Player.ArchPiledrive");
 	precache.Sound("Player.DoomTick");
 	particleeffectnum("fx_explosion.main");
+	particleeffectnum("ex_moves.vault_slam");
+	particleeffectnum("ex_moves.vault_launch");
 #endif
 }

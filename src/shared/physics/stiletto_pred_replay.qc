@@ -98,6 +98,7 @@ Stiletto_PredReplayCheck(entity e)
 	float snapJulietDash;
 	float snapJulietOrbDebuff;
 	float snapJulietOrbInside;
+	float snapSnareInside;
 	float snapWarpTime;
 	float snapWarpRecovery;
 	vector snapWarpStart;
@@ -178,6 +179,7 @@ Stiletto_PredReplayCheck(entity e)
 	snapJulietDash = pl.m_julietDashRecovery;
 	snapJulietOrbDebuff = pl.m_julietOrbDebuffTime;
 	snapJulietOrbInside = pl.m_julietOrbInside;
+	snapSnareInside = pl.m_stilettoSnareInside;
 	snapWarpTime = pl.m_heroWarpTime;
 	snapWarpRecovery = pl.m_heroWarpRecovery;
 	snapWarpStart = pl.m_heroWarpStart;
@@ -248,6 +250,8 @@ Stiletto_PredReplayCheck(entity e)
 		pl.m_julietDashRecovery = snapJulietDash;
 		pl.m_julietOrbDebuffTime = snapJulietOrbDebuff;
 		pl.m_julietOrbInside = snapJulietOrbInside;
+	pl.m_stilettoSnareInside = snapSnareInside;
+		pl.m_stilettoSnareInside = snapSnareInside;
 	pl.m_heroWarpTime = snapWarpTime;
 	pl.m_heroWarpRecovery = snapWarpRecovery;
 	pl.m_heroWarpStart = snapWarpStart;
