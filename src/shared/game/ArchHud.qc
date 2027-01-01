@@ -38,18 +38,12 @@ static void
 ArchHud_DoomNumber(vector pos, int count, float size, float alpha)
 {
 	string text = itos(count);
-	vector cell = [size, size];
-	float edge = max(1.5f, size * 0.05f);
 
 	drawfont = Font_GetID(FONT_GROOVENUMBER);
-	pos[0] -= stringwidth(text, false, cell) * 0.5f;
+	pos[0] -= stringwidth(text, false, [size, size]) * 0.5f;
 	pos[1] -= size * 0.5f;
-	pos[2] = 0;
-	for (float i = 0; i < 16; i++) {
-		float turn = i * (6.2831853f / 16);
-		drawstring(pos + [cos(turn), sin(turn)] * edge, text, cell, [1, 1, 1], alpha, DRAWFLAG_NORMAL);
-	}
-	drawstring(pos, text, cell, [0, 0, 0], alpha, DRAWFLAG_NORMAL);
+	HeroGrooveLabel_DrawLettering(pos, text, [size, size], [0, 0, 0], [1, 1, 1], alpha);
+	drawfont = 0;
 }
 
 /** Height of the number above the feet: the top of the head in the current
@@ -116,7 +110,7 @@ ArchHud_DrawDoom(ncPlayer pl)
 	float size = vlen([top[0] - pos[0], top[1] - pos[1]]);
 	pos[1] -= size * 0.4f;
 	if (cltime < pl.m_grooveLabelUntil) {
-		pos[1] -= Font_GetHeight(FONT_SPEC);
+		pos[1] -= HeroGrooveLabel_Size();
 	}
 	ArchHud_DoomNumber(pos, ARCHDOOM_COUNT(pl.m_doomInfo), size, alpha);
 }
