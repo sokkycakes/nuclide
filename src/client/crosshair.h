@@ -86,7 +86,10 @@ void Cross_DrawSubRGBA(string materialPath, vector sizeXY, vector sourcePosXY, v
 Weapons opt in with "crosshair_projectile" (and "crosshair_gravity", default 1). */
 string Cross_ArcProjectile(void);
 
-/** Draw the engine's crosshair where that projectile will land. Call after renderscene.
+/** Draw a second, fainter copy of the engine's crosshair where that projectile
+will land, smaller the farther away it is. The normal crosshair stays in the
+centre. Call after renderscene. Cvars: cl_crossLandAlpha (0.5),
+cl_crossLandNear (256), cl_crossLandMinScale (0.5).
 
 @param viewPos is the top left of the view, in virtual pixels.
 @param viewSize is the size of the view, in virtual pixels.*/
