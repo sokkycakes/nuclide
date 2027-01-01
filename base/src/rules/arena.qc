@@ -800,6 +800,22 @@ void Arena_BroadcastState(int match)
         }
         Arena_Publish(match, sprintf("arena_score%i", side + 1i), itos(g_arena[match].Points[slot]));
         Arena_Publish(match, sprintf("arena_name%i", side + 1i), label);
+        /* The side's competitors as entity numbers, lead first, so the
+         * header's EX capsule finds them; team sides are labelled by team. */
+        int sideFirst = slot;
+        int sideEnd = slot + 1i;
+        if (g_arena[match].Shape == ARENASHAPE_2V2) {
+            sideEnd = slot + 2i;
+        } else if (g_arena[match].Shape == ARENASHAPE_BOSS && side == 1) {
+            sideEnd = g_arena[match].SlotCount;
+        }
+        string sideEnts = "";
+        for (int k = sideFirst; k < sideEnd && k < g_arena[match].SlotCount; k++) {
+            entity member = g_arena[match].Competitor[k];
+            sideEnts = strcat(sideEnts, STRING_SET(sideEnts) ? " " : "",
+                member ? itos((int)num_for_edict(member)) : "0");
+        }
+        Arena_Publish(match, sprintf("arena_sideents%i", side + 1i), sideEnts);
         Arena_Publish(match, sprintf("arena_p%i", side + 1i), sprintf("%s (%i)", roster, g_arena[match].Points[slot]));
         /* Scoreboard vitals come straight from the authoritative competitor
          * slot.  CSQC player entities can be absent/stale for remote players,
