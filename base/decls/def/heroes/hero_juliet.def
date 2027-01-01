@@ -49,4 +49,6 @@ entityDef hero_juliet
 	"upperBodyStrike"		"1"
 
 	"pm_gravity"			"560"
+	// Own EX move (HeroEXActions.qc) in place of Double Lasers.
+	"groove_action_z"		"psycho_nova"
 }

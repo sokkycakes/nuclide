@@ -430,6 +430,10 @@ private:
 	/* Full-charge orb: three-second dash/stall lock; slow only during overlap. */
 	NETWORKED_FLOAT(m_julietOrbDebuffTime)
 	NETWORKED_FLOAT(m_julietOrbInside)
+	/* EX snare (Vagrant Tether Knife field, Juliet gravity well): the
+	 * server sets it while inside; slows and locks air dodge/stall/double
+	 * jump in predicted movement (HeroEXActions.qc). */
+	NETWORKED_FLOAT(m_stilettoSnareInside)
 
 	/* Archstiletto lunge: charging/charge are public for the body glow;
 	 * the remaining movement state is owner-predicted. */
@@ -531,6 +535,12 @@ private:
 	float m_exLaserCastEnd;
 	int m_exLaserSavedMovetype;
 	vector m_exLaserAim;
+	/* Which EX move the shared cast timer above is winding up (EX_CAST_*). */
+	int m_exCastKind;
+	/* Vagrant's EX Tether Knife and whether she has warped to it yet. */
+	entity m_exTetherKnife;
+	/* The EX tether field that already hit this player. */
+	entity m_exSnareHitBy;	/* last tether field that took its 1 damage */
 	int voted;
 	int step;
 	float m_timeUntilNextFootstep;

@@ -30,6 +30,18 @@ var float autocvar_vagrant_oneKnifeOut = 1;
 #define HERO_GROOVE_ACTION_DRIVE_PULSE 3
 /* ArchStiletto's Gauge Action: Rage Install started early by Shift release */
 #define HERO_GROOVE_ACTION_RAGE_INSTALL 4
+/* Per-hero EX moves, HeroEXActions.qc (sokky, 2027-01-01). */
+#define HERO_GROOVE_ACTION_PIERCING_MAGNUM 5
+#define HERO_GROOVE_ACTION_TETHER_KNIFE 6
+#define HERO_GROOVE_ACTION_SEISMIC_VAULT 7
+#define HERO_GROOVE_ACTION_PSYCHO_NOVA 8
+#define HERO_GROOVE_ACTION_GRAVITY_WELL 9
+/* Which move the shared EX cast timer (m_exLaserCastEnd) winds up. */
+#define EX_CAST_DOUBLE_LASER 0
+#define EX_CAST_MAGNUM 1
+/* Move speed inside an EX snare (tether field, gravity well). Shared: the
+ * client predicts it, so this is a define and not a cvar. */
+#define EX_SNARE_MOVE_SCALE 0.5f
 #define HERO_GROOVE_LABEL_TIME 1.0f
 
 void HeroActions_Reset(entity player);
@@ -68,6 +80,7 @@ float HeroActions_EXRegenRate(float distance);
 void HeroActions_AddEX(entity player, int amount);
 bool HeroActions_SpendEX(entity player, int amount);
 bool HeroActions_CanUseAction(entity player, string actionId);
+bool HeroEX_IsMove(string actionId);
 
 /* Phase 7+ */
 void HeroActions_RequestSlot(entity player, int slot, string context);
@@ -86,4 +99,11 @@ void HeroActions_RequestGrooveRelease(entity player);
 bool HeroDoubleLaser_Fire(entity player);
 void HeroDoubleLaser_UpdateCast(entity player);
 void HeroDoubleLaser_Reset(entity player);
+void HeroEX_Init(void);
+bool HeroEX_Fire(entity player, string actionId);
+void HeroEX_Reset(entity player);
+void HeroEX_UpdateSnare(entity player);
+void HeroEXMagnum_CastFrame(entity player);
+bool HeroEXMagnum_Launch(entity player);
+bool HeroEXTether_Warp(entity player);
 #endif

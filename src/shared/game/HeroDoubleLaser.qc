@@ -171,6 +171,7 @@ void HeroDoubleLaser_Reset(entity player)
  ncPlayer pl = (ncPlayer)player;
  if (pl.m_exLaserCastEnd <= 0) return;
  pl.m_exLaserCastEnd = 0;
+ pl.m_exCastKind = EX_CAST_DOUBLE_LASER;
  if (pl.health > 0 && pl.classname != "spectator" && pl.GetMovetype() == MOVETYPE_NONE)
   pl.SetMovetype(pl.m_exLaserSavedMovetype);
  pl.m_exLaserSavedMovetype = 0;
@@ -187,9 +188,12 @@ void HeroDoubleLaser_UpdateCast(entity player)
   return;
  }
  pl.SetVelocity([0, 0, 0]);
+ int kind = pl.m_exCastKind;
+ if (kind == EX_CAST_MAGNUM) HeroEXMagnum_CastFrame(pl);
  if (time < pl.m_exLaserCastEnd) return;
  HeroDoubleLaser_Reset(pl);
- HeroDoubleLaser_Launch(pl);
+ if (kind == EX_CAST_MAGNUM) HeroEXMagnum_Launch(pl);
+ else HeroDoubleLaser_Launch(pl);
 }
 
 bool HeroDoubleLaser_Fire(entity player)

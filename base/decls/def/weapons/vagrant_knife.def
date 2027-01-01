@@ -167,3 +167,23 @@ entityDef fireInfo_vagrant_warp
 	"semiAuto"				"1"
 	"snd_fire"				"weapon_vagrant_knife.throw"
 }
+
+// Vagrant's EX Tether Knife (HeroEXActions.qc). The code renames it to
+// ex_tether_knife once thrown, so nothing that cuts, clashes or reflects
+// shots can touch it. It plants on the first wall, floor or enemy.
+entityDef projectile_ex_tether_knife
+{
+	"inherit"				"projectile_vagrant_knife_base"
+	// own class: SwitchClass re-spawns the entity as its spawnclass, and as
+	// a plain ncProjectile it would lose the knife's Touch (no plant on hit)
+	"spawnclass"			"ncEXTetherKnife"
+	"no_reflect"			"1"
+	"detonate_on_world"		"0"
+	"detonate_on_actor"		"0"
+	"detonate_on_fuse"		"0"
+	"fuse"					"0"
+	"gravity"				"0.5"
+	"smoke_fly"				"ex_moves.tether_trail"
+	"light_color"			"0.7 0.3 1"
+	"light_radius"			"64"
+}

@@ -31,6 +31,7 @@ HeroActions_Reset(entity player)
 {
 #ifdef SERVER
 	HeroDoubleLaser_Reset(player);
+	HeroEX_Reset(player);
 #endif
 	HeroActions_ClearMeleeWeapon(player);
 	HeroActions_WarpknifeClear(player);
@@ -284,6 +285,11 @@ HeroActions_WarpknifePress(entity player)
 	/* On the wall cling the tool button is the cling dash (predicted in
 	 * stiletto_wallrun.qc); don't also throw a knife off it. */
 	if ((pl.m_nuclideFlags & VFL_WARP_CLING) || pl.m_stilettoClingDashTime > 0.0f) {
+		pl.m_heroToolHeld = true;
+		return;
+	}
+	/* A planted EX Tether Knife takes the press: warp to it, no freeze. */
+	if (HeroEXTether_Warp(pl)) {
 		pl.m_heroToolHeld = true;
 		return;
 	}
@@ -889,6 +895,8 @@ HeroActions_InMovementAbility(entity player)
 	if (pl.m_stilettoLungeLaunch || pl.m_stilettoLungeFlight) return (true);
 	/* His shoulder charge, flurry, grab and stumble, and whoever he holds. */
 	if (ArchCharge_Locked(pl)) return (true);
+	/* EX Seismic Vault and its spike (and the boss piledrive). */
+	if (pl.m_archSlam != ARCH_SLAM_NONE) return (true);
 	/* Vagrant warpknife: target warp and its recovery, long-warp stun,
 	 * wall cling with its windup and dash. */
 	if (pl.m_heroWarpTime > 0 || pl.m_heroWarpRecovery > 0) return (true);
@@ -1037,6 +1045,7 @@ HeroActions_CanAttack(entity player)
 		return (false);
 	}
 	if (pl.m_heroWarpTime > 0 || pl.m_heroWarpRecovery > 0) return false;
+	if (pl.m_archSlam == ARCH_SLAM_VAULT || ArchVault_Armored(pl)) return false;
 	if (pl.m_julietDashRecovery > 0.0f) {
 		return (false);
 	}
@@ -1394,7 +1403,8 @@ HeroActions_CanUseAction(entity player, string actionId)
 	if (actionId == "drive_pulse") {
 		return (pl.m_heroGrooveType == HERO_GROOVE_DRIVE && pl.m_drive >= 200);
 	}
-	if (actionId == "ex_pulse" || actionId == "double_laser") {
+	if (actionId == "ex_pulse" || actionId == "double_laser"
+	    || HeroEX_IsMove(actionId)) {
 		return (pl.m_heroGrooveType == HERO_GROOVE_EX && pl.m_exMax > 0 && pl.m_ex >= pl.m_exMax);
 	}
 	return (false);
@@ -1485,7 +1495,8 @@ HeroActions_RequestSlot(entity player, int slot, string context)
 	}
 
 	/* Whitelist */
-	if (actionId != "drive_pulse" && actionId != "ex_pulse" && actionId != "double_laser") {
+	if (actionId != "drive_pulse" && actionId != "ex_pulse" && actionId != "double_laser"
+	    && !HeroEX_IsMove(actionId)) {
 		if (autocvar_hero_actions_debug) {
 			print(sprintf("[hero_actions] rejected action '%s'\n", actionId));
 		}
@@ -1498,6 +1509,10 @@ HeroActions_RequestSlot(entity player, int slot, string context)
 
 	if (actionId == "double_laser") {
 		HeroDoubleLaser_Fire(pl);
+		return;
+	}
+	if (HeroEX_IsMove(actionId)) {
+		HeroEX_Fire(pl, actionId);
 		return;
 	}
 

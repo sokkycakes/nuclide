@@ -641,7 +641,7 @@ Stiletto_PmGunjumpAir(entity e, int curButtons, vector moveWish)
 
 	if (horiz > STILETTO_AIR_MOVE_INPUT_THRESH
 	    && pl.m_stilettoAirDodgeCharges >= 1.0f
-	    && pl.m_julietOrbDebuffTime <= 0.0f) {
+	    && pl.m_julietOrbDebuffTime <= 0.0f && pl.m_stilettoSnareInside <= 0.0f) {
 		makevectors(input_angles);
 		fwd = v_forward;
 		right = v_right;
@@ -684,7 +684,7 @@ Stiletto_PmGunjumpAir(entity e, int curButtons, vector moveWish)
 		}
 	} else if (horiz <= STILETTO_AIR_MOVE_INPUT_THRESH
 	    && pl.m_stilettoAirStallCharges >= 1.0f
-	    && pl.m_julietOrbDebuffTime <= 0.0f) {
+	    && pl.m_julietOrbDebuffTime <= 0.0f && pl.m_stilettoSnareInside <= 0.0f) {
 		pl.m_stilettoAirStallCharges -= 1.0f;
 		Stiletto_MarkAirEcho(pl, acro ? 1 : 2);
 		Stiletto_Combat_MarkTool(pl);
@@ -705,8 +705,9 @@ Stiletto_PmGunjumpAir(entity e, int curButtons, vector moveWish)
 		return;
 	}
 
+	/* An EX snare grounds them: no double jump either (HeroEXActions.qc). */
 	if (pl.GetDefFloat("stiletto_double_jump")
-	    && pl.m_stilettoDoubleJumpCharges >= 1.0f) {
+	    && pl.m_stilettoDoubleJumpCharges >= 1.0f && pl.m_stilettoSnareInside <= 0.0f) {
 		float jumpH = 270.0f;
 		float defJumpH;
 
