@@ -172,12 +172,13 @@ Cross_EngineColor(void)
 }
 
 /* The engine can only draw its crosshair in the centre, so draw the same shapes
- * from the same cvars (Bulwark r_scene.c draw_crosshair) at c. */
+ * from the same cvars (Bulwark r_scene.c draw_crosshair) at c, scaled by
+ * sizeScale and with its alpha multiplied by alphaScale. */
 static void
-Cross_DrawEngineStyle(vector c)
+Cross_DrawEngineStyle(vector c, float sizeScale, float alphaScale)
 {
 	float style = cvar("crosshair");
-	float alphaValue = bound(0, cvar("crosshairalpha"), 1);
+	float alphaValue = bound(0, cvar("crosshairalpha"), 1) * bound(0, alphaScale, 1);
 	float arm = cvar("crosshairsize");
 	string image = cvar_string("crosshairimage");
 	vector rgb = Cross_EngineColor();
@@ -187,6 +188,7 @@ Cross_DrawEngineStyle(vector c)
 		return;
 	if (arm <= 0)
 		arm = 8;
+	arm = max(2, arm * sizeScale);
 	if (STRING_SET(image)) {
 		drawpic(c - [arm, arm], image, [arm * 2, arm * 2], [1,1,1], alphaValue, DRAWFLAG_NORMAL);
 		return;
@@ -235,23 +237,39 @@ Cross_DrawEngineStyle(vector c)
 	}
 }
 
+/* The landing marker is a second, fainter crosshair; the engine keeps drawing
+ * the normal one in the centre. It shrinks as the landing point gets farther
+ * away: full size at cl_crossLandNear units from the throw, and never smaller
+ * than cl_crossLandMinScale of it. */
+var float autocvar_cl_crossLandAlpha = 0.5;
+var float autocvar_cl_crossLandNear = 256;
+var float autocvar_cl_crossLandMinScale = 0.5;
+
 void
 Cross_DrawArc(vector viewPos, vector viewSize)
 {
 	string projectileDef = Cross_ArcProjectile();
 	float edge = max(8, cvar("crosshairsize"));
-	vector c;
+	ncPlayer pl;
+	vector land, c;
+	float dist, scale;
 
 	if (projectileDef == "")
 		return;
 
-	c = project(Cross_ArcLanding(projectileDef));
+	pl = (ncPlayer)pSeat->m_ePlayer;
+	land = Cross_ArcLanding(projectileDef);
+	c = project(land);
 
-	/* keep it on screen when the knife lands out of view */
+	/* no second marker when the knife lands out of view */
 	if (c[2] <= 0)
-		c = viewPos + viewSize / 2;
+		return;
+
+	dist = vlen(land - (pSeat->m_vecPredictedOrigin + pl.view_ofs));
+	scale = bound(bound(0.05, autocvar_cl_crossLandMinScale, 1), max(1, autocvar_cl_crossLandNear) / max(1, dist), 1);
+
 	c[0] = bound(viewPos[0] + edge, c[0], viewPos[0] + viewSize[0] - edge) + cvar("cl_crossx");
 	c[1] = bound(viewPos[1] + edge, c[1], viewPos[1] + viewSize[1] - edge) + cvar("cl_crossy");
 	c[2] = 0;
-	Cross_DrawEngineStyle(c);
+	Cross_DrawEngineStyle(c, scale, autocvar_cl_crossLandAlpha);
 }
