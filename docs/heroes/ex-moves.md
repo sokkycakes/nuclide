@@ -71,8 +71,14 @@ Groove again cancels and keeps 25%.
 - A committed upward arc (640 u/s up, 240 u/s along his facing, about 190 u
   high; `ARCH_VAULT_*` in `pmove.h`). Armored the whole way: hits are blocked
   like the flurry's, nothing breaks it (unblockable hits still go through).
-- Any enemy in the air whose hull comes within 48 u of his is caught and he
-  plunges straight down with them (the boss piledrive's carry and plunge).
+- Any enemy in the air whose hull comes within 48 u of his is caught. Then it
+  runs like the boss's lunge grab (sokky 2027-01-01, "like Ganondorf's flame
+  choke"): the boss's 380 u/s hop while he holds them up in front of him
+  (about 0.48 s), then at the top of the hop he dunks them, diving down and
+  forward together (1200 down, 420 forward: `ARCH_VAULT_HOLD_HOP`,
+  `ARCH_VAULT_DIVE_*`). Armored through the hold and the dunk. Before this fix
+  the catch went straight into the plunge at 1500 u/s, so it hit the floor in
+  about 0.1 s with no visible grab.
   Grounded enemies are never caught (*pick*: anti-air only).
 - Landing: 2 damage that Guard can't stop (*pick*: a catch beats Guard), then
   a 0.6 s floor stun (`STILETTO_PUNISH_VAULTSLAM`, `ARCH_VAULT_STAGGER`).

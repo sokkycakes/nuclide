@@ -166,6 +166,9 @@ void GoombaStomp_PostMove(entity e, float fallSpeed);
 #define ARCH_VAULT_REACH			48.0f	/* catch box grows this far past his hull */
 #define ARCH_VAULT_DAMAGE			2
 #define ARCH_VAULT_BOUNCE_UP		240.0f	/* ground bounce of the slammed player */
+#define ARCH_VAULT_HOLD_HOP		380.0f	/* the boss's hop on the catch: ~0.48 s hold before the dunk */
+#define ARCH_VAULT_DIVE_DOWN		1200.0f	/* the dunk: down ... */
+#define ARCH_VAULT_DIVE_FORWARD		420.0f	/* ... and forward, carrying them */
 #define ARCH_VAULT_STAGGER			0.6f	/* their stun from the bounce */
 /* Vault follow-up (sokky 2027-01-01): primary near the apex = a short ball
  * spin in the air, then a cleave straight down (like Climhazzard). Shared

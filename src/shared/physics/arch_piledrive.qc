@@ -250,10 +250,11 @@ ArchVault_Probe(ncPlayer arch)
 	for (entity e = world; (e = next.Player(e));) {
 		ncPlayer opp = (ncPlayer)e;
 		if (!ArchVault_Catchable(arch, opp)) continue;
+		/* The boss's grab: seize them, a short hop while he holds them up
+		 * (the beat before the dunk), then the dive at the apex. */
 		ArchSlam_Grab(arch, opp);
-		/* straight into the plunge: no hop at the catch */
-		arch.m_archSlam = ARCH_SLAM_PLUNGE;
-		arch.velocity = [0, 0, -ARCH_SLAM_PLUNGE_SPEED];
+		arch.velocity = [0, 0, ARCH_VAULT_HOLD_HOP];
+		arch.SendFlags |= PLAYER_VELOCITY;
 		/* A held opponent can't fire, guard or use a tool mid-slam. */
 		Grapple_BreakFromHit(opp);
 		HeroActions_WarpknifeClear(opp);
@@ -476,6 +477,12 @@ ArchSlam_PreMove(entity e)
 		pl.m_archSlam = ARCH_SLAM_PLUNGE;
 	}
 
+	if (!ArchSlam_IsBoss(pl)) {
+		/* Vault dunk: dive down and forward with them, Flame Choke style */
+		makevectors([0, pl.v_angle[1], 0]);
+		pl.velocity = v_forward * ARCH_VAULT_DIVE_FORWARD + [0, 0, -ARCH_VAULT_DIVE_DOWN];
+		return;
+	}
 	pl.velocity = [0, 0, -ARCH_SLAM_PLUNGE_SPEED];
 }
 
@@ -576,7 +583,8 @@ ArchVault_Armored(entity e)
 	if (pl.m_archSlam == ARCH_SLAM_VAULT) return (true);
 	/* armored through the cleave's spin and drop, not the recovery */
 	if (pl.m_archSlam == ARCH_SLAM_CLEAVE_SPIN || pl.m_archSlam == ARCH_SLAM_CLEAVE_DROP) return (true);
-	return (pl.m_archSlam == ARCH_SLAM_PLUNGE && !ArchSlam_IsBoss(pl));
+	/* and through the hold and the dunk once he caught someone */
+	return ((pl.m_archSlam == ARCH_SLAM_RISE || pl.m_archSlam == ARCH_SLAM_PLUNGE) && !ArchSlam_IsBoss(pl));
 }
 
 void
