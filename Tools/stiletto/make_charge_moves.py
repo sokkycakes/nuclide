@@ -69,6 +69,14 @@ SWINGS = {
         (0.50, (20.0, -5.0, 2.0), (0.90, -0.35, -0.05), 4, 16, 7),
         (0.68, (12.0, -4.0, 0.0), (0.30, -0.90, -0.20), 0, 6, 3),
         (0.90,) + IDLE]),
+    # Seismic Vault cleave (sokky 2027-01-01): out of the air ball the axe
+    # comes over his head and down in front, head pointing forward and down,
+    # and stays there for the rest of the drop (the graph holds the end).
+    'Arch_CleaveDrop': dict(seconds=0.55, home=lambda t: 0.0, settle=lambda t: 1.0, keys=[
+        (0.00, (6.0, -1.0, 18.0), (0.25, 0.0, 0.97), 0, -6, 0),
+        (0.08, (18.0, -1.0, 10.0), (0.95, 0.0, 0.30), 0, 14, 4),
+        (0.14, (20.0, -1.0, 0.0), (0.60, 0.0, -0.80), 0, 26, 8),
+        (0.55, (20.0, -1.0, -1.0), (0.58, 0.0, -0.81), 0, 27, 8)]),
     # One full turn on the spot with the head at full reach. spin: body yaw.
     'Arch_Spin': dict(seconds=1.10, home=fade(0.88, 1.08), settle=lambda t: 1 - fade(0.82, 1.05)(t),
         spin=[(0.0, 0), (0.10, -14), (0.16, 4), (0.50, 330), (0.62, 358), (0.70, 360)], keys=[

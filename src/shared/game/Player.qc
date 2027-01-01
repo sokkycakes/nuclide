@@ -1754,6 +1754,18 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	animgraph_setparam(skeletonindex, "wall_side", wallSide);
 	animgraph_setparam(skeletonindex, "air_stall", (m_stilettoAirStallTime > 0.0f) ? 1.0f : 0.0f);
 	animgraph_setparam(skeletonindex, "dead", (health <= 0) ? 1.0f : 0.0f);
+	/* Arch carrying someone (Seismic Vault catch through the slam) */
+	animgraph_setparam(skeletonindex, "arch_grab", (m_archSlam == ARCH_SLAM_RISE || m_archSlam == ARCH_SLAM_PLUNGE) ? 1.0f : 0.0f);
+	/* Vault cleave: 1 ball roll start, 2 roll loop, 3 the axe-first drop */
+	if (m_archSlam == ARCH_SLAM_CLEAVE_SPIN && m_agPrevArchSlam != ARCH_SLAM_CLEAVE_SPIN)
+		m_agCleaveSpinAt = time;
+	m_agPrevArchSlam = m_archSlam;
+	float agCleave = 0.0f;
+	if (health > 0 && m_archSlam == ARCH_SLAM_CLEAVE_SPIN)
+		agCleave = (time - m_agCleaveSpinAt < 0.14f) ? 1.0f : 2.0f;
+	else if (health > 0 && m_archSlam == ARCH_SLAM_CLEAVE_DROP)
+		agCleave = 3.0f;
+	animgraph_setparam(skeletonindex, "arch_cleave", agCleave);
 	animgraph_setparam(skeletonindex, "stunned", agStunned ? 1.0f : 0.0f);
 	animgraph_setparam(skeletonindex, "stun_ending", agStunEnding ? 1.0f : 0.0f);
 	/* Vagrant's warpknife cling dash: curled-up ball spin from the right

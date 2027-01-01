@@ -264,6 +264,100 @@ ArchVault_Probe(ncPlayer arch)
 	}
 }
 
+
+#ifdef SERVER
+/* ---- Vault cleave follow-up (server) ---- */
+var float autocvar_ex_cleave_spin = 0.25f;		/* ball spin before the drop */
+var float autocvar_ex_cleave_damage = 2.0f;		/* blade on the way down, and the landing */
+var float autocvar_ex_cleave_reach = 72.0f;		/* blade box ahead of his hull */
+var float autocvar_ex_cleave_landRadius = 110.0f;	/* landing hit around the impact */
+var float autocvar_ex_cleave_recovery = 0.5f;	/* no attacks or guard after landing */
+.float m_archCleaveHitStamp;	/* on the victim: which cleave already hit them */
+
+static void
+ArchCleave_Hit(ncPlayer arch, ncPlayer opp, vector dir, vector at)
+{
+	if (opp.m_archCleaveHitStamp == arch.m_archSlamStart) return;
+	opp.m_archCleaveHitStamp = arch.m_archSlamStart;
+	ncDict hitDecl = spawn(ncDict);
+	hitDecl.AddKey("damage", ftos(autocvar_ex_cleave_damage));
+	/* an ordinary axe hit: Guard and parries stop it */
+	hitDecl.AddKey("weapon", "ex_seismic_cleave");
+	opp.Damage(arch, arch, hitDecl, 1.0, dir, at);
+	remove(hitDecl);
+}
+
+static bool
+ArchCleave_Target(ncPlayer arch, entity e)
+{
+	if (!is.Player(e) || e == arch || !is.Alive(e)) return (false);
+	ncPlayer opp = (ncPlayer)e;
+	if (opp.classname == "spectator" || opp.IsFakeSpectator() || opp.IsRealSpectator()) return (false);
+	if (!opp.IsVulnerable() || !PP_Compatible(arch, opp)) return (false);
+	ncRuleDelegate rules = (ncRuleDelegate)ncRuleDelegate::ActiveInstance();
+	if (rules && rules.IsTeamplay() && opp.team == arch.team) return (false);
+	return (true);
+}
+
+static void
+ArchCleave_Land(ncPlayer arch)
+{
+	vector impact = arch.origin;
+	impact[2] += arch.mins[2];
+	for (entity e = world; (e = next.Player(e));) {
+		if (!ArchCleave_Target(arch, e)) continue;
+		ncPlayer opp = (ncPlayer)e;
+		vector d = opp.origin - impact;
+		if (vlen([d[0], d[1], 0]) > autocvar_ex_cleave_landRadius || fabs(d[2]) > 72) continue;
+		ArchCleave_Hit(arch, opp, normalize([d[0], d[1], 0]), opp.origin);
+	}
+	arch.StartSoundDef("Player.ArchPiledrive", CHAN_AUTO, true);
+	pointparticles(particleeffectnum("ex_moves.vault_slam"), impact, [0, 0, 1], 1);
+	pointparticles(particleeffectnum("ex_moves.vault_shock"), impact + [0, 0, 8], [0, 0, 1], 1);
+	arch.m_archSlam = ARCH_SLAM_NONE;
+	arch.m_timeUntilNextAttack = max(arch.m_timeUntilNextAttack, autocvar_ex_cleave_recovery);
+	arch.m_heroActionNextTime = max(arch.m_heroActionNextTime, time + autocvar_ex_cleave_recovery);
+	arch.m_archCleaveRecoverEnd = time + autocvar_ex_cleave_recovery;
+	arch.SendFlags |= PLAYER_STILETTO | PLAYER_HERO_ACTIONS;
+}
+
+/* Spin, then the drop: the blade box in front of him hits on the way down. */
+void
+ArchCleave_Frame(entity e)
+{
+	ncPlayer arch = (ncPlayer)e;
+	if (!is.Alive(arch) || time - arch.m_archSlamStart > ARCH_SLAM_TIMEOUT) {
+		arch.m_archSlam = ARCH_SLAM_NONE;
+		arch.SendFlags |= PLAYER_STILETTO;
+		return;
+	}
+	if (arch.m_archSlam == ARCH_SLAM_CLEAVE_SPIN) {
+		if (time - arch.m_archSlamStart < autocvar_ex_cleave_spin) return;
+		arch.m_archSlam = ARCH_SLAM_CLEAVE_DROP;
+		arch.velocity = [0, 0, -ARCH_CLEAVE_DROP_SPEED];
+		arch.SendFlags |= PLAYER_STILETTO | PLAYER_VELOCITY;
+		return;
+	}
+	makevectors([0, arch.v_angle[1], 0]);
+	vector fwd = v_forward;
+	vector boxMin = arch.absmin - [16, 16, 0];
+	vector boxMax = arch.absmax + [16, 16, 0];
+	vector ahead = fwd * autocvar_ex_cleave_reach;
+	for (int i = 0; i < 2; i++) {
+		if (ahead[i] > 0) boxMax[i] += ahead[i]; else boxMin[i] += ahead[i];
+	}
+	for (entity o = world; (o = next.Player(o));) {
+		if (!ArchCleave_Target(arch, o)) continue;
+		ncPlayer opp = (ncPlayer)o;
+		if (opp.absmax[0] < boxMin[0] || opp.absmin[0] > boxMax[0]) continue;
+		if (opp.absmax[1] < boxMin[1] || opp.absmin[1] > boxMax[1]) continue;
+		if (opp.absmax[2] < boxMin[2] - 24 || opp.absmin[2] > boxMax[2]) continue;
+		ArchCleave_Hit(arch, opp, [0, 0, -1], opp.WorldSpaceCenter());
+	}
+	if (arch.flags & FL_ONGROUND) ArchCleave_Land(arch);
+}
+#endif
+
 static void
 ArchSlam_Land(ncPlayer boss)
 {
@@ -341,10 +435,28 @@ ArchSlam_PreMove(entity e)
 	 * ends it and he falls normally; a catch (server) starts the plunge. */
 	if (pl.m_archSlam == ARCH_SLAM_VAULT) {
 		input_movevalues = [0, 0, 0];
-		input_buttons &= ~(INPUT_JUMP | INPUT_CROUCH);
 		pl.m_stilettoAirStallTime = 0.0f;
 		pl.m_stilettoDashAddVel = g_vec_null;
-		if (pl.velocity[2] <= 0.0f) pl.m_archSlam = ARCH_SLAM_NONE;
+		/* Primary near the top: the cleave follow-up. */
+		if ((input_buttons & INPUT_PRIMARY) && pl.velocity[2] <= ARCH_CLEAVE_WINDOW_SPEED) {
+			pl.m_archSlam = ARCH_SLAM_CLEAVE_SPIN;
+			pl.m_archSlamStart = time;
+			pl.velocity = [0, 0, 0];
+		} else if (pl.velocity[2] <= 0.0f) {
+			pl.m_archSlam = ARCH_SLAM_NONE;
+		}
+		input_buttons &= ~(INPUT_JUMP | INPUT_CROUCH | INPUT_PRIMARY | INPUT_SECONDARY);
+		return;
+	}
+
+	/* Cleave: hang in the ball spin (the server ends it), then drop. */
+	if (pl.m_archSlam == ARCH_SLAM_CLEAVE_SPIN || pl.m_archSlam == ARCH_SLAM_CLEAVE_DROP) {
+		input_movevalues = [0, 0, 0];
+		input_buttons &= ~(INPUT_JUMP | INPUT_CROUCH | INPUT_PRIMARY | INPUT_SECONDARY);
+		pl.m_stilettoAirStallTime = 0.0f;
+		pl.m_stilettoDashAddVel = g_vec_null;
+		pl.velocity = (pl.m_archSlam == ARCH_SLAM_CLEAVE_SPIN)
+		    ? [0, 0, 0] : [0, 0, -ARCH_CLEAVE_DROP_SPEED];
 		return;
 	}
 
@@ -384,6 +496,11 @@ ArchSlam_PostMove(entity e)
 	if (pl.m_archSlam == ARCH_SLAM_VAULT) {
 		if (!is.Alive(pl)) ArchSlam_Release(pl);
 		else ArchVault_Probe(pl);
+		return;
+	}
+
+	if (pl.m_archSlam == ARCH_SLAM_CLEAVE_SPIN || pl.m_archSlam == ARCH_SLAM_CLEAVE_DROP) {
+		ArchCleave_Frame(pl);
 		return;
 	}
 
@@ -457,6 +574,8 @@ ArchVault_Armored(entity e)
 {
 	ncPlayer pl = (ncPlayer)e;
 	if (pl.m_archSlam == ARCH_SLAM_VAULT) return (true);
+	/* armored through the cleave's spin and drop, not the recovery */
+	if (pl.m_archSlam == ARCH_SLAM_CLEAVE_SPIN || pl.m_archSlam == ARCH_SLAM_CLEAVE_DROP) return (true);
 	return (pl.m_archSlam == ARCH_SLAM_PLUNGE && !ArchSlam_IsBoss(pl));
 }
 

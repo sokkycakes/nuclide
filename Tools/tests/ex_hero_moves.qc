@@ -154,6 +154,84 @@ void EXVault(void) {
     arch.Destroy(); foe.Destroy();
 }
 
+/* Vault follow-up: primary near the apex = ball spin, then a cleave down. */
+void EXCleave(void) {
+    vector at = EXLane();
+    ncPlayer arch = EXPlayer("hero_archstiletto", at, 0);
+    ncPlayer below = EXPlayer("hero_juliet", at + [60, 0, -200], 180);
+    ncPlayer side = EXPlayer("hero_vagrant", at + [0, 90, -200], 180);
+    arch.team = 1; below.team = 2; side.team = 2;
+    arch.health = arch.max_health = 6;
+    below.health = below.max_health = side.health = side.max_health = 6;
+    float start = time;
+    HeroActions_RequestSlot(arch, 0, "groove");
+    EXE(arch.m_archSlam == ARCH_SLAM_VAULT, "vault up");
+    /* too early: still rising fast, primary does nothing */
+    input_buttons = INPUT_PRIMARY; input_movevalues = [0, 0, 0];
+    ArchSlam_PreMove(arch);
+    EXE(arch.m_archSlam == ARCH_SLAM_VAULT, "primary on the way up does nothing");
+    EXE(!(input_buttons & INPUT_PRIMARY), "and doesn't fire the gun");
+    /* near the top */
+    arch.velocity = [0, 0, 200];
+    input_buttons = INPUT_PRIMARY;
+    ArchSlam_PreMove(arch);
+    EXE(arch.m_archSlam == ARCH_SLAM_CLEAVE_SPIN, "primary near the apex starts the spin");
+    EXE(vlen(arch.velocity) < 1, "hangs in the air for the spin");
+    EXE(ArchVault_Armored(arch), "armored in the spin");
+    EXE(HeroActions_InMovementAbility(arch), "no guard in the spin");
+    input_buttons = 0;
+    ArchSlam_PostMove(arch);
+    EXE(arch.m_archSlam == ARCH_SLAM_CLEAVE_SPIN, "spin lasts ex_cleave_spin");
+    time = arch.m_archSlamStart + autocvar_ex_cleave_spin + 0.01;
+    ArchSlam_PostMove(arch);
+    EXE(arch.m_archSlam == ARCH_SLAM_CLEAVE_DROP && arch.velocity[2] < -1000, "then drops fast");
+    EXE(ArchVault_Armored(arch), "armored in the drop");
+    ncDict hit = spawn(ncDict);
+    hit.AddKey("damage", "1");
+    arch.Damage(below, below, hit, 1.0, [1, 0, 0], arch.origin);
+    EXE(arch.health == 6, "a hit during the drop is absorbed");
+    remove(hit);
+    /* the blade passes the enemy in front, below him */
+    setorigin(arch, at + [0, 0, -170]);
+    ArchSlam_PostMove(arch);
+    EXE(below.health == 4, "blade hits the enemy in front on the way down");
+    ArchSlam_PostMove(arch);
+    EXE(below.health == 4, "once per cleave");
+    /* lands: shock around the impact */
+    setorigin(arch, at + [0, 0, -200]);
+    arch.flags |= FL_ONGROUND;
+    ArchSlam_PostMove(arch);
+    EXE(arch.m_archSlam == ARCH_SLAM_NONE, "landing ends it");
+    EXE(side.health == 4, "landing shock hits enemies next to him");
+    EXE(below.health == 4, "no second hit from the shock");
+    EXE(!ArchVault_Armored(arch), "no armor in the recovery");
+    EXE(arch.m_timeUntilNextAttack >= autocvar_ex_cleave_recovery - 0.01, "can't attack during the recovery");
+    EXE(HeroActions_GuardLocked(arch), "can't guard during the recovery");
+    time = start + 10;
+    EXE(!HeroActions_GuardLocked(arch), "recovery ends");
+    time = start;
+    /* Guard stops the cleave */
+    arch.m_ex = arch.m_exMax; arch.m_heroActionNextTime = 0; arch.m_timeUntilNextAttack = 0;
+    arch.m_archCleaveRecoverEnd = 0;
+    setorigin(arch, at);
+    arch.flags &= ~FL_ONGROUND;
+    HeroActions_RequestSlot(arch, 0, "groove");
+    arch.velocity = [0, 0, 100];
+    input_buttons = INPUT_PRIMARY;
+    ArchSlam_PreMove(arch);
+    input_buttons = 0;
+    arch.m_archSlam = ARCH_SLAM_CLEAVE_DROP;
+    side.health = 6;
+    side.m_heroGuardHeld = true; side.m_heroGuardExpire = time + 5; side.m_heroGuardState = HERO_GUARD_HELD;
+    side.m_heroGuardParryEnd = 0; side.m_heroGuardHP = side.m_heroGuardHPMax = 3; side.m_heroGrooveType = HERO_GROOVE_EX;
+    EXE(HeroActions_IsGuardActive(side), "side guards");
+    setorigin(arch, at + [0, 0, -200]);
+    arch.flags |= FL_ONGROUND;
+    ArchSlam_PostMove(arch);
+    EXE(side.health == 6, "Guard blocks the cleave");
+    arch.Destroy(); below.Destroy(); side.Destroy();
+}
+
 void EXNova(void) {
     vector at = EXLane();
     ncPlayer jul = EXPlayer("hero_juliet", at, 0);
@@ -209,6 +287,7 @@ void EXRun(void) {
     EXMagnum();
     EXTether();
     EXVault();
+    EXCleave();
     EXNova();
     EXDefault();
     if (exFails == 0) print(sprintf("EX_HERO_MOVES_PASS: %i assertions\n", exChecks));

@@ -167,8 +167,18 @@ void GoombaStomp_PostMove(entity e, float fallSpeed);
 #define ARCH_VAULT_DAMAGE			2
 #define ARCH_VAULT_BOUNCE_UP		240.0f	/* ground bounce of the slammed player */
 #define ARCH_VAULT_STAGGER			0.6f	/* their stun from the bounce */
+/* Vault follow-up (sokky 2027-01-01): primary near the apex = a short ball
+ * spin in the air, then a cleave straight down (like Climhazzard). Shared
+ * for prediction; damage and timing cvars ex_cleave_* are server-side. */
+#define ARCH_SLAM_CLEAVE_SPIN		4
+#define ARCH_SLAM_CLEAVE_DROP		5
+#define ARCH_CLEAVE_WINDOW_SPEED	320.0f	/* press accepted once his rise is below this */
+#define ARCH_CLEAVE_DROP_SPEED		1300.0f	/* forced fall of the cleave */
 bool ArchVault_Start(entity pl);
 bool ArchVault_Armored(entity pl);
+#ifdef SERVER
+void ArchCleave_Frame(entity e);
+#endif
 void ArchSlam_Init(void);
 void ArchSlam_OnTouch(entity mover, entity hitEnt);
 void ArchSlam_PreMove(entity pl);

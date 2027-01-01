@@ -58,6 +58,30 @@ or a define (shared movement, so the client predicts it).
   a 0.6 s floor stun (`STILETTO_PUNISH_VAULTSLAM`, `ARCH_VAULT_STAGGER`).
   *Pick:* the "ground bounce" is the stun pose; there's no extra pop upward.
 - No catch: the vault ends at the apex and he falls normally, punishable.
+- Look (sokky 2027-01-01): from the catch until the landing he plays the arena
+  boss's carry pose (`weapon_02_004`, what the boss shows in its piledrive;
+  animgraph param `arch_grab`).
+
+### Cleave follow-up (sokky 2027-01-01)
+
+- Primary while the vault is still rising but slower than 320 u/s (the last
+  ~0.1 s before the apex, `ARCH_CLEAVE_WINDOW_SPEED`). Earlier presses do
+  nothing and don't fire. *Pick:* only when nobody was caught (a catch turns
+  the vault into the slam first).
+- Ball spin: he hangs in the air for 0.25 s (`ex_cleave_spin`) in Clazy's
+  front-air roll (`Jmp_FrontAir_Roll_Start` then `_Loop`, hands stay on the
+  axe), then drops straight down at 1300 u/s (`ARCH_CLEAVE_DROP_SPEED`) with
+  the axe brought over his head and down in front (`Arch_CleaveDrop`, made in
+  `make_charge_moves.py`; param `arch_cleave` 1 roll start, 2 roll, 3 drop).
+- Hits: on the way down, a box from his hull out to 72 u in front
+  (`ex_cleave_reach`) hits every enemy it passes; on landing, a 110 u shock
+  around him (`ex_cleave_landRadius`). 2 damage (`ex_cleave_damage`), once per
+  enemy per cleave.
+- Guard stops it (*pick*): it's an ordinary axe hit, so Guard and parries
+  work, unlike the catch.
+- Armor: yes through the spin and the drop, same as the vault.
+- Recovery: 0.5 s after landing with no attacks, EX actions or Guard
+  (`ex_cleave_recovery`). Safety: it ends after 2.5 s if he never lands.
 
 ## Juliet: EX Psycho Nova (`psycho_nova`)
 

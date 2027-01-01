@@ -27,6 +27,16 @@ animgraph
 	clip c_crouch_idle  Idle_Wait_C       loop
 	clip c_crouch_ref   Land_Base_Wait    time 0.07
 	clip c_ref_land     Land_Base_Wait    time 0
+	// Seismic Vault catch and slam: the pose the arena boss (no graph, so his
+	// run clip) shows while he carries someone down in the piledrive (sokky
+	// 2027-01-01: "same/similar animation for the boss version").
+	clip c_arch_grab    weapon_02_004     loop
+	// Vault cleave (sokky 2027-01-01): Clazy's front-air ball roll for the
+	// short spin at the top, then the axe-first drop: over his head and down
+	// in front, head pointing down (Arch_CleaveDrop, make_charge_moves.py).
+	clip c_cleave_ball  Jmp_FrontAir_Roll_Start oneshot rate 2.4
+	clip c_cleave_roll  Jmp_FrontAir_Roll_Loop  loop rate 1.8
+	clip c_cleave_drop  Arch_CleaveDrop         oneshot
 
 	// --- 8-way Walk clips ---
 	clip w_f            Mvm_Walk_Front     loop
@@ -198,11 +208,27 @@ animgraph
 		state death       c_death          fade 0.12
 		state stun_begin  c_stun_begin     fade 0.08
 		state stun_loop   c_stun_loop      fade 0.12
+		state arch_grab   c_arch_grab      fade 0.08
+		state cleave_ball c_cleave_ball    fade 0.05
+		state cleave_roll c_cleave_roll    fade 0.05
+		state cleave_drop c_cleave_drop    fade 0.06
 		state stun_end    c_stun_end       fade 0.15
 
 		// Death & respawn
 		transition *           death       dead > 0.5 fade 0.12
 		transition death       idle        dead < 0.5 fade 0.10
+
+		// Seismic Vault hold (Player.qc sets arch_grab from m_archSlam)
+		// Vault cleave (Player.qc arch_cleave: 1 roll start, 2 roll, 3 drop)
+		transition *           cleave_ball arch_cleave > 0.5 && arch_cleave < 1.5 && dead < 0.5 fade 0.05
+		transition *           cleave_roll arch_cleave > 1.5 && arch_cleave < 2.5 && dead < 0.5 fade 0.05
+		transition *           cleave_drop arch_cleave > 2.5 && dead < 0.5 fade 0.06
+		transition cleave_drop idle        arch_cleave < 0.5 fade 0.10
+		transition cleave_roll air_down    arch_cleave < 0.5 fade 0.12
+		transition cleave_ball air_down    arch_cleave < 0.5 fade 0.12
+		transition *           arch_grab   arch_grab > 0.5 && dead < 0.5 fade 0.08
+		transition arch_grab   air_down    arch_grab < 0.5 && onground < 0.5 fade 0.12
+		transition arch_grab   idle        arch_grab < 0.5 fade 0.14
 
 		// Guard Break stun: Stun_End plays in the last second of the lock
 		transition *           stun_begin  trigger stun && dead < 0.5 fade 0.08
