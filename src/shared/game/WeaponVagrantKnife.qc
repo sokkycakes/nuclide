@@ -57,6 +57,8 @@ void ncWeaponVagrantKnife::PrimaryAttack(void)
 	if (m_bCanCut && time < m_flDeflectCooldownEnd) { Idle(); return; }
 	ncPlayer o = (ncPlayer)GetOwner(); if (!o) return;
 	if (!HeroActions_CanAttack(o)) return;
+	/* one knife: melee or the warpknife holds it (shared cooldown) */
+	if (HeroActions_VagrantKnifeBusy(o)) { Idle(); return; }
 	if (m_fiAmmoRequired) {
 		if (m_weaponClipSize) { if (m_weaponClip <= 0i) m_weaponClip = m_weaponClipSize; m_weaponClip -= m_fiAmmoPerShot; }
 		else if (!o.UseAmmo(m_fiAmmoType, m_fiAmmoPerShot)) { EmptySound(); return; }
@@ -81,6 +83,7 @@ void ncWeaponVagrantKnife::PrimaryAttack(void)
 	m_flReloadEnd = time + 2.0;
 	o.hudReloadEnd = m_flReloadEnd;
 	o.hudReloadWeapon = this;
+	HeroActions_VagrantKnifeSpend(o);
 }
 
 void ncWeaponVagrantKnife::SecondaryAttack(void)
@@ -188,8 +191,20 @@ void ncWeaponVagrantMelee::ncWeaponVagrantMelee(void) {}
 #ifdef SERVER
 void ncWeaponVagrantMelee::PrimaryAttack(void)
 {
+	ncPlayer owner = (ncPlayer)GetOwner();
+	bool wasReady;
+
 	m_backstabConnected = false;
+	/* one knife: a throw or the warpknife holds it (shared cooldown) */
+	if (owner && HeroActions_VagrantKnifeBusy(owner)) {
+		return;
+	}
+	wasReady = (owner && owner.m_timeUntilNextAttack <= 0.0f);
 	super::PrimaryAttack();
+	/* the base sets the attack lock only when the swing starts */
+	if (wasReady && owner.m_timeUntilNextAttack > 0.0f) {
+		HeroActions_VagrantKnifeSpend(owner);
+	}
 	/* The base chooses its slash after the immediate hit trace. Replace it
 	 * only for a damaging backstab; parries and failed swings keep the slash. */
 	if (m_backstabConnected && m_viewModel) {

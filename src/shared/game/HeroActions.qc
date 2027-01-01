@@ -176,6 +176,9 @@ HeroActions_WarpknifeFire(entity player)
 	if (time < pl.m_heroWarpNextTime || time < pl.m_heroWarpReloadEnd) {
 		return;
 	}
+	if (HeroActions_VagrantKnifeBusy(pl)) {
+		return;
+	}
 
 	wp = ncProjectile_SpawnDef("projectile_vagrant_warpknife", pl);
 	if (wp) {
@@ -186,6 +189,7 @@ HeroActions_WarpknifeFire(entity player)
 	}
 	pl.m_heroWarpReloadEnd = time + 2.0;
 	pl.m_heroWarpNextTime = time + 0.5;
+	HeroActions_VagrantKnifeSpend(pl);
 }
 
 void
@@ -697,6 +701,52 @@ HeroActions_EnsureMeleeWeapon(entity player)
 #endif
 }
 
+/* Vagrant has one knife (sokky 2027-01-01): the primary throw, the
+ * warpknife throw and the melee share one cooldown, so using one blocks the
+ * other two. m_heroMeleeCooldown carries it because it is networked and
+ * already gates the melee on the client too. Warping to a warpknife that is
+ * out, and the wall cling kick and dash, are not knife uses. */
+bool
+HeroActions_VagrantKnifeBusy(entity player)
+{
+	ncPlayer pl = (ncPlayer)player;
+
+	if (!pl || pl.GetDefString("hero_tool") != "warpknife") {
+		return (false);
+	}
+	if (pl.m_heroMeleeCooldown > 0.0f) {
+		return (true);
+	}
+#ifdef SERVER
+	if (autocvar_vagrant_oneKnifeOut && pl.m_heroWarpKnife && !wasfreed(pl.m_heroWarpKnife)
+	    && !((ncProjectile)pl.m_heroWarpKnife).removed) {
+		return (true);
+	}
+#endif
+	return (false);
+}
+
+void
+HeroActions_VagrantKnifeSpend(entity player)
+{
+	ncPlayer pl = (ncPlayer)player;
+	float cd;
+
+	if (!pl || pl.GetDefString("hero_tool") != "warpknife") {
+		return;
+	}
+	cd = max(0.0f, autocvar_vagrant_knifeCooldown);
+	pl.m_heroMeleeCooldown = max(pl.m_heroMeleeCooldown, cd);
+#ifdef SERVER
+	pl.m_heroWarpReloadEnd = max(pl.m_heroWarpReloadEnd, time + cd);
+	/* the knife HUD shows the same wait after any of the three */
+	if (pl.m_activeWeapon) {
+		pl.hudReloadEnd = max(pl.hudReloadEnd, time + cd);
+		pl.hudReloadWeapon = pl.m_activeWeapon;
+	}
+#endif
+}
+
 void
 HeroActions_MeleePress(entity player)
 {
@@ -720,6 +770,9 @@ HeroActions_MeleePress(entity player)
 	}
 
 	if (pl.m_archMove || pl.m_heroMeleeCooldown > 0.0f || pl.m_meleeClashLock > 0.0f) {
+		return;
+	}
+	if (HeroActions_VagrantKnifeBusy(pl)) {
 		return;
 	}
 

@@ -1204,12 +1204,19 @@ ncBot::StilettoRunAI(void)
 						input_buttons |= INPUT_HERO_TOOL;
 						m_stbNextTool = time + 1.0f;
 						STBLog("warpknife: teleport");
+					} else if (autocvar_vagrant_oneKnifeOut && knife.movetype == MOVETYPE_NONE
+						&& time - pl.m_heroWarpThrowTime > 2.5f) {
+						/* a missed warpknife holds his only knife: warp to it
+						   to get the throw and the melee back */
+						input_buttons |= INPUT_HERO_TOOL;
+						m_stbNextTool = time + 1.0f;
+						STBLog("warpknife: recall (missed, %d from them)", knifeToTarget);
 					} else {
 						m_stbNextTool = time + 0.3f;
 					}
 				}
 			} else if (dist > 220.0f && dist < 800.0f && facing > 0.95f && time >= pl.m_heroWarpNextTime
-				&& StilettoBot_ActReady(this, STB_ACT_WARP)) {
+				&& !HeroActions_VagrantKnifeBusy(pl) && StilettoBot_ActReady(this, STB_ACT_WARP)) {
 				input_buttons |= INPUT_HERO_TOOL;
 				m_stbNextTool = time + 0.6f;
 				StilettoBot_ActUsed(this, STB_ACT_WARP);
@@ -1344,7 +1351,8 @@ ncBot::StilettoRunAI(void)
 
 		/* melee when inside reach and roughly facing them */
 		if (meleeReach > 0.0f && dist <= meleeReach && atkFacing > 0.6f && time >= m_stbNextMelee
-			&& (kit != STB_HERO_VAGRANT || StilettoBot_ActReady(this, STB_ACT_MELEE))) {
+			&& (kit != STB_HERO_VAGRANT || (!HeroActions_VagrantKnifeBusy(pl)
+				&& StilettoBot_ActReady(this, STB_ACT_MELEE)))) {
 			input_buttons |= INPUT_MELEE;
 			m_stbNextMelee = time + 0.55f;
 			if (kit == STB_HERO_VAGRANT) {
@@ -1379,7 +1387,8 @@ ncBot::StilettoRunAI(void)
 			}
 		} else if (dist >= autocvar_bot_stiletto_rangedMin && dist <= autocvar_bot_stiletto_rangedMax
 			&& atkFacing > 0.94f && time >= m_stbNextRanged && !autocvar_bot_dont_shoot
-			&& (kit != STB_HERO_VAGRANT || StilettoBot_ActReady(this, STB_ACT_THROW))) {
+			&& (kit != STB_HERO_VAGRANT || (!HeroActions_VagrantKnifeBusy(pl)
+				&& StilettoBot_ActReady(this, STB_ACT_THROW)))) {
 			/* thrown / fired primary at mid range */
 			input_buttons |= INPUT_PRIMARY;
 			if (kit == STB_HERO_VAGRANT) {
