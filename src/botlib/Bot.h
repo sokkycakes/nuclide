@@ -166,6 +166,17 @@ private:
 	float m_stbJulietWant;
 	float m_stbChargeStart;
 	float m_stbNextReload;
+	/* Vagrant fairness (2027-01-01) */
+	float m_stbActGapUntil;		/* no new kind of attack before this */
+	int m_stbLastActKind;		/* STB_ACT_* of the last offensive press */
+	float m_stbFollowAt;		/* no attack before this after a lockout ends */
+	float m_stbWasLocked;		/* warp transit/recovery seen last frame */
+	entity m_stbPhaseKnife;		/* attached warpknife the phase roll is for */
+	float m_stbPhaseAt;			/* earliest phase charge for that knife */
+	float m_stbPhaseGo;			/* 1 = roll said take it, 0 = wait and re-roll */
+	vector m_stbLeadVel;		/* sampled target velocity for the aim lead */
+	float m_stbLeadTime;		/* next lead sample */
+	entity m_stbLeadEnt;
 #endif
 };
 

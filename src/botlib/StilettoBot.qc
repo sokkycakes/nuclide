@@ -36,6 +36,21 @@
  *   bot_stiletto_guardReaction -1  seconds before the bot can react to a new
  *                                  projectile, +-30% per threat
  *                                  (-1 = by bot_skill: 0.32 / 0.22 / 0.15)
+ *   bot_stiletto_followDelay   -1  Vagrant: seconds (+-40%) before acting on a
+ *                                  new opening: a warpknife stuck in the
+ *                                  target, or the end of a warp lockout
+ *                                  (-1 = by bot_skill: 0.55 / 0.4 / 0.25)
+ *   bot_stiletto_phaseChance   -1  Vagrant: chance to take a phase charge when
+ *                                  it gets the opening; otherwise it waits
+ *                                  1.2 to 2.5 s and rolls again
+ *                                  (-1 = by bot_skill: 0.4 / 0.65 / 0.85)
+ *   bot_stiletto_actionGap     -1  Vagrant: seconds (+-30%) between two
+ *                                  different attacks (throw, warpknife, melee)
+ *                                  (-1 = by bot_skill: 0.7 / 0.45 / 0.27)
+ *   bot_stiletto_aimTrack      -1  Vagrant: how often the throw lead re-reads
+ *                                  the target's velocity, +-20%, with +-20%
+ *                                  error per read (-1 = by bot_skill:
+ *                                  0.5 / 0.35 / 0.2)
  *   bot_stiletto_stomp      1   goomba stomp attempts
  *   bot_stiletto_debug      0   console trace
  *   bot_skill               1-3 reaction time, aim error, parry timing
@@ -53,6 +68,10 @@ var float autocvar_bot_stiletto_guardChance = -1.0f;
 var float autocvar_bot_stiletto_parryChance = -1.0f;
 var float autocvar_bot_stiletto_guardReaction = -1.0f;
 var bool autocvar_bot_stiletto_stomp = true;
+var float autocvar_bot_stiletto_followDelay = -1.0f;
+var float autocvar_bot_stiletto_phaseChance = -1.0f;
+var float autocvar_bot_stiletto_actionGap = -1.0f;
+var float autocvar_bot_stiletto_aimTrack = -1.0f;
 var bool autocvar_bot_stiletto_debug = false;
 
 #define STB_WISHSPEED		400.0f
@@ -180,6 +199,80 @@ StilettoBot_GuardReaction(void)
 	default:
 		return (0.22f);
 	}
+}
+
+/* Vagrant fairness (sokky 2027-01-01: the Vagrant bot felt too hard).
+   Measured: it obeyed every cooldown, but it took each opening on the first
+   legal frame (phase charge 0.2 to 0.4 s after the warpknife stuck, the next
+   hit on the frame the lockout ended), threw knife and warpknife on the same
+   frame, led throws with the target's exact velocity, and bot_skill changed
+   none of that. These give it a human-ish delay, a chance to pass on the
+   phase, one attack per decision and a lagging read of the target's motion.
+   Report: https://claude.ai/artifact/Nw49Vri6tdEu7YrkGDhHHT */
+#define STB_ACT_NONE	0
+#define STB_ACT_THROW	1
+#define STB_ACT_WARP	2
+#define STB_ACT_MELEE	3
+
+static float
+StilettoBot_BySkill(float overrideValue, float s1, float s2, float s3)
+{
+	if (overrideValue >= 0.0f) {
+		return (overrideValue);
+	}
+	switch (cvar("bot_skill")) {
+	case 1:
+		return (s1);
+	case 3:
+		return (s3);
+	default:
+		return (s2);
+	}
+}
+
+static float
+StilettoBot_FollowDelay(void)
+{
+	return (StilettoBot_BySkill(autocvar_bot_stiletto_followDelay, 0.55f, 0.4f, 0.25f) * random(0.6f, 1.4f));
+}
+
+static float
+StilettoBot_PhaseChance(void)
+{
+	return (bound(0.0f, StilettoBot_BySkill(autocvar_bot_stiletto_phaseChance, 0.4f, 0.65f, 0.85f), 1.0f));
+}
+
+static float
+StilettoBot_ActionGap(void)
+{
+	return (StilettoBot_BySkill(autocvar_bot_stiletto_actionGap, 0.7f, 0.45f, 0.27f) * random(0.7f, 1.3f));
+}
+
+static float
+StilettoBot_AimTrack(void)
+{
+	return (StilettoBot_BySkill(autocvar_bot_stiletto_aimTrack, 0.5f, 0.35f, 0.2f) * random(0.8f, 1.2f));
+}
+
+/* may a Vagrant bot start an attack of this kind now? */
+static bool
+StilettoBot_ActReady(ncBot me, int kind)
+{
+	if (time < me.m_stbFollowAt) {
+		return (false);
+	}
+	if (me.m_stbLastActKind != STB_ACT_NONE && me.m_stbLastActKind != kind
+		&& time < me.m_stbActGapUntil) {
+		return (false);
+	}
+	return (true);
+}
+
+static void
+StilettoBot_ActUsed(ncBot me, int kind)
+{
+	me.m_stbLastActKind = kind;
+	me.m_stbActGapUntil = time + StilettoBot_ActionGap();
 }
 
 /* Roll the plan for a newly seen threat. The predicted impact is to the
@@ -604,6 +697,11 @@ ncBot::StilettoRunAI(void)
 		m_stbPlanImpact = 0.0f;
 		m_stbToolHoldUntil = 0.0f;
 		m_stbJulietState = 0;
+		m_stbFollowAt = 0.0f;
+		m_stbWasLocked = 0.0f;
+		m_stbLastActKind = STB_ACT_NONE;
+		m_stbPhaseKnife = __NULL__;
+		m_stbLeadEnt = __NULL__;
 		if (m_stbGuardActive) {
 			HeroActions_SetGuardHeld(pl, false);
 			m_stbGuardActive = 0.0f;
@@ -649,6 +747,18 @@ ncBot::StilettoRunAI(void)
 	}
 	tool = m_stbToolKind;
 	meleeReach = StilettoBot_MeleeReach(kit);
+
+	/* Vagrant: the end of a warp transit or its recovery is an opening; a
+	   person needs a moment to see it before acting on it */
+	if (kit == STB_HERO_VAGRANT) {
+		float warpLocked = (pl.m_heroWarpTime > 0.0f || pl.m_heroWarpRecovery > 0.0f) ? 1.0f : 0.0f;
+
+		if (m_stbWasLocked && !warpLocked) {
+			m_stbFollowAt = time + StilettoBot_FollowDelay();
+			STBLog("warp lockout over, next attack in %.2fs", m_stbFollowAt - time);
+		}
+		m_stbWasLocked = warpLocked;
+	}
 
 	/* ncPlayer::Pain does not chain to ncBot::Pain, so detect hits by health */
 	if (health < m_stbLastHealth) {
@@ -986,7 +1096,20 @@ ncBot::StilettoRunAI(void)
 			if (flight > 1.2f) {
 				flight = 1.2f;
 			}
-			aimPos += target.velocity * flight * 0.85f;
+			if (kit == STB_HERO_VAGRANT) {
+				/* read their motion now and then, with error, like a
+				   person would, instead of every frame */
+				if (m_stbLeadEnt != target || time >= m_stbLeadTime) {
+					m_stbLeadEnt = target;
+					m_stbLeadVel = [target.velocity[0] * random(0.8f, 1.2f),
+						target.velocity[1] * random(0.8f, 1.2f),
+						target.velocity[2] * random(0.8f, 1.2f)];
+					m_stbLeadTime = time + StilettoBot_AimTrack();
+				}
+				aimPos += m_stbLeadVel * flight * 0.85f;
+			} else {
+				aimPos += target.velocity * flight * 0.85f;
+			}
 			if (kit == STB_HERO_VAGRANT) {
 				aimPos[2] += 0.5f * STB_KNIFE_GRAVITY * flight * flight;
 			}
@@ -1055,10 +1178,27 @@ ncBot::StilettoRunAI(void)
 
 				if (time >= pl.m_heroWarpNextTime && pl.m_heroWarpTime <= 0.0f) {
 					if (knife.m_warpAttachedPlayer) {
-						/* stuck in them: phase in behind and stab */
-						input_buttons |= INPUT_HERO_TOOL;
-						m_stbNextTool = time + 1.0f;
-						STBLog("warpknife: phase charge");
+						/* stuck in them: phase in behind and stab, after a
+						   reaction delay and only some of the time */
+						if (m_stbPhaseKnife != knife) {
+							m_stbPhaseKnife = knife;
+							m_stbPhaseAt = time + StilettoBot_FollowDelay();
+							m_stbPhaseGo = (random() < StilettoBot_PhaseChance()) ? 1.0f : 0.0f;
+							STBLog("warpknife: stuck in them, phase %s in %.2fs",
+								m_stbPhaseGo ? "planned" : "passed", m_stbPhaseAt - time);
+						}
+						if (time >= m_stbPhaseAt) {
+							if (!m_stbPhaseGo) {
+								/* passed on it: look again a bit later */
+								m_stbPhaseAt = time + random(1.2f, 2.5f);
+								m_stbPhaseGo = (random() < StilettoBot_PhaseChance()) ? 1.0f : 0.0f;
+							} else if (StilettoBot_ActReady(this, STB_ACT_WARP)) {
+								input_buttons |= INPUT_HERO_TOOL;
+								m_stbNextTool = time + 1.0f;
+								StilettoBot_ActUsed(this, STB_ACT_WARP);
+								STBLog("warpknife: phase charge");
+							}
+						}
 					} else if (knifeToTarget < 320.0f && dist > 360.0f) {
 						/* stuck in the world near them: teleport over */
 						input_buttons |= INPUT_HERO_TOOL;
@@ -1068,9 +1208,11 @@ ncBot::StilettoRunAI(void)
 						m_stbNextTool = time + 0.3f;
 					}
 				}
-			} else if (dist > 220.0f && dist < 800.0f && facing > 0.95f && time >= pl.m_heroWarpNextTime) {
+			} else if (dist > 220.0f && dist < 800.0f && facing > 0.95f && time >= pl.m_heroWarpNextTime
+				&& StilettoBot_ActReady(this, STB_ACT_WARP)) {
 				input_buttons |= INPUT_HERO_TOOL;
 				m_stbNextTool = time + 0.6f;
+				StilettoBot_ActUsed(this, STB_ACT_WARP);
 				STBLog("warpknife: throw at %d", dist);
 			}
 			break;
@@ -1201,9 +1343,13 @@ ncBot::StilettoRunAI(void)
 		float atkFacing = normalize(toTarget) * anglesToForward(v_angle);
 
 		/* melee when inside reach and roughly facing them */
-		if (meleeReach > 0.0f && dist <= meleeReach && atkFacing > 0.6f && time >= m_stbNextMelee) {
+		if (meleeReach > 0.0f && dist <= meleeReach && atkFacing > 0.6f && time >= m_stbNextMelee
+			&& (kit != STB_HERO_VAGRANT || StilettoBot_ActReady(this, STB_ACT_MELEE))) {
 			input_buttons |= INPUT_MELEE;
 			m_stbNextMelee = time + 0.55f;
+			if (kit == STB_HERO_VAGRANT) {
+				StilettoBot_ActUsed(this, STB_ACT_MELEE);
+			}
 			STBLog("melee at %d", dist);
 		}
 
@@ -1232,9 +1378,13 @@ ncBot::StilettoRunAI(void)
 				STBLog("axe at %d", dist);
 			}
 		} else if (dist >= autocvar_bot_stiletto_rangedMin && dist <= autocvar_bot_stiletto_rangedMax
-			&& atkFacing > 0.94f && time >= m_stbNextRanged && !autocvar_bot_dont_shoot) {
+			&& atkFacing > 0.94f && time >= m_stbNextRanged && !autocvar_bot_dont_shoot
+			&& (kit != STB_HERO_VAGRANT || StilettoBot_ActReady(this, STB_ACT_THROW))) {
 			/* thrown / fired primary at mid range */
 			input_buttons |= INPUT_PRIMARY;
+			if (kit == STB_HERO_VAGRANT) {
+				StilettoBot_ActUsed(this, STB_ACT_THROW);
+			}
 			if (kit == STB_HERO_COLLIER) {
 				m_stbNextRanged = time + 0.5f + (3 - bound(1, cvar("bot_skill"), 3)) * 0.2f;
 			} else {
