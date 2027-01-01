@@ -20,8 +20,9 @@ var float autocvar_cg_grooveLabelSelf = 1;
 /* The callout uses the Groove gauge / Doom number lettering (sokky,
  * 2027-01-01): Helvetica Neue 97 Black Condensed Oblique, the face of the
  * HUD's EX count and of the Doom number, black with a white outline like Doom.
- * GrooveNumber.otf is that face cut down to digits, so the callout loads the
- * whole font as FONT_GROOVETEXT. */
+ * GrooveNumber.otf is that face cut down to digits, so the callout loads
+ * GrooveText.otf, the whole face with the slant baked in (drawstring ignores
+ * the font matrix that slants the HUD copy), as FONT_GROOVETEXT. */
 #define HERO_GROOVE_LABEL_SIZE		30	/* cell height in a 1080 line view */
 #define HERO_GROOVE_LABEL_MIN_SIZE	20
 #define HERO_GROOVE_LABEL_FILL		[0, 0, 0]
