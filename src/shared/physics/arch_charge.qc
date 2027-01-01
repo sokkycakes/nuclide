@@ -993,6 +993,11 @@ ArchGrab_Escape(ncPlayer arch, ncPlayer prey)
 	arch.SendFlags |= PLAYER_VELOCITY;
 	arch.StartSoundDef("Player.BlockImpact", CHAN_AUTO, true);
 	prey.StartSoundDef("Player.BlockImpact", CHAN_AUTO, true);
+	/* where losing would have killed, getting out still leaves Doom */
+	int stacks = GRABINFO_STACKS(arch.m_grabInfo);
+	if (stacks >= ARCHGRAB_KILL_STACKS) {
+		ArchDoom_Place(arch, prey, (stacks >= ARCHDOOM_SHORT_STACKS) ? ARCHDOOM_SHORT_START : ARCHDOOM_START);
+	}
 }
 
 /* Arch loses a beat by matching, and by not choosing when the prey did. */
@@ -1045,7 +1050,7 @@ ArchGrab_Choke(ncPlayer arch, ncPlayer prey)
 		ArchGrab_Kill(arch, prey, dir);
 		return;
 	}
-	ArchDoom_Place(arch, prey);
+	ArchDoom_Place(arch, prey, ARCHDOOM_START);
 	if (!Stiletto_Combat_IsArenaBoss(prey) && !prey.GetDefFloat("stiletto_arch_boss")) {
 		/* stays where he put them; the clock starts on the floor */
 		prey.m_stilettoPunishState = STILETTO_PUNISH_DOOMSLAM;

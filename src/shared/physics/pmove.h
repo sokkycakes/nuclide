@@ -351,6 +351,10 @@ void Stiletto_PredReplayCheck(entity pl);
 /* Doom Counter (arch_doom.qc): what a won grab does below ARCHGRAB_KILL_STACKS. */
 #define ARCHGRAB_KILL_STACKS	3	/* stacks before the grab: 0-2 doom, 3+ kill */
 #define ARCHDOOM_START		10
+/* Escaping dooms too from ARCHGRAB_KILL_STACKS on, and from here with a shorter
+ * count (sokky, 2027-01-01). Stacks before the grab, like the kill. */
+#define ARCHDOOM_SHORT_STACKS	4
+#define ARCHDOOM_SHORT_START	6
 #define ARCHDOOM_PAUSED		16
 #define ARCHDOOM_COUNT(x)	((x) & 15i)
 #define ARCHDOOM_NEAR		384.0f	/* paused inside this */
@@ -399,7 +403,7 @@ void ArchGrab_Release(entity pl);
 void ArchGrab_Tick(entity arch, entity caller);
 void ArchGrab_OnAxeHit(entity arch);
 void ArchGrab_Kill(entity arch, entity prey, vector dir);
-void ArchDoom_Place(entity arch, entity prey);
+void ArchDoom_Place(entity arch, entity prey, int start);
 void ArchDoom_Clear(entity pl);
 void ArchDoom_Frame(entity pl);
 void ArchDoom_OnShot(entity pl);

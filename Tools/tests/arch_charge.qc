@@ -349,7 +349,28 @@ void AC_Game(void) {
         ACPair(50); userinfo.SetInteger(acArch, ARCHGRAB_STACKKEY, bs); AC_GrabNow();
         for (int bl = 1i; bl < played; bl++) { int be = AC_Dir(acArch.m_grabInfo, 0i); AC_Beat(be, AC_Dir(acArch.m_grabInfo, be)); }
         int bm = AC_Dir(acArch.m_grabInfo, 0i); AC_Beat(bm, bm);
-        AC(acFoe.m_archMove == ARCHMOVE_NONE && acFoe.health == 100 && !acFoe.m_doomInfo, "matching on the last beat still escapes");
+        AC(acFoe.m_archMove == ARCHMOVE_NONE && acFoe.health == 100, "matching on the last beat still escapes");
+        /* and from three stacks on it leaves Doom (sokky, 2027-01-01) */
+        int want = (bs < 3i) ? 0i : ((bs == 3i) ? 10i : 6i);
+        AC(ARCHDOOM_COUNT(acFoe.m_doomInfo) == want, sprintf("escape at %i stacks: Doom %i, want %i", bs, ARCHDOOM_COUNT(acFoe.m_doomInfo), want));
+        AC(!acFoe.m_stilettoPunishState && acFoe.m_archEscapeLock > 1.19 && acFoe.velocity[0] > 300, "still a reset, no slam stun");
+        if (bs == 4i) {
+            ArchDoom_OnGuardHit(acArch, acFoe);
+            AC(ARCHDOOM_COUNT(acFoe.m_doomInfo) == 6i, "a Guard hit winds it back no further than 6");
+            setorigin(acFoe, acArch.origin + [2000, 0, 0]);
+            input_timelength = 1; ArchDoom_Frame(acFoe); ArchDoom_Frame(acFoe);
+            AC(ARCHDOOM_COUNT(acFoe.m_doomInfo) == 4i, "it runs down from 6");
+            ArchDoom_OnGuardHit(acArch, acFoe);
+            AC(ARCHDOOM_COUNT(acFoe.m_doomInfo) == 5i, "and winds back by one");
+            for (int df = 0i; df < 5i; df++) ArchDoom_Frame(acFoe);
+            AC(acFoe.health <= 0, "six counts kill");
+        }
+        if (bs == 3i) {
+            acFoe.m_archEscapeLock = 0; acFoe.m_stilettoInvulnEnd = 0; acFoe.velocity = acArch.velocity = '0 0 0';
+            setorigin(acFoe, acArch.origin + [50, 0, 0]); AC_GrabNow();
+            AC(acArch.m_grabInfo & GRABINFO_CHOKE, "caught again with it: no mini game");
+            AC_Slam(); AC(acFoe.health <= 0, "and killed");
+        }
     }
     /* one and two stacks: three directions, one match escapes, winning dooms */
     for (int st = 1i; st <= 2i; st++) {

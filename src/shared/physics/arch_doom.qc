@@ -2,7 +2,8 @@
  * ArchStiletto's Doom Counter (sokky, 2026-12-31).
  *
  * Winning the grab mini game with fewer than three stacks marks the victim
- * instead of killing them. The counter starts at 10 and everyone sees it over
+ * instead of killing them. From three stacks on, getting out of the grab marks
+ * them too. The counter starts at 10 (6 for an escape at four stacks) and everyone sees it over
  * the victim's head. It drops for every shot the victim fires
  * and runs down while they are away from him, faster the farther they are.
  * Close to him the clock is paused and shots cost nothing. Landing a hit on
@@ -42,14 +43,15 @@ ArchDoom_Clear(entity e)
 }
 
 void
-ArchDoom_Place(entity archEnt, entity preyEnt)
+ArchDoom_Place(entity archEnt, entity preyEnt, int start)
 {
 	ncPlayer arch = (ncPlayer)archEnt;
 	ncPlayer prey = (ncPlayer)preyEnt;
 
 	prey.m_doomArch = arch;
 	prey.m_doomDrain = 0.0f;
-	ArchDoom_Set(prey, ARCHDOOM_START, true);
+	prey.m_doomStart = start;
+	ArchDoom_Set(prey, start, true);
 	if (autocvar_arch_charge_debug) {
 		print(sprintf("[arch_doom] player=%d dooms %d\n", num_for_edict(arch), num_for_edict(prey)));
 	}
@@ -63,7 +65,7 @@ ArchDoom_Count(ncPlayer pl, int step)
 	entity arch = pl.m_doomArch;
 
 	if (count > 0i) {
-		ArchDoom_Set(pl, min(count, ARCHDOOM_START), paused);
+		ArchDoom_Set(pl, min(count, pl.m_doomStart), paused);
 		if (step > 0i) {
 			pl.StartSoundDef("Player.DoomTick", CHAN_AUTO, true);
 		}
