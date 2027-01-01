@@ -165,7 +165,6 @@ ArchHud_DrawCharge(ncPlayer pl, vector mid)
 }
 
 #define ARCHHUD_GRAB	"gfx/hud/grab/"
-#define ARCHHUD_REVEAL	0.6	/* of a beat: how long the last picks stay lit */
 
 static void
 ArchHud_GrabPic(vector center, string pic, float size)
@@ -270,7 +269,7 @@ ArchHud_GrabArm(int dir)
 
 /* The mini game, from sokky's layout (2026-12-31): sizes are its pixels in a
  * 1080 high view. White is the own pick, pink the opponent's, which stays
- * hidden until the beat is over. Hints show the directions on offer. */
+ * hidden until the gap after the beat. Hints show the directions on offer. */
 static void
 ArchHud_DrawGame(ncPlayer pl, vector mid)
 {
@@ -279,7 +278,8 @@ ArchHud_DrawGame(ncPlayer pl, vector mid)
 	int mask = GRABINFO_MASK(info);
 	float unit = g_hudres[1] / 1080;
 	float length = ArchGrab_BeatTime(GRABINFO_STACKS(info));
-	float turn = 1.0f - bound(0, pl.m_grabBeatLeft / length, 1);
+	bool gap = (info & GRABINFO_GAP) ? true : false;
+	float turn = gap ? 0.0f : 1.0f - bound(0, pl.m_grabBeatLeft / length, 1);
 	vector clock;
 
 	/* a new beat: the pick starts empty again */
@@ -290,11 +290,9 @@ ArchHud_DrawGame(ncPlayer pl, vector mid)
 
 	int mine = pl.m_grabPick;
 	int theirs = 0i;
-	if (GRABINFO_BEAT(info) > 0i && turn < ARCHHUD_REVEAL) {
+	if (gap) {
 		theirs = isArch ? GRABINFO_LASTPREY(info) : GRABINFO_LASTARCH(info);
-		if (!mine) {
-			mine = isArch ? GRABINFO_LASTARCH(info) : GRABINFO_LASTPREY(info);
-		}
+		mine = isArch ? GRABINFO_LASTARCH(info) : GRABINFO_LASTPREY(info);
 	}
 
 	ArchHud_GrabPic(mid, "ring.png", 237 * unit);

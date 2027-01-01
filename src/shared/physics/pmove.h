@@ -337,6 +337,7 @@ void Stiletto_PredReplayCheck(entity pl);
 #define ARCHGRAB_HOLD_UP	23.0f
 #define ARCHGRAB_SLAM_FORWARD	8.0f	/* his arm straightens on the way down */
 #define ARCHGRAB_LEAD		0.7f	/* to read the screen before beat one */
+#define ARCHGRAB_GAP		0.5f	/* after a beat, before the next (sokky, 2027-01-01) */
 #define ARCHGRAB_CHOKE		0.85f	/* on a doomed player, no mini game: caught, lifted, slammed */
 #define ARCHGRAB_SLAM		0.22f	/* the last part of it */
 /* An escape is a reset (sokky, 2027-01-01): both are pushed apart like a hit
@@ -368,6 +369,7 @@ float ArchDoom_Rate(float dist);
 #define GRABINFO_LASTPREY(x)	(((x) >> 16i) & 7i)
 #define GRABINFO_CHOKE		(1i << 19i)	/* no mini game, or it is won */
 #define GRABINFO_SLAM		(1i << 20i)	/* and on the way down */
+#define GRABINFO_GAP		(1i << 21i)	/* between beats: both picks on show, none taken */
 
 int ArchCharge_FilterPrimary(entity pl, int buttons, bool canFire);
 bool ArchCharge_ToolPress(entity pl);

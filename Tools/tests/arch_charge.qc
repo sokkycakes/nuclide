@@ -120,10 +120,17 @@ void AC_Slam(void) {
     acArch.m_grabBeatEnd = time;
     ArchGrab_Tick(acArch, acArch);
 }
+/* on to the next beat, if there is one */
+void AC_SkipGap(void) {
+    if (acArch.m_archMove != ARCHMOVE_HOLD || !(acArch.m_grabInfo & GRABINFO_GAP)) return;
+    acArch.m_grabBeatEnd = time;
+    ArchGrab_Tick(acArch, acFoe);
+}
 void AC_Beat(int archPick, int preyPick) {
     acArch.m_grabPick = archPick; acFoe.m_grabPick = preyPick;
     acArch.m_grabBeatEnd = time;
     ArchGrab_Tick(acArch, acFoe);
+    AC_SkipGap();
 }
 int AC_Dir(int info, int skip) {
     for (int d = 1i; d <= 4i; d++) if (d != skip && (GRABINFO_MASK(info) & (1i << (d - 1i)))) return d;
@@ -374,6 +381,32 @@ void AC_Game(void) {
     AC_Slam();
     AC(acFoe.health <= 0 && AC_Stacks() == 5i, "never matching loses at once; five stacks is the most");
 }
+/* 0.5 s between beats (sokky, 2027-01-01): both picks on show, none taken */
+void AC_Gap(void) {
+    /* client slots are bots here, whose walking never picks */
+    acReal = false; ACPair(50); AC_GrabNow(); acReal = true;
+    AC(!(acArch.m_grabInfo & GRABINFO_GAP), "no gap before beat one");
+    int mask = GRABINFO_MASK(acArch.m_grabInfo);
+    acArch.m_grabPick = 1i; acFoe.m_grabPick = 2i; acArch.m_grabBeatEnd = time;
+    ArchGrab_Tick(acArch, acFoe);
+    int info = acFoe.m_grabInfo;
+    AC((info & GRABINFO_GAP) && info == acArch.m_grabInfo && GRABINFO_BEAT(info) == 1i, "a gap after beat one, for both");
+    AC(fabs(acArch.m_grabBeatEnd - time - 0.5) < 0.001, sprintf("half a second (%g)", acArch.m_grabBeatEnd - time));
+    AC(GRABINFO_LASTARCH(info) == 1i && GRABINFO_LASTPREY(info) == 2i && GRABINFO_MASK(info) == mask, "both picks on show");
+    input_movevalues = '400 0 0'; AC_Step(acArch, 0i, 0.02); AC_Step(acFoe, 0i, 0.02);
+    AC(!acArch.m_grabPick && !acFoe.m_grabPick && (acArch.m_grabInfo & GRABINFO_GAP), "a push in the gap is no pick");
+    AC_SkipGap();
+    AC(!(acArch.m_grabInfo & GRABINFO_GAP) && fabs(acArch.m_grabBeatEnd - time - ArchGrab_BeatTime(0i)) < 0.001, "then a full beat");
+    AC_Step(acArch, 0i, 0.02);
+    AC(acArch.m_grabPick == 1i, "and picks count again");
+    input_movevalues = '0 0 0';
+    acArch.m_grabPick = acFoe.m_grabPick = 3i; acArch.m_grabBeatEnd = time; ArchGrab_Tick(acArch, acFoe);
+    AC(acFoe.m_archMove == ARCHMOVE_NONE, "a match escapes with no gap");
+    ACPair(50); userinfo.SetInteger(acArch, ARCHGRAB_STACKKEY, 5i); AC_GrabNow();
+    int a = AC_Dir(acArch.m_grabInfo, 0i); acArch.m_grabPick = a; acFoe.m_grabPick = AC_Dir(acArch.m_grabInfo, a);
+    acArch.m_grabBeatEnd = time; ArchGrab_Tick(acArch, acFoe);
+    AC((acArch.m_grabInfo & GRABINFO_CHOKE) && !(acArch.m_grabInfo & GRABINFO_GAP), "the last beat goes straight to the slam");
+}
 /* Escaping is a reset (sokky, 2027-01-01): both pushed apart, Arch keeps his
  * hands, the prey can neither hurt anyone nor be hurt for 1.2 s. */
 int AC_Shots(entity who) {
@@ -470,7 +503,7 @@ void AC_AxeStacks(void) {
 
 void AC_Run(void) {
     input_movevalues = '0 0 0';
-    AC_Tiers(); AC_Armor(); AC_Cancels(); AC_Dash(); AC_Flurry(); ACSlots(); AC_Doom(); AC_Game(); AC_Escape(); AC_AxeStacks();
+    AC_Tiers(); AC_Armor(); AC_Cancels(); AC_Dash(); AC_Flurry(); ACSlots(); AC_Doom(); AC_Game(); AC_Gap(); AC_Escape(); AC_AxeStacks();
 }
 __wrap void StartFrame(void) {
     prior();
