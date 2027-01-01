@@ -569,7 +569,8 @@ ArchCharge_EndFrame(entity e)
 			dir = 0i;
 		}
 #endif
-		if (dir && (GRABINFO_MASK(pl.m_grabInfo) & (1i << (dir - 1i)))) {
+		if (dir && !(pl.m_grabInfo & GRABINFO_GAP)
+		    && (GRABINFO_MASK(pl.m_grabInfo) & (1i << (dir - 1i)))) {
 			pl.m_grabPick = dir;
 		}
 #ifdef SERVER
@@ -1085,6 +1086,13 @@ ArchGrab_Tick(entity archEnt, entity callerEnt)
 
 	int info = arch.m_grabInfo;
 	int stacks = GRABINFO_STACKS(info);
+	if (info & GRABINFO_GAP) {
+		/* seen enough of the last picks: the next beat starts */
+		ArchGrab_SetInfo(arch, prey, (info & ~(GRABINFO_GAP | (15i << 9i)))
+		    | (ArchGrab_RollMask(stacks, GRABINFO_MASK(info)) << 9i), ArchGrab_BeatTime(stacks));
+		arch.StartSoundDef("Player.WallJump", CHAN_AUTO, true);
+		return;
+	}
 	int archPick = ArchGrab_FinalPick(arch);
 	int preyPick = ArchGrab_FinalPick(prey);
 	int matches = GRABINFO_MATCHES(info);
@@ -1108,9 +1116,8 @@ ArchGrab_Tick(entity archEnt, entity callerEnt)
 		return;
 	}
 	ArchGrab_SetInfo(arch, prey, stacks | (beat << 3i) | (matches << 7i)
-	    | (ArchGrab_RollMask(stacks, GRABINFO_MASK(info)) << 9i)
-	    | (archPick << 13i) | (preyPick << 16i), ArchGrab_BeatTime(stacks));
-	arch.StartSoundDef("Player.WallJump", CHAN_AUTO, true);
+	    | (GRABINFO_MASK(info) << 9i) | GRABINFO_GAP
+	    | (archPick << 13i) | (preyPick << 16i), ARCHGRAB_GAP);
 }
 
 /** Server, after physics: does the dash or the grab reach someone? */
