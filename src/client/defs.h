@@ -374,6 +374,7 @@ struct
 	/* +zoomin cmd */
 	int m_iZoomed;
 	float m_flZoomTime;
+	float m_flViewZoomEased;	/* viewzoom eased toward the player's (Deadlock zoom feel) */
 
 	/* player fields */
 	entity m_ePlayer;

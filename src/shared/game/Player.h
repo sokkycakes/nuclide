@@ -539,6 +539,8 @@ private:
 	vector m_exLaserAim;
 	/* Which EX move the shared cast timer above is winding up (EX_CAST_*). */
 	int m_exCastKind;
+	/* Magnum zoom: primary was let go since the zoom began (a fresh press fires) */
+	bool m_exMagnumArmed;
 	/* Vault cleave landing: no attacks or guard until this time. */
 	float m_archCleaveRecoverEnd;
 	/* Vagrant's EX Tether Knife and whether she has warped to it yet. */

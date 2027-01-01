@@ -336,6 +336,9 @@ ncView::SetClientOwner(ncClient new_owner)
 	m_client = new_owner;
 }
 
+var float autocvar_cg_zoomInTime = 0.10f;
+var float autocvar_cg_zoomOutTime = 0.12f;
+
 void
 ncView::SetAFOV(float new_fov)
 {
@@ -490,7 +493,16 @@ ncView::UpdateView(void)
 				SetSensitivity(1.0f);
 				pl.UpdateDeathcam();
 			} else {
-				float totalZoom = pl.viewzoom;
+				/* Ease viewzoom instead of snapping, timed like Deadlock's
+				 * weapon zoom (abilities.vdata m_cameraSequenceZoom: 0.10 s
+				 * in, m_cameraSequenceUnZoom: 0.12 s out). */
+				float zoomTarget = (pl.viewzoom > 0.0f) ? pl.viewzoom : 1.0f;
+				if (pSeat->m_flViewZoomEased <= 0.0f) pSeat->m_flViewZoomEased = zoomTarget;
+				float zoomDur = (zoomTarget < pSeat->m_flViewZoomEased) ? autocvar_cg_zoomInTime : autocvar_cg_zoomOutTime;
+				float zoomStep = (zoomDur > 0.0f) ? bound(0.0f, clframetime * 3.0f / zoomDur, 1.0f) : 1.0f;
+				pSeat->m_flViewZoomEased += (zoomTarget - pSeat->m_flViewZoomEased) * zoomStep;
+				if (fabs(zoomTarget - pSeat->m_flViewZoomEased) < 0.002f) pSeat->m_flViewZoomEased = zoomTarget;
+				float totalZoom = pSeat->m_flViewZoomEased;
 				
 				if (pl.viewzoom == 1.0f && pSeat->m_iZoomed == true) {
 					pSeat->m_flZoomTime += clframetime;

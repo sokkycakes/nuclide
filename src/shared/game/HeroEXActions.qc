@@ -3,8 +3,8 @@
  * that hero's "groove_action_z" and costs the same full EX bar; heroes that
  * don't name one keep Double Lasers from hero_base.def.
  *
- *   piercing_magnum  Collier     laser-sight telegraph, then a piercing rail
- *                                shot that ignores Guard (2 through, 3 clean)
+ *   piercing_magnum  Collier     zoom with a laser sight for up to 3 s, primary
+ *                                fires a piercing shot that ignores Guard
  *   tether_knife     Vagrant     indestructible knife that plants a snare
  *                                field; she can warp to it with no freeze
  *   seismic_vault    ArchStiletto armored anti-air leap that spikes a caught
@@ -24,8 +24,12 @@ HeroEX_IsMove(string actionId)
 #ifdef SERVER
 
 /* ---- Collier: EX Piercing Magnum ---- */
-var float autocvar_ex_magnum_telegraph = 0.45f;	/* laser sight before the shot */
-var float autocvar_ex_magnum_lockTime = 0.15f;	/* aim stops following the crosshair this long before it fires */
+/* sokky 2027-01-01 rework: the Groove button zooms in and opens a window;
+ * primary takes the shot, the Groove button again backs out. */
+var float autocvar_ex_magnum_window = 3.0f;		/* zoomed window to take the shot */
+/* autocvar_ex_magnum_cancelKeep (HeroActions.h): share of a full bar kept when he backs out, 0.25 */
+var float autocvar_ex_magnum_timeoutKeep = 0.0f;	/* share kept if the window runs out unfired */
+var float autocvar_ex_magnum_zoom = 0.5556f;	/* FOV multiplier: Deadlock's -40 from a 90 FOV */
 var float autocvar_ex_magnum_range = 4096.0f;
 var float autocvar_ex_magnum_damage = 3.0f;		/* clean hit */
 var float autocvar_ex_magnum_guardDamage = 2.0f;	/* through Guard or a parry */
@@ -129,19 +133,47 @@ HeroEXMagnum_Fire(ncPlayer pl)
 {
 	if (pl.m_timeUntilNextAttack > 0 || pl.m_heroMeleeCooldown > 0
 	    || pl.GetMovetype() != MOVETYPE_WALK) return (false);
-	/* Grapple out: let go first, the shot roots him. */
+	if (!HeroActions_SpendEX(pl, pl.m_exMax)) return (false);
+	/* Grapple out: let go first. */
 	Grapple_BreakFromHit(pl);
 	pl.m_exCastKind = EX_CAST_MAGNUM;
 	pl.m_exLaserSavedMovetype = pl.GetMovetype();
 	pl.m_exLaserAim = pl.GetViewAngle();
-	pl.m_exLaserCastEnd = time + autocvar_ex_magnum_telegraph;
-	pl.SetVelocity([0, 0, 0]);
-	pl.SetMovetype(MOVETYPE_NONE);
-	pl.m_timeUntilNextAttack = autocvar_ex_magnum_telegraph;
-	pl.m_heroActionNextTime = pl.m_exLaserCastEnd + autocvar_ex_magnum_recovery;
+	pl.m_exLaserCastEnd = time + autocvar_ex_magnum_window;
+	/* a primary already held when he zooms doesn't fire: it needs a press */
+	pl.m_exMagnumArmed = false;
+	pl.viewzoom = autocvar_ex_magnum_zoom;
+	pl.m_timeUntilNextAttack = autocvar_ex_magnum_window;
+	pl.m_heroActionNextTime = time + 0.2f;
+	/* the cut-in plays on the zoom: that's the committed Groove Action */
 	HeroActions_MarkGrooveAction(pl, HERO_GROOVE_ACTION_PIERCING_MAGNUM);
 	pl.StartSoundDef("weapon_ex_double_laser.windup", CHAN_WEAPON, true);
+	pl.SendFlags |= PLAYER_HERO_ACTIONS | PLAYER_TIMINGS;
 	return (true);
+}
+
+bool
+HeroEXMagnum_Zoomed(entity player)
+{
+	ncPlayer pl = (ncPlayer)player;
+	return (pl && pl.m_exLaserCastEnd > 0 && pl.m_exCastKind == EX_CAST_MAGNUM);
+}
+
+/* Leave the zoom without a shot, keeping this share of a full bar. */
+void
+HeroEXMagnum_Cancel(entity player, float keep)
+{
+	ncPlayer pl = (ncPlayer)player;
+	if (!HeroEXMagnum_Zoomed(pl)) return;
+	pl.m_exLaserCastEnd = 0;
+	pl.m_exCastKind = EX_CAST_DOUBLE_LASER;
+	pl.viewzoom = 1.0f;
+	pl.m_timeUntilNextAttack = 0.15f;
+	pl.m_heroActionNextTime = time + 0.25f;
+	if (keep > 0 && pl.health > 0)
+		pl.m_ex = min(pl.m_exMax, pl.m_ex + pl.m_exMax * keep);
+	pl.StopSound(CHAN_WEAPON, true);
+	pl.SendFlags |= PLAYER_HERO_ACTIONS | PLAYER_TIMINGS;
 }
 
 /* Where the rail will go, for the sight and the shot. */
@@ -152,22 +184,40 @@ HeroEXMagnum_End(ncPlayer pl, vector eye, vector forward)
 	return (trace_endpos);
 }
 
-/* Every server tick of the telegraph: follow the crosshair until the lock,
- * and draw the laser sight for everyone. */
+/* Whatever interrupts him drops the zoom like backing out (Guard, a stun,
+ * a grab, a warp or freeze, the grapple). */
+static bool
+HeroEXMagnum_Interrupted(ncPlayer pl)
+{
+	if (pl.m_stilettoPunishState != 0i) return (true);
+	if (HeroActions_IsGuardActive(pl) || pl.m_heroGuardHeld) return (true);
+	if (ArchCharge_Locked(pl) || pl.m_archSlam != ARCH_SLAM_NONE) return (true);
+	if (pl.m_nuclideFlags & (VFL_FROZEN | VFL_WARP_CLING)) return (true);
+	if (pl.GetMovetype() != MOVETYPE_WALK) return (true);
+	return (false);
+}
+
+/* Every server tick of the zoom: the sight follows his aim for everyone. */
 void
 HeroEXMagnum_CastFrame(entity player)
 {
 	ncPlayer pl = (ncPlayer)player;
-	if (time < pl.m_exLaserCastEnd - autocvar_ex_magnum_lockTime) {
-		pl.m_exLaserAim = pl.GetViewAngle();
+	if (HeroEXMagnum_Interrupted(pl)) {
+		HeroEXMagnum_Cancel(pl, autocvar_ex_magnum_cancelKeep);
+		return;
 	}
+	if (time >= pl.m_exLaserCastEnd) {
+		HeroEXMagnum_Cancel(pl, autocvar_ex_magnum_timeoutKeep);
+		return;
+	}
+	pl.m_exLaserAim = pl.GetViewAngle();
+	pl.viewzoom = autocvar_ex_magnum_zoom;
+	/* his gun stays quiet: primary is the Magnum now */
+	pl.m_timeUntilNextAttack = max(pl.m_timeUntilNextAttack, 0.1f);
 	vector eye = pl.GetEyePos();
 	vector forward = anglesToForward(pl.m_exLaserAim);
 	vector end = HeroEXMagnum_End(pl, eye, forward);
-	/* the locked sight is drawn hotter: that's the "now" cue */
-	string effect = (time < pl.m_exLaserCastEnd - autocvar_ex_magnum_lockTime)
-		? "ex_moves.magnum_sight" : "ex_moves.magnum_sight_locked";
-	trailparticles(particleeffectnum(effect), pl, eye + forward * 16, end);
+	trailparticles(particleeffectnum("ex_moves.magnum_sight"), pl, eye + forward * 16, end);
 	/* the dot where it lands tells the target they're the one painted */
 	pointparticles(particleeffectnum("ex_moves.magnum_dot"), end - forward * 4, -forward, 1);
 }
@@ -177,8 +227,12 @@ HeroEXMagnum_Launch(entity player)
 {
 	ncPlayer pl = (ncPlayer)player;
 	if (!pl || pl.health <= 0 || pl.IsFakeSpectator()) return (false);
-	if (pl.m_heroGrooveType != HERO_GROOVE_EX || pl.m_exMax <= 0 || pl.m_ex < pl.m_exMax) return (false);
-	if (!HeroActions_SpendEX(pl, pl.m_exMax)) return (false);
+	if (!HeroEXMagnum_Zoomed(pl)) return (false);
+	pl.m_exLaserCastEnd = 0;
+	pl.m_exCastKind = EX_CAST_DOUBLE_LASER;
+	pl.viewzoom = 1.0f;
+	pl.StopSound(CHAN_WEAPON, true);
+	pl.m_exLaserAim = pl.GetViewAngle();
 
 	vector eye = pl.GetEyePos();
 	vector forward = anglesToForward(pl.m_exLaserAim);
@@ -210,14 +264,30 @@ HeroEXMagnum_Launch(entity player)
 	}
 	if (autocvar_ex_moves_debug)
 		print(sprintf("[ex_magnum] rail %v -> %v aim %v\n", eye, end, pl.m_exLaserAim));
-	trailparticles(particleeffectnum("ex_moves.magnum_rail"), pl, eye + forward * 16, end);
+	/* the smoky tracer from the Deadlock tests (our own textures) */
+	trailparticles(particleeffectnum("deadlock.tracer"), pl, eye + forward * 16, end);
 	pointparticles(particleeffectnum("ex_moves.magnum_impact"), end, forward * -1, 1);
 	string snd = pl.m_activeWeapon ? pl.m_activeWeapon.GetDefString("snd_fire") : "";
 	if (STRING_SET(snd)) pl.StartSoundDef(snd, CHAN_WEAPON, true);
 	pl.m_timeUntilNextAttack = autocvar_ex_magnum_recovery;
 	pl.m_heroActionNextTime = time + autocvar_ex_magnum_recovery;
-	pl.SendFlags |= PLAYER_HERO_ACTIONS;
+	pl.SendFlags |= PLAYER_HERO_ACTIONS | PLAYER_TIMINGS;
 	return (true);
+}
+
+/* From the player's move (before weapons): a fresh primary press while
+ * zoomed takes the shot; primary never reaches his gun while zoomed. */
+void
+HeroEXMagnum_PreMove(entity player)
+{
+	ncPlayer pl = (ncPlayer)player;
+	if (!HeroEXMagnum_Zoomed(pl)) return;
+	if (!(input_buttons & INPUT_PRIMARY)) {
+		pl.m_exMagnumArmed = true;
+	} else if (pl.m_exMagnumArmed) {
+		HeroEXMagnum_Launch(pl);
+	}
+	input_buttons &= ~INPUT_PRIMARY;
 }
 
 /* ===================== Vagrant: EX Tether Knife ===================== */
@@ -569,8 +639,7 @@ HeroEX_Init(void)
 	precache.Sound("weapon_juliet.charge_fire");
 	precache_sound("weapons/r_exp3.wav");
 	particleeffectnum("ex_moves.magnum_sight");
-	particleeffectnum("ex_moves.magnum_sight_locked");
-	particleeffectnum("ex_moves.magnum_rail");
+	particleeffectnum("deadlock.tracer");
 	particleeffectnum("ex_moves.magnum_impact");
 	particleeffectnum("ex_moves.tether_plant");
 	particleeffectnum("ex_moves.tether_field");

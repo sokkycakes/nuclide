@@ -104,6 +104,10 @@ bool HeroEX_Fire(entity player, string actionId);
 void HeroEX_Reset(entity player);
 void HeroEX_UpdateSnare(entity player);
 void HeroEXMagnum_CastFrame(entity player);
+bool HeroEXMagnum_Zoomed(entity player);
+void HeroEXMagnum_Cancel(entity player, float keep);
+void HeroEXMagnum_PreMove(entity player);
+var float autocvar_ex_magnum_cancelKeep = 0.25f;
 bool HeroEXMagnum_Launch(entity player);
 bool HeroEXTether_Warp(entity player);
 #endif

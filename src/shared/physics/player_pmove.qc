@@ -758,6 +758,10 @@ ncPlayer::Physics_Run(void)
 	Stiletto_Lunge_PreMove(this);
 	/* Boss piledrive: hold, hop and forced plunge while carrying someone */
 	ArchSlam_PreMove(this);
+#ifdef SERVER
+	/* Collier's EX Magnum zoom: primary takes the shot, not his gun */
+	HeroEXMagnum_PreMove(this);
+#endif
 	/* ArchStiletto: charge slow, shoulder charge, flurry, grab */
 	ArchCharge_PreMove(this);
 

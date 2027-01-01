@@ -36,33 +36,76 @@ void EXMagnum(void) {
     ncPlayer far = EXPlayer("hero_juliet", at + [400, 0, 0], 180);
     col.team = 1; near.team = 2; far.team = 3;
     EXE(col.GetDefString("groove_action_z") == "piercing_magnum", "Collier's EX slot is Piercing Magnum");
+    float start = time;
     HeroActions_RequestSlot(col, 0, "groove");
-    EXE(col.m_exCastKind == EX_CAST_MAGNUM && col.m_exLaserCastEnd > time, "magnum starts its telegraph");
-    EXE(fabs(col.m_exLaserCastEnd - time - 0.45) < 0.001, "0.45 s telegraph");
-    EXE(col.GetMovetype() == MOVETYPE_NONE, "rooted while the sight is up");
-    EXE(col.m_ex == col.m_exMax, "meter is spent on the shot, not the press");
-    EXE(col.m_heroGrooveActionKind == HERO_GROOVE_ACTION_PIERCING_MAGNUM, "announces the cut-in kind");
+    EXE(HeroEXMagnum_Zoomed(col), "Groove zooms in");
+    EXE(fabs(col.m_exLaserCastEnd - time - 3.0) < 0.001, "3 s window");
+    EXE(col.viewzoom < 0.6 && col.viewzoom > 0.5, "zoomed FOV");
+    EXE(col.GetMovetype() == MOVETYPE_WALK, "he can still move while zoomed");
+    EXE(col.m_ex == 0, "bar spent on the zoom");
+    EXE(col.m_heroGrooveActionKind == HERO_GROOVE_ACTION_PIERCING_MAGNUM, "cut-in on the zoom");
     /* the far one guards, facing Collier */
     far.m_heroGuardHP = 2;
     HeroActions_SetGuardHeld(far, true);
     far.m_heroGuardParryEnd = time + 10;	/* even a perfect parry doesn't stop it */
-    float start = time;
-    time = start + 0.2;
+    /* primary held from before the zoom doesn't fire */
+    input_buttons = INPUT_PRIMARY;
+    HeroEXMagnum_PreMove(col);
+    EXE(HeroEXMagnum_Zoomed(col), "a primary held into the zoom doesn't fire");
+    EXE(!(input_buttons & INPUT_PRIMARY), "primary never reaches his gun while zoomed");
+    time = start + 1.0;
     col.v_angle = [0, 30, 0];
     HeroDoubleLaser_UpdateCast(col);
-    EXE(col.m_exLaserAim[1] == 30, "aim follows the crosshair before the lock");
-    time = start + 0.40;
+    EXE(col.m_exLaserAim[1] == 30, "the sight follows his aim");
+    EXE(col.m_timeUntilNextAttack > 0, "his gun stays quiet");
+    EXE(HeroEXMagnum_Zoomed(col), "still zoomed at 1 s");
+    /* let go, aim, press */
+    input_buttons = 0;
+    HeroEXMagnum_PreMove(col);
     col.v_angle = [0, 0, 0];
-    HeroDoubleLaser_UpdateCast(col);
-    EXE(col.m_exLaserAim[1] == 30, "aim is locked for the last 0.15 s");
-    col.m_exLaserAim = [0, 0, 0];	/* put it back on the line for the shot */
-    time = start + 0.46;
-    HeroDoubleLaser_UpdateCast(col);
-    EXE(col.m_exLaserCastEnd == 0 && col.GetMovetype() == MOVETYPE_WALK, "shot fires and frees him");
-    EXE(col.m_ex == 0, "full bar spent");
+    input_buttons = INPUT_PRIMARY;
+    HeroEXMagnum_PreMove(col);
+    EXE(!HeroEXMagnum_Zoomed(col) && col.viewzoom == 1, "a fresh primary press fires and zooms out");
     EXE(near.health == 1, "unguarded target takes 3");
-    EXE(far.health == 2, "the rail pierces on and does 2 through Guard and parry");
+    EXE(far.health == 2, "the shot pierces on and does 2 through Guard and parry");
     EXE(far.m_heroGuardHP == 2, "Guard HP untouched: it bypasses Guard");
+    EXE(col.m_ex == 0, "full bar spent on a shot");
+    input_buttons = 0;
+    /* backing out with the Groove button keeps 25% */
+    col.m_ex = col.m_exMax; col.m_heroActionNextTime = 0; col.m_timeUntilNextAttack = 0;
+    HeroActions_RequestSlot(col, 0, "groove");
+    EXE(HeroEXMagnum_Zoomed(col), "zoom again");
+    HeroActions_RequestGrooveRelease(col);
+    EXE(!HeroEXMagnum_Zoomed(col) && col.viewzoom == 1, "Groove again cancels");
+    EXE(fabs(col.m_ex - col.m_exMax * 0.25) < 0.01, "and keeps 25% of the bar");
+    /* the window running out: no shot, bar spent */
+    col.m_ex = col.m_exMax; col.m_heroActionNextTime = 0; col.m_timeUntilNextAttack = 0;
+    near.health = 4;
+    HeroActions_RequestSlot(col, 0, "groove");
+    time = time + 3.05;
+    HeroDoubleLaser_UpdateCast(col);
+    EXE(!HeroEXMagnum_Zoomed(col) && near.health == 4, "the window runs out without firing");
+    EXE(col.m_ex < 0.01, "and the bar is spent (ex_magnum_timeoutKeep 0)");
+    /* Guard and stuns back him out */
+    col.m_ex = col.m_exMax; col.m_heroActionNextTime = 0; col.m_timeUntilNextAttack = 0;
+    HeroActions_RequestSlot(col, 0, "groove");
+    col.m_heroGuardHP = col.m_heroGuardHPMax = 3;
+    HeroActions_SetGuardHeld(col, true);
+    EXE(!HeroEXMagnum_Zoomed(col), "Guard backs out of the zoom");
+    EXE(fabs(col.m_ex - col.m_exMax * 0.25) < 0.01, "keeping 25%");
+    HeroActions_SetGuardHeld(col, false);
+    HeroActions_ClearGuard(col);
+    col.m_ex = col.m_exMax; col.m_heroActionNextTime = 0; col.m_timeUntilNextAttack = 0;
+    HeroActions_RequestSlot(col, 0, "groove");
+    EXE(HeroEXMagnum_Zoomed(col), "zoom for the stun check");
+    col.m_stilettoPunishState = STILETTO_PUNISH_VAULTSLAM;
+    HeroDoubleLaser_UpdateCast(col);
+    EXE(!HeroEXMagnum_Zoomed(col), "a stun drops the zoom");
+    col.m_stilettoPunishState = 0i;
+    col.m_ex = col.m_exMax; col.m_heroActionNextTime = 0; col.m_timeUntilNextAttack = 0;
+    HeroActions_RequestSlot(col, 0, "groove");
+    HeroActions_Reset(col);
+    EXE(!HeroEXMagnum_Zoomed(col) && col.viewzoom == 1, "death/respawn reset clears the zoom");
     time = start;
     col.Destroy(); near.Destroy(); far.Destroy();
 }

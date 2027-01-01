@@ -956,6 +956,8 @@ HeroActions_SetGuardHeld(entity player, bool held)
     ncPlayer pl = (ncPlayer)player;
 #ifdef SERVER
 	HeroActions_UpdateGuard(pl);
+	/* Guard backs Collier out of the Magnum zoom (like the Groove button) */
+	if (held && HeroEXMagnum_Zoomed(pl)) HeroEXMagnum_Cancel(pl, autocvar_ex_magnum_cancelKeep);
 	if (held && pl.m_exLaserCastEnd > 0) return;
 	if (held && pl.m_julietDashRecovery > 0.0f) return;
 	/* Guard while ArchStiletto charges only lets the charge go */
@@ -1436,6 +1438,11 @@ HeroActions_RequestGrooveRelease(entity player)
 	ncPlayer pl = (ncPlayer)player;
 	if (!pl._isPlayer || pl.classname == "spectator" || pl.health <= 0
 		|| pl.IsFakeSpectator() || pl.IsRealSpectator()) return;
+	/* The Groove button again backs out of the Magnum zoom, keeping 25%. */
+	if (HeroEXMagnum_Zoomed(pl)) {
+		HeroEXMagnum_Cancel(pl, autocvar_ex_magnum_cancelKeep);
+		return;
+	}
 	/* The boss's Gauge Action starts Rage Install early instead. */
 	if (ArchInstall_GrooveRelease(pl)) return;
 	/* Shift release is an automatic Groove-Z action only at full charge. */

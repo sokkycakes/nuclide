@@ -14,17 +14,37 @@ or a define (shared movement, so the client predicts it).
 
 ## Collier: EX Piercing Magnum (`piercing_magnum`)
 
-- 0.45 s telegraph, rooted like the Double Lasers windup, with a red laser
-  sight everyone sees. *Pick:* the sight follows his crosshair until the last
-  0.15 s, then locks and turns gold (`ex_magnum_telegraph`, `ex_magnum_lockTime`).
-- Then one instant rail along the locked aim (*pick:* true hitscan, 4096 u,
-  `ex_magnum_range`). It ignores Guard and perfect parries completely and
-  takes no Guard HP: 2 damage to a target guarding towards him, 3 otherwise
-  (`ex_magnum_guardDamage`, `ex_magnum_damage`).
-- Pierces: it passes through up to 4 players (`ex_magnum_pierce`) and through
-  projectiles, and stops at world geometry. *Pick:* it also goes through
-  ArchStiletto's armor (it's "unblockable" damage).
-- Meter is spent when the shot fires. 0.4 s recovery (`ex_magnum_recovery`).
+Reworked 2027-01-01 (sokky): zoom like Deadlock, 3 s window, primary shoots,
+Groove again cancels and keeps 25%.
+
+- The Groove button spends the full bar and zooms in for up to 3 s
+  (`ex_magnum_window`). The cut-in plays on the zoom. A red laser sight that
+  everyone sees follows his aim the whole time (no lock any more: the shot goes
+  exactly where he aims when he presses). The sight is a solid beam
+  (`particles/deadlock/dl_beam`, no step); the old one was a radial blob
+  repeated every 4 u, which read as dots.
+- Zoom: FOV x0.5556 (`ex_magnum_zoom`, Deadlock's -40 deg relative zoom at a
+  90 FOV), eased in over 0.10 s and out over 0.12 s (`cg_zoomInTime`,
+  `cg_zoomOutTime`, Deadlock's camera lerps). Mouse sensitivity scales with
+  the FOV ratio, as in Deadlock. The easing applies to every view zoom.
+- While zoomed he moves at full speed (Deadlock's default zoom move speed),
+  can jump and dodge. His gun is held quiet; a primary held into the zoom does
+  nothing until it is released and pressed again.
+- Primary takes the shot: one instant hitscan along his view (4096 u,
+  `ex_magnum_range`) with the smoky tracer from the Deadlock tests
+  (`deadlock.tracer`, our own procedural textures). It ignores Guard and
+  perfect parries and takes no Guard HP: 2 damage to a target guarding towards
+  him, 3 otherwise (`ex_magnum_guardDamage`, `ex_magnum_damage`).
+- Pierces up to 4 players (`ex_magnum_pierce`) and projectiles, stops at world
+  geometry, goes through ArchStiletto's armor. 0.4 s recovery
+  (`ex_magnum_recovery`).
+- Groove again cancels and gives back 25% of a full bar
+  (`ex_magnum_cancelKeep`). *Pick:* raising Guard also backs out (keeps 25%),
+  and so do stuns, grabs, freezes and anything that takes him off his feet.
+  Death/respawn just clears it.
+- *Pick:* if the 3 s run out with no shot, the move ends and the bar is spent
+  (`ex_magnum_timeoutKeep` 0; set 0.25 to treat it like a cancel).
+- Bots never use EX moves, so nothing changes for them.
 
 ## Vagrant: EX Tether Knife (`tether_knife`)
 
