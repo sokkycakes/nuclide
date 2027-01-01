@@ -156,6 +156,15 @@ entityDef projectile_vagrant_warpknife
 	"detonate_on_actor"		"0"
 	"stick_to_world"		"1"
 	"fuse"					"0"
+	// 1 HP, not the throw's 3: a throw + warpknife no longer kills a 6 HP
+	// ArchStiletto (sokky, 2027-01-01)
+	"def_damage"			"damage_vagrant_warpknife"
+	"damage"				"1"
+}
+
+entityDef damage_vagrant_warpknife
+{
+	"damage"	"1"
 }
 
 // Fire info for the warpknife throw (swapped in when m_bWarpQueued).

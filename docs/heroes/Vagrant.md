@@ -72,6 +72,8 @@ it is a backstab.
 ## Warpknife
 
 - **Throw**: press M2. Spawns a sticky projectile that embeds in surfaces.
+- **Damage**: **1 HP** on a hit (`damage_vagrant_warpknife`), against the normal
+  throw's 3, so a throw plus a warpknife no longer kills a 6 HP ArchStiletto.
 - **Teleport**: press M2 again while the knife is stuck. Teleports you to it.
 - **Pick up**: hold M2 within **32 units** of the stuck knife for **1.5 seconds**.
 - **Despawn**: the knife vanishes if you take damage after throwing it.
@@ -132,11 +134,13 @@ freeze; the cling windup is the cost there.
 
 ### `projectile_vagrant_throwknife` (normal throw)
 - Standalone (not inherited from `projectile_nail`)
+- Damage 3 (`damage_vagrant_throw`)
 - Sticky: no — passes through/impacts normally
 - Same gravity/velocity/scale as the throw
 
 ### `projectile_vagrant_warpknife` (warpknife)
 - `"stick_to_world" "1"` — embeds in surfaces
+- Damage 1 (`damage_vagrant_warpknife`); the throw and the EX Tether Knife keep `damage_vagrant_throw` (3)
 - Picked up within 32 units
 - Despawns on damage event (`m_stilettoLastDamageTime > m_flWarpThrowTime`)
 
