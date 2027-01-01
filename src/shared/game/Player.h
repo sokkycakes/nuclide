@@ -412,6 +412,7 @@ private:
 	float m_grabBeatEnd;
 	entity m_doomArch;
 	float m_doomDrain;
+	int m_doomStart;	/* what it began at; Guard hits wind back no further */
 	float m_archSlamStart;
 	/* Active Install timing (arch_install.qc): end time, length, and the Rage
 	 * meter value at activation that drains to 0 over the run. */
