@@ -4,14 +4,14 @@ var float autocvar_cg_grooveLabel = 1;
 /* 0 hides the callout over your own hero in third person. */
 var float autocvar_cg_grooveLabelSelf = 1;
 
-/* Open and close like a PSO window (sokky, 2027-01-01; PSO's own timings not
- * checked): a thin bar widens from the middle, then grows to full height;
- * closing folds back to the bar, then narrows to nothing. */
-#define HERO_GROOVE_LABEL_OPEN_WIDE	0.08f
-#define HERO_GROOVE_LABEL_OPEN_TALL	0.10f
-#define HERO_GROOVE_LABEL_CLOSE_FLAT	0.08f
-#define HERO_GROOVE_LABEL_CLOSE_NARROW	0.07f
-#define HERO_GROOVE_LABEL_BAR		0.12f	/* bar height, of the full text */
+/* A PSO window's open and close, reversed (sokky, 2027-01-01; PSO's own
+ * timings not checked): a thin upright sliver grows to full height from the
+ * middle, then widens; closing narrows back to the sliver, then shrinks. */
+#define HERO_GROOVE_LABEL_OPEN_TALL	0.08f
+#define HERO_GROOVE_LABEL_OPEN_WIDE	0.10f
+#define HERO_GROOVE_LABEL_CLOSE_NARROW	0.08f
+#define HERO_GROOVE_LABEL_CLOSE_FLAT	0.07f
+#define HERO_GROOVE_LABEL_BAR		0.06f	/* sliver width, of the full text */
 /* Units above the player origin. Hero hulls are taller than the visible models,
  * so heroes override "groove_label_height" instead of using the hull top. */
 #define HERO_GROOVE_LABEL_HEIGHT	26
@@ -56,12 +56,12 @@ vector
 HeroGrooveLabel_Stretch(float shown, float left)
 {
 	vector open, shut;
-	open[0] = HeroGrooveLabel_Ease(shown / HERO_GROOVE_LABEL_OPEN_WIDE);
-	open[1] = HERO_GROOVE_LABEL_BAR + (1 - HERO_GROOVE_LABEL_BAR)
-		* HeroGrooveLabel_Ease((shown - HERO_GROOVE_LABEL_OPEN_WIDE) / HERO_GROOVE_LABEL_OPEN_TALL);
-	shut[0] = HeroGrooveLabel_Ease(left / HERO_GROOVE_LABEL_CLOSE_NARROW);
-	shut[1] = HERO_GROOVE_LABEL_BAR + (1 - HERO_GROOVE_LABEL_BAR)
-		* HeroGrooveLabel_Ease((left - HERO_GROOVE_LABEL_CLOSE_NARROW) / HERO_GROOVE_LABEL_CLOSE_FLAT);
+	open[1] = HeroGrooveLabel_Ease(shown / HERO_GROOVE_LABEL_OPEN_TALL);
+	open[0] = HERO_GROOVE_LABEL_BAR + (1 - HERO_GROOVE_LABEL_BAR)
+		* HeroGrooveLabel_Ease((shown - HERO_GROOVE_LABEL_OPEN_TALL) / HERO_GROOVE_LABEL_OPEN_WIDE);
+	shut[1] = HeroGrooveLabel_Ease(left / HERO_GROOVE_LABEL_CLOSE_FLAT);
+	shut[0] = HERO_GROOVE_LABEL_BAR + (1 - HERO_GROOVE_LABEL_BAR)
+		* HeroGrooveLabel_Ease((left - HERO_GROOVE_LABEL_CLOSE_FLAT) / HERO_GROOVE_LABEL_CLOSE_NARROW);
 	return [min(open[0], shut[0]), min(open[1], shut[1])];
 }
 
@@ -137,7 +137,7 @@ HeroGrooveLabel_Draw(ncPlayer pl)
 	string text = HeroGrooveLabel_Text(pl.m_grooveLabelKind);
 	float left = pl.m_grooveLabelUntil - cltime;
 	vector stretch = HeroGrooveLabel_Stretch(HERO_GROOVE_LABEL_TIME - left, left);
-	if (stretch[0] <= 0) return (true);
+	if (stretch[1] <= 0) return (true);
 	float size = HeroGrooveLabel_Size();
 	vector cell = [size * stretch[0], size * stretch[1]];
 	vector pos = project(head);

@@ -6,7 +6,7 @@
  * Screenshots gla_00..11.png land in base/screenshots. Delete base/bulwark.cfg after. */
 float glaNext;
 int glaShot;
-const float glaTimes[12] = {0.03, 0.06, 0.09, 0.12, 0.15, 0.5, 0.87, 0.9, 0.92, 0.94, 0.96, 0.98};
+const float glaTimes[12] = {0.02, 0.05, 0.08, 0.11, 0.14, 0.5, 0.86, 0.89, 0.92, 0.94, 0.96, 0.98};
 __wrap void CSQC_Update2D(float w,float h,bool focus){
  ncPlayer pl=(ncPlayer)pSeat->m_ePlayer;
  if(cvar("pm_thirdPerson")!=1) cvar_set("pm_thirdPerson","1");
