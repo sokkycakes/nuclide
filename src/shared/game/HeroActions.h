@@ -19,6 +19,8 @@ var bool autocvar_hero_actions_debug = false;
 #define HERO_GROOVE_ACTION_DOUBLE_LASER 1
 #define HERO_GROOVE_ACTION_EX_PULSE 2
 #define HERO_GROOVE_ACTION_DRIVE_PULSE 3
+/* ArchStiletto's Gauge Action: Rage Install started early by Shift release */
+#define HERO_GROOVE_ACTION_RAGE_INSTALL 4
 #define HERO_GROOVE_LABEL_TIME 1.0f
 
 void HeroActions_Reset(entity player);

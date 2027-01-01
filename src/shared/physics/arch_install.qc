@@ -249,7 +249,13 @@ ArchInstall_GrooveRelease(entity e)
 		ArchInstall_Activate(pl, ARCH_INSTALL_RAGE, ARCH_RAGE_AUTO_TIME);
 	} else if (pl.m_ex >= ARCH_RAGE_MANUAL_MIN) {
 		ArchInstall_Activate(pl, ARCH_INSTALL_RAGE, ARCH_RAGE_MANUAL_TIME);
+	} else {
+		return (true);
 	}
+	/* a Groove Action like the others: the overhead callout and the HUD
+	 * cut-in. The automatic full-meter Rage and Vanish are not the
+	 * player's own action, so they don't count. */
+	HeroActions_MarkGrooveAction(pl, HERO_GROOVE_ACTION_RAGE_INSTALL);
 	return (true);
 }
 

@@ -22,6 +22,8 @@ HeroGrooveLabel_Text(int kind)
 		return "EX PULSE";
 	case HERO_GROOVE_ACTION_DRIVE_PULSE:
 		return "DRIVE PULSE";
+	case HERO_GROOVE_ACTION_RAGE_INSTALL:
+		return "RAGE INSTALL";
 	}
 	return "GROOVE ACTION";
 }

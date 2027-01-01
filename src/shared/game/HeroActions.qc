@@ -1532,5 +1532,11 @@ HeroActions_PublishHud(entity player)
 	cvar_set("webcore_hud_guard_hp_max", ftos(pl.m_heroGuardHPMax));
 	cvar_set("webcore_hud_groove", ftos(pl.m_heroGrooveType));
 	cvar_set("webcore_hud_mode", ftos(pl.m_heroWeaponMode));
+	/* "<sequence> <kind>" of the local player's last committed Groove
+	 * Action (HERO_GROOVE_ACTION_*). The HUD plays its portrait cut-in
+	 * when the sequence moves on; the first value it sees is adopted
+	 * silently, so joining never replays an old action. */
+	cvar_set("webcore_hud_groove_action", sprintf("%i %i",
+		pl.m_heroGrooveActionSequence, pl.m_heroGrooveActionKind));
 }
 #endif
