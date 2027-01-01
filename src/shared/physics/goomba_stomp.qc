@@ -111,10 +111,9 @@ GoombaStomp_Apply(ncPlayer pl, entity hit)
 	float dmg;
 
 	sp = (ncSurfacePropEntity)hit;
-	dmg = sp.GetHealth();
-	if (dmg < 1.0f) {
-		dmg = 1.0f;
-	}
+	/* One more than the health left, rounded up: itos() truncates, so a
+	 * fractional health (99.5) used to leave the victim alive on 0.5. */
+	dmg = ceil(sp.GetHealth()) + 1.0f;
 	/* The arena boss is never stomped dead: it takes the same fixed hit as a
 	 * Vagrant backstab, without the boss's airborne damage doubling. */
 	bool bossStomp = is.Player(hit) && sp.GetDefFloat("stiletto_arch_boss") > 0.0f;
@@ -123,11 +122,14 @@ GoombaStomp_Apply(ncPlayer pl, entity hit)
 	}
 
 	/* Lethal via Damage() — do not pre-zero health (Player::Damage early-outs).
-	 * noGod bypasses Stiletto i-frames; noArmor matches fall/backstab lethal. */
+	 * noGod bypasses Stiletto i-frames; noArmor matches fall/backstab lethal.
+	 * unblockable (sokky, 2027-01-01): stomps go through Guard, perfect
+	 * parries and Guard Break, like the boss piledrive (Player.qc Damage). */
 	damageDecl = spawn(ncDict);
 	damageDecl.AddKey("damage", itos((int)dmg));
 	damageDecl.AddKey("noArmor", "1");
 	damageDecl.AddKey("noGod", "1");
+	damageDecl.AddKey("unblockable", "1");
 	damageDecl.AddKey("weapon", "goomba_stomp");
 	if (bossStomp) {
 		damageDecl.AddKey("bossFixedDamage", "1");
