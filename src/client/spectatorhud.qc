@@ -209,6 +209,15 @@ Spectator_DrawCrosshair(vector hudMins, vector hudSize)
 	Font_DrawText_RGBA(crossPos, "+", SPECHUD_FG_COLOR, 1.0f, FONT_SPEC);
 }
 
+/* A game can turn the top and bottom bars off by default by defining
+   SPECHUD_BARS_DEFAULT to 0 in its client defs.h (Stiletto in base/ does).
+   The cvar still lets a player bring them back. */
+#ifndef SPECHUD_BARS_DEFAULT
+#define SPECHUD_BARS_DEFAULT 1
+#endif
+
+var bool autocvar_cl_spectatorBars = SPECHUD_BARS_DEFAULT;
+
 /** Entry point: draws the framework spectator chrome for the local observer. */
 void
 Spectator_DrawHUD(void)
@@ -216,7 +225,10 @@ Spectator_DrawHUD(void)
 	vector hudMins = g_hudmins;
 	vector hudSize = g_hudres;
 
-	Spectator_DrawTopBar(hudMins, hudSize);
-	Spectator_DrawBottomBar(hudMins, hudSize);
+	if (autocvar_cl_spectatorBars) {
+		Spectator_DrawTopBar(hudMins, hudSize);
+		Spectator_DrawBottomBar(hudMins, hudSize);
+	}
+
 	Spectator_DrawCrosshair(hudMins, hudSize);
 }

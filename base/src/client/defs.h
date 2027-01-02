@@ -14,6 +14,10 @@
  * OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 */
 
+/* Stiletto has no spectator top/bottom bars (sokky 2027-01-02);
+   cl_spectatorBars 1 brings them back. See src/client/spectatorhud.qc. */
+#define SPECHUD_BARS_DEFAULT 0
+
 vector g_hudmins;
 vector g_hudres;
 
