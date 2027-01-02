@@ -121,7 +121,7 @@ HeroEX_Ready(ncPlayer pl)
 {
 	if (!pl || !pl._isPlayer || pl.classname == "spectator" || pl.health <= 0
 	    || pl.IsFakeSpectator() || !HeroActions_CanAttack(pl)) return (false);
-	if (pl.m_heroGrooveType != HERO_GROOVE_EX || pl.m_exMax <= 0 || pl.m_ex < pl.m_exMax) return (false);
+	if (!HeroActions_GrooveReady(pl)) return (false);
 	if (pl.m_exLaserCastEnd > 0 || pl.m_stilettoPunishState != 0i) return (false);	/* STILETTO_PUNISH_NONE */
 	return (true);
 }
@@ -133,7 +133,7 @@ HeroEXMagnum_Fire(ncPlayer pl)
 {
 	if (pl.m_timeUntilNextAttack > 0 || pl.m_heroMeleeCooldown > 0
 	    || pl.GetMovetype() != MOVETYPE_WALK) return (false);
-	if (!HeroActions_SpendEX(pl, pl.m_exMax)) return (false);
+	if (!HeroActions_SpendGroove(pl)) return (false);
 	/* Grapple out: let go first. */
 	Grapple_BreakFromHit(pl);
 	pl.m_exCastKind = EX_CAST_MAGNUM;
@@ -170,8 +170,7 @@ HeroEXMagnum_Cancel(entity player, float keep)
 	pl.viewzoom = 1.0f;
 	pl.m_timeUntilNextAttack = 0.15f;
 	pl.m_heroActionNextTime = time + 0.25f;
-	if (keep > 0 && pl.health > 0)
-		pl.m_ex = min(pl.m_exMax, pl.m_ex + pl.m_exMax * keep);
+	HeroActions_RefundGroove(pl, keep);
 	pl.StopSound(CHAN_WEAPON, true);
 	pl.SendFlags |= PLAYER_HERO_ACTIONS | PLAYER_TIMINGS;
 }
@@ -365,7 +364,7 @@ HeroEXTether_Fire(ncPlayer pl)
 	if (EntityDef_IDFromName("projectile_ex_tether_knife") < 0) return (false);
 	ncEXTetherKnife knife = spawn(ncEXTetherKnife);
 	if (!knife) return (false);
-	if (!HeroActions_SpendEX(pl, pl.m_exMax)) { knife.Destroy(); return (false); }
+	if (!HeroActions_SpendGroove(pl)) { knife.Destroy(); return (false); }
 	knife.owner = pl;
 	PP_Inherit(knife, pl);
 	knife.SetWeaponOwner(pl.m_activeWeapon);
@@ -541,7 +540,7 @@ static bool
 HeroEXNova_Fire(ncPlayer pl)
 {
 	entity orb = HeroEXNova_FullOrb(pl);
-	if (!HeroActions_SpendEX(pl, pl.m_exMax)) return (false);
+	if (!HeroActions_SpendGroove(pl)) return (false);
 	if (orb) {
 		HeroEXNova_Well(pl, (ncProjectile)orb);
 	} else {
@@ -566,7 +565,7 @@ HeroEX_Fire(entity player, string actionId)
 		ok = HeroEXTether_Fire(pl);
 	} else if (actionId == "seismic_vault") {
 		if (ArchVault_Start(pl)) {
-			HeroActions_SpendEX(pl, pl.m_exMax);
+			HeroActions_SpendGroove(pl);
 			pl.m_heroActionNextTime = time + 0.35f;
 			HeroActions_MarkGrooveAction(pl, HERO_GROOVE_ACTION_SEISMIC_VAULT);
 			ok = true;

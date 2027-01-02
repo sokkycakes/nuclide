@@ -750,6 +750,10 @@ Arena_BroadcastSet(int match)
 		entity hc = g_arena[match].Competitor[s];
 		Arena_Publish(match, sprintf("arena_hero%i", s + 1i),
 			(hc && hidden == false) ? userinfo.GetString(hc, "*hero") : "");
+		/* the Groove Type goes with the hero: "ex" unless Drive was picked */
+		string gt = hc ? userinfo.GetString(hc, "*groove") : "";
+		if (hc && gt != "drive") gt = "ex";
+		Arena_Publish(match, sprintf("arena_groove%i", s + 1i), (hc && hidden == false) ? gt : "");
 	}
 }
 
@@ -1051,6 +1055,12 @@ Arena_SetupRound(int match)
 			    && !Arena_SlotsShareScore(match, i, g_arena[match].RoundWinnerSlot - 1i)) {
 				string lossEx = cvar_string("groove_ex_onRoundLoss");
 				userinfo.SetInteger(exc, "*exbonus", STRING_SET(lossEx) ? (int)stof(lossEx) : 50i);
+			}
+			/* Drive charges (HeroActions_InitResources in the game progs)
+			   last the whole set: full again only when a set starts, or a
+			   match when sets are off */
+			if (g_arena[match].Round <= 1 && (g_arena[match].SetFirstTo <= 0i || g_arena[match].SetGame <= 1i)) {
+				userinfo.SetString(g_arena[match].Competitor[i], "*drivereset", "1");
 			}
 			/* per-round damage/hit tallies kept by ncPlayer::Damage */
 			userinfo.SetString(g_arena[match].Competitor[i], "*rdmg", "");

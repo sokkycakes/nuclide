@@ -109,7 +109,7 @@ static bool HeroDoubleLaser_Launch(entity player)
  ncPlayer pl = (ncPlayer)player;
  if (!pl || !pl._isPlayer || pl.classname == "spectator" || pl.health <= 0
      || pl.IsFakeSpectator()) return false;
- if (pl.m_heroGrooveType != HERO_GROOVE_EX || pl.m_exMax <= 0 || pl.m_ex < pl.m_exMax) return false;
+ if (!HeroActions_GrooveReady(pl)) return false;
  if (EntityDef_IDFromName("projectile_ex_double_laser") < 0) return false;
  vector eye = pl.GetEyePos();
  vector aim = pl.m_exLaserAim;
@@ -131,7 +131,7 @@ static bool HeroDoubleLaser_Launch(entity player)
   if (second) second.Destroy();
   return false;
  }
- if (!HeroActions_SpendEX(pl, pl.m_exMax)) { first.Destroy(); second.Destroy(); return false; }
+ if (!HeroActions_SpendGroove(pl)) { first.Destroy(); second.Destroy(); return false; }
  for (int index = 0; index < 2; index++) {
   ncEXLaser laser = index == 0 ? first : second;
   laser.owner = pl;
@@ -212,7 +212,7 @@ bool HeroDoubleLaser_Fire(entity player)
      || pl.IsFakeSpectator() || !HeroActions_CanAttack(pl)
      || pl.m_timeUntilNextAttack > 0 || pl.m_julietCharging
      || pl.m_heroMeleeCooldown > 0 || pl.GetMovetype() != MOVETYPE_WALK) return false;
- if (pl.m_heroGrooveType != HERO_GROOVE_EX || pl.m_exMax <= 0 || pl.m_ex < pl.m_exMax) return false;
+ if (!HeroActions_GrooveReady(pl)) return false;
  if (EntityDef_IDFromName("projectile_ex_double_laser") < 0) return false;
  pl.m_exLaserSavedMovetype = pl.GetMovetype();
  pl.m_exLaserAim = pl.GetViewAngle();

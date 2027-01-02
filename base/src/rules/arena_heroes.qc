@@ -142,6 +142,13 @@ CodeCallback_ClientCommand(entity playerEntity, string command)
 			}
 			return (true);
 		}
+	case "groove_type":
+		/* set play: the Groove Type is picked with the hero and locks with
+		 * it; otherwise the game progs take it (cmd_cl.qc) */
+		if (Arena_HeroLocked(match, playerEntity)) {
+			return (true);
+		}
+		return (false);
 	case "arena_enter":
 		if (Arena_GetPlayerState(match, playerEntity) == ARENASTATE_NOTREADY) {
 			Arena_EnsureFreeplay(match, playerEntity);
