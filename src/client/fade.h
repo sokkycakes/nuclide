@@ -28,6 +28,11 @@ void Fade_Reload(void);
 void Fade_Update(int x, int y, int w, int h);
 /** Called by the worldspawn key "startdark" to gradually fade in the game view upon map start. */
 void Fade_StartDark(void);
+/** Menu background maps start black: their first frames come from the player
+start, before the map's own camera and env_fade take over, and flashed up
+under the title. The map's env_fade replaces this hold; without one the
+scene fades in after half a second. */
+void Fade_StartBackground(void);
 /** Called whenever the client receives a EV_FADE from the server. */
 void Fade_Parse(void);
 

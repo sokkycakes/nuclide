@@ -340,6 +340,8 @@ WorldSpawn_Init(void)
 
 	if (startDark == true) {
 		Fade_StartDark();
+	} else if (serverkeyfloat("background") == 1) {
+		Fade_StartBackground();
 	}
 
 	if (chapterTitle) {

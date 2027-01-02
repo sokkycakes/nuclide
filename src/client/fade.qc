@@ -113,6 +113,19 @@ Fade_StartDark(void)
 }
 
 void
+Fade_StartBackground(void)
+{
+	pSeat->m_vecFadeColor = [0.0, 0.0, 0.0];
+	pSeat->m_flFadeMaxAlpha = 1.0;
+	pSeat->m_flFadeDuration = 0.5f;
+	pSeat->m_flFadeHold = 0.5f;
+	pSeat->m_flFadeStyle = EVF_FADEDROM;
+	pSeat->m_flFadeTime = 0.0f;
+	pSeat->m_flFadeAlpha = 1.0f;
+	pSeat->m_iFadeActive = TRUE;
+}
+
+void
 Fade_Parse(void)
 {
 	pSeat->m_vecFadeColor[0] = readbyte();
