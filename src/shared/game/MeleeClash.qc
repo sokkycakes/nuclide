@@ -151,6 +151,7 @@ ncWeaponBaseMelee::_MeleeClash(entity target, vector hitPos)
 	MeleeClash_PushAway(them, us.origin, autocvar_stiletto_melee_clash_push, 0);
 	MeleeClash_Lockout(us);
 	MeleeClash_Lockout(them);
+	HeroActions_ClashEX(us, them);
 
 	MeleeImpact_Send(them, mid, normalize(them.origin - us.origin), 2);
 	us.StartSoundDef("Player.BlockImpact", CHAN_AUTO, true);

@@ -46,26 +46,31 @@ void GaugeRun(void) {
     GaugeExpect(HeroActions_SpendEX(pl, 100) && pl.m_ex == 0, "spend one full charge");
     HeroActions_UpdateGauge(pl, 0.1);
     GaugeExpect(fabs(pl.m_ex - 0.1) < 0.0001, "no overflow banked at cap");
+    /* sokky 2027-01-02: a death is a lost round outside arena rounds
+     * (+50, once), and the meter carries over respawns */
     pl.m_ex = 12.5;
     pl.Death(world, world, 1, '0 0 1', pl.origin, 0);
-    GaugeExpect(pl.m_ex == pl.m_exMax && pl.m_exDeathAwardPending,
-        "death immediately fills EX");
+    GaugeExpect(pl.m_ex == 62.5 && pl.m_exDeathAwardPending,
+        "death adds 50");
     HeroActions_Reset(pl);
-    GaugeExpect(pl.m_ex == pl.m_exMax && pl.m_exDeathAwardPending,
+    GaugeExpect(pl.m_ex == 62.5 && pl.m_exDeathAwardPending,
         "death award survives temporary spectator reset");
     pl.health = 100;
     HeroActions_InitResources(pl);
-    GaugeExpect(pl.m_ex == pl.m_exMax && !pl.m_exDeathAwardPending,
-        "respawn keeps full EX and consumes carry state");
+    GaugeExpect(pl.m_ex == 62.5 && !pl.m_exDeathAwardPending,
+        "respawn keeps the meter and consumes carry state");
     HeroActions_InitResources(pl);
-    GaugeExpect(pl.m_ex == 0, "later fresh hero initialization starts empty");
+    GaugeExpect(pl.m_ex == 62.5, "same hero keeps the meter");
+    pl.classname = "hero_juliet";
+    HeroActions_InitResources(pl);
+    GaugeExpect(pl.m_ex == 0, "a different hero starts empty");
     pl.m_ex = 37;
     pl.Input(world, "Incapacitate", "");
-    GaugeExpect(pl.m_ex == pl.m_exMax && pl.m_exDeathAwardPending,
-        "recoverable frozen death also fills EX");
+    GaugeExpect(pl.m_ex == 87 && pl.m_exDeathAwardPending,
+        "recoverable frozen death also adds 50, once");
     pl.Input(world, "Revive", "");
-    GaugeExpect(pl.m_ex == pl.m_exMax && !pl.m_exDeathAwardPending,
-        "thaw keeps the death-awarded charge");
+    GaugeExpect(pl.m_ex == 87 && !pl.m_exDeathAwardPending,
+        "thaw keeps the charge");
     pl.Destroy();
     opponent.Destroy();
     print(sprintf("EX_GAUGE_PASS: %i native assertions\n", gaugeChecks));

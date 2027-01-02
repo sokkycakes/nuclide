@@ -81,6 +81,15 @@ float HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float da
 void HeroActions_InitResources(entity player);
 #ifdef SERVER
 void HeroActions_FillEXOnDeath(entity player);
+#ifdef SERVER
+var float autocvar_groove_ex_onHit = 25;
+var float autocvar_groove_ex_onClash = 25;
+var float autocvar_groove_ex_onBlock = 10;
+var float autocvar_groove_ex_onRoundLoss = 50;
+var float autocvar_groove_ex_clashCooldown = 0.5;
+void HeroActions_GainEX(entity player, float amount, string why);
+void HeroActions_ClashEX(entity a, entity b);
+#endif
 #endif
 
 /* Phase 5+ */

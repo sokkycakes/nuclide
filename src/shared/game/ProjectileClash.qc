@@ -70,6 +70,7 @@ ncProjectile::ClashWith(entity eOther)
 
 	ncProjectile shot = (ncProjectile)eOther;
 	float otherSize = shot.m_clashSize;
+	if (owner != shot.owner) HeroActions_ClashEX(owner, shot.owner);
 
 	if (max(m_clashSize, otherSize) < 2) {
 		return (false);
@@ -104,6 +105,7 @@ ncProjectile::ClashWith(entity eOther)
 void
 ncProjectile::ClashHitscan(entity bullet)
 {
+	if (bullet) HeroActions_ClashEX(bullet.owner, owner);
 	if (!ClashAbsorb()) {
 		ClashDestroyed(bullet);
 	}

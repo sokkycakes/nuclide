@@ -1240,15 +1240,31 @@ HeroActions_InitResources(entity player)
 	} else {
 		pl.m_heroGrooveType = HERO_GROOVE_EX;
 	}
+	float exCarried = pl.m_ex;
 	pl.m_drive = 0;
 	pl.m_ex = 0;
 #ifdef SERVER
-	/* Death can be followed by a temporary spectator reset before respawn. */
-	if (pl.m_exDeathAwardPending && pl.m_heroGrooveType == HERO_GROOVE_EX) {
-		pl.m_ex = pl.m_exMax;
-		if (pl.health > 0 && !pl.IsFakeSpectator())
-			pl.m_exDeathAwardPending = false;
+	/* EX meter (sokky 2027-01-02): it carries over respawns and rounds.
+	 * The arena rules zero it when a match starts (*exreset) and add the
+	 * round-loss bonus (*exbonus) just before they respawn the fighters. */
+	if (pl.m_heroGrooveType == HERO_GROOVE_EX) {
+		pl.m_ex = bound(0.0f, exCarried, pl.m_exMax);
+		/* a different hero starts empty */
+		if (STRING_SET(pl.m_exHero) && pl.m_exHero != pl.classname) pl.m_ex = 0;
+		pl.m_exHero = pl.classname;
+		if (userinfo.GetInteger(pl, "*exreset") != 0i) {
+			pl.m_ex = 0;
+			userinfo.SetString(pl, "*exreset", "");
+		}
+		int exBonus = userinfo.GetInteger(pl, "*exbonus");
+		if (exBonus != 0i) {
+			pl.m_ex = bound(0.0f, pl.m_ex + exBonus, pl.m_exMax);
+			userinfo.SetString(pl, "*exbonus", "");
+		}
 	}
+	/* Death can be followed by a temporary spectator reset before respawn. */
+	if (pl.m_exDeathAwardPending && pl.health > 0 && !pl.IsFakeSpectator())
+		pl.m_exDeathAwardPending = false;
 	if (pl.m_infiniteGroove && cvar("sv_cheats") == 1) {
 		pl.m_drive = pl.m_driveMax;
 		pl.m_ex = pl.m_exMax;
@@ -1269,9 +1285,42 @@ HeroActions_FillEXOnDeath(entity player)
 	if (!player) return;
 	ncPlayer pl = (ncPlayer)player;
 	if (pl.m_heroGrooveType != HERO_GROOVE_EX || pl.m_exMax <= 0) return;
-	pl.m_ex = pl.m_exMax;
+	/* In arena rounds the rules give the loser's bonus at the next round
+	 * (a time-up loss has no death). Elsewhere a death counts as a lost
+	 * round. Death and Incapacitate both land here: pay once. */
+	if (userinfo.GetInteger(pl, "*exrounds") != 0i || pl.m_exDeathAwardPending) return;
 	pl.m_exDeathAwardPending = true;
+	HeroActions_GainEX(pl, autocvar_groove_ex_onRoundLoss, "lost");
+}
+
+/* EX meter gains (sokky 2027-01-02): 25 when hit, 25 per bullet or melee
+ * clash, 10 per blocked attack, 50 for losing a round. */
+void
+HeroActions_GainEX(entity player, float amount, string why)
+{
+	ncPlayer pl = (ncPlayer)player;
+	if (!pl || amount <= 0 || !is.Player(pl) || pl.m_heroGrooveType != HERO_GROOVE_EX || pl.m_exMax <= 0) return;
+	pl.m_ex = bound(0.0f, pl.m_ex + amount, pl.m_exMax);
 	pl.SendFlags |= PLAYER_HERO_ACTIONS;
+	if (autocvar_hero_actions_debug)
+		print(sprintf("[hero_actions] ex +%g (%s) = %g/%i player=%d\n", amount, why, pl.m_ex, pl.m_exMax, num_for_edict(pl)));
+}
+
+/* A clash pays each side once, at most every groove_ex_clashCooldown s,
+ * so a stream of bullets trading or a ball eating a spray can't fill the
+ * bar in a second. */
+void
+HeroActions_ClashEX(entity a, entity b)
+{
+	entity side[2];
+	side[0] = a; side[1] = b;
+	if (!a || !b || a == b || !is.Player(a) || !is.Player(b)) return;
+	for (int i = 0; i < 2; i++) {
+		ncPlayer pl = (ncPlayer)side[i];
+		if (pl.m_exClashNext > time) continue;
+		pl.m_exClashNext = time + autocvar_groove_ex_clashCooldown;
+		HeroActions_GainEX(pl, autocvar_groove_ex_onClash, "clash");
+	}
 }
 #endif
 

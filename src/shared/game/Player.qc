@@ -4978,6 +4978,8 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 		}
 		if (damagePoints < preGuardDamage) {
 			HeroGuardImpact_Send(this, attacker, dmgDir, hitLocation);
+			if (attacker != this && (attacker.flags & FL_CLIENT))
+				HeroActions_GainEX(this, autocvar_groove_ex_onBlock, "block");
 			if (m_stilettoPunishState == prePunishState) {
 				ArchCharge_OnGuardBlock(this);
 				ArchDoom_OnGuardHit(this, attacker);
@@ -5046,6 +5048,7 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 	 * returned above, so they never count. Duel's time-up decision
 	 * (duel_timeUpRule) reads these; Arena_SetupRound clears them. */
 	if (damagePoints > 0 && attacker != this && (attacker.flags & FL_CLIENT)) {
+		HeroActions_GainEX(this, autocvar_groove_ex_onHit, "hit");
 		userinfo.SetInteger(attacker, "*rdmg",
 			userinfo.GetInteger(attacker, "*rdmg") + (int)damagePoints);
 		userinfo.SetInteger(attacker, "*rhits",
