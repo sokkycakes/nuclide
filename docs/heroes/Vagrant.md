@@ -43,22 +43,37 @@ python Tools/stiletto/build_vagrant_coldsteel.py "D:/Games/CSOnline Extracted/ds
 | Input | Action |
 |-------|--------|
 | **M1** | Throw knife projectile (arc physics, 1 shot, 2s reload) |
-| **Q**  | Melee swing (89u range) + bullet cut + backstab |
+| **Q**  | Melee swing (89u, 2 HP, 1 s) + bullet cut + backstab; unarmed 44u, 1 HP, 0.8 s while the knife is thrown |
 | **M2** | Warpknife: throw / teleport / hold-to-pickup (1.5s) |
 | **R**  | — (no function) |
 
-### One knife (shared cooldown)
+### One knife (shared resource)
 
-Vagrant has one knife (sokky, 2027-01-01). The primary throw, the warpknife
-throw and the melee all start the same **2 s** cooldown
-(`vagrant_knifeCooldown`), and none of the three can start while it runs.
-The melee therefore no longer repeats every 0.5 s.
+Vagrant has one knife (sokky, 2027-01-01; melee tweaks 2027-01-02).
 
-While the warpknife is out (flying or stuck), the throw and the melee are
-also blocked, until Vagrant warps to it, picks it up or it despawns
-(`vagrant_oneKnifeOut 0` turns this part off). Warping to the knife, the
-phase charge, and the wall cling kick and dash are not knife uses and keep
-their own cooldowns.
+| Action | Damage | Reach | Cooldown |
+|--------|--------|-------|----------|
+| Primary throw | 3 | projectile | knife away **2 s** (`vagrant_knifeCooldown`) |
+| Warpknife throw | 1 | projectile | knife away **2 s**, and while the warpknife is out |
+| Melee with the knife | **2** (`vagrant_meleeDamage`) | 89u (def `melee_range`) | **1 s** (`vagrant_meleeCooldown`) |
+| Backstab (knife only) | lethal | 89u | **2 s** |
+| Unarmed melee (knife away) | **1** (`vagrant_unarmedDamage`) | **44u** (`vagrant_unarmedRange`) | **0.8 s** (`vagrant_unarmedCooldown`) |
+
+- While the knife is away, neither throw can start. The melee still works,
+  as the unarmed hit, which can't backstab.
+- A melee's cooldown also holds off both throws (one resource).
+- The knife is in hand again when the primary throw's 2 s rearm ends, or
+  when Vagrant warps to the warpknife (teleport or phase charge), picks it
+  up or it despawns. After a warp the melee is armed at once, but the
+  throws still wait out the 2 s from the warpknife throw.
+- `vagrant_oneKnifeOut 0`: a warpknife that is out no longer keeps the
+  knife away past the 2 s.
+- Warping, the phase charge, and the wall cling kick and dash are not knife
+  uses.
+- The HUD's grey knife counter and timer show the wait until a throw is
+  possible (the longer of the melee cooldown and the knife being away).
+- Unarmed still cuts bullets and still plays the knife slash on the
+  viewmodel.
 
 ## Backstab
 
@@ -121,11 +136,12 @@ freeze; the cling windup is the cost there.
 
 - 1 round clip, 2-second reload
 - Projectile: MOVETYPE_TOSS, gravity 1.0, velocity 1100, modelscale 5
-- During the 2s reload: melee, throw, and warpknife throw are all blocked (the shared knife cooldown above; the same happens after a melee or a warpknife throw)
+- During the 2s reload: throw and warpknife throw are blocked; melee is the unarmed hit (see One knife above)
 
 ## Melee
 
-- 89 unit range (75% of Collier's 118)
+- 89 unit range (75% of Collier's 118) with the knife, 44 unarmed
+- 2 damage with the knife, 1 unarmed (see One knife above)
 - Simple forward traceline (no hull trace, no cleave)
 - Can cut projectiles (`can_cut`) with a 1.75s deflect cooldown
 - Full clip/ammo/reserve integration

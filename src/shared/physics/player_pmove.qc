@@ -590,6 +590,7 @@ ncPlayer::Physics_InputPostMove(void)
 	m_timeUntilNextIdle = max(0, m_timeUntilNextIdle - input_timelength);
 	m_heroMeleeHolster = max(0, m_heroMeleeHolster - input_timelength);
 	m_heroMeleeCooldown = max(0, m_heroMeleeCooldown - input_timelength);
+	m_vagrantKnifeAway = max(0, m_vagrantKnifeAway - input_timelength);
 	m_meleeClashLock = max(0, m_meleeClashLock - input_timelength);
 	m_weaponAnimTime += input_timelength;
 

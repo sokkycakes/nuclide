@@ -4,14 +4,22 @@
 
 var bool autocvar_hero_actions_debug = false;
 
-/* Vagrant has one knife (sokky 2027-01-01): the primary throw, the warpknife
- * throw and the melee each start this shared cooldown, in seconds, and none
- * of them can start while it runs. */
+/* Vagrant has one knife (sokky 2027-01-01/02). Throwing it (primary or
+ * warpknife) sends it away for this long, in seconds: no throw or warpknife
+ * throw until it is back, and the melee is the unarmed one meanwhile. */
 var float autocvar_vagrant_knifeCooldown = 2.0f;
-/* 1: while the warpknife is out (stuck or flying), the throw and the melee
- * are blocked too, until Vagrant warps to it, picks it up or it despawns.
- * Warping to it and the wall cling kick and dash still work. */
+/* 1: while the warpknife is out (stuck or flying) the knife stays away too,
+ * until Vagrant warps to it, picks it up or it despawns. */
 var float autocvar_vagrant_oneKnifeOut = 1;
+/* Melee with the knife in hand: damage, reach, and the shared cooldown it
+ * starts (it also holds off the throws). A backstab starts 2 s instead. */
+var float autocvar_vagrant_meleeDamage = 2.0f;
+var float autocvar_vagrant_meleeCooldown = 1.0f;
+/* Unarmed melee while the knife is away: damage, reach (the knife's is the
+ * def's melee_range, 89), cooldown. It can't backstab. */
+var float autocvar_vagrant_unarmedDamage = 1.0f;
+var float autocvar_vagrant_unarmedRange = 44.0f;
+var float autocvar_vagrant_unarmedCooldown = 0.8f;
 
 #define HERO_GROOVE_DRIVE 0
 #define HERO_GROOVE_EX    1
@@ -62,7 +70,13 @@ bool HeroActions_InMovementAbility(entity player);
 bool HeroActions_GuardLocked(entity player);
 bool HeroActions_CanAttack(entity player);
 bool HeroActions_VagrantKnifeBusy(entity player);
+bool HeroActions_VagrantKnifeAway(entity player);
+float HeroActions_VagrantKnifeWait(entity player);
 void HeroActions_VagrantKnifeSpend(entity player);
+void HeroActions_VagrantMeleeSpend(entity player, bool armed);
+#ifdef SERVER
+bool HeroActions_VagrantArmed(entity player);
+#endif
 float HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage, bool parryable);
 void HeroActions_InitResources(entity player);
 #ifdef SERVER

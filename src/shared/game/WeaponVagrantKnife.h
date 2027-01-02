@@ -87,6 +87,10 @@ public:
 #ifdef SERVER
 	virtual void PrimaryAttack(void);
 	virtual void ApplyMeleeDamage(entity, vector, vector);
+	/* unarmed (knife away): shorter reach, less damage, no backstab */
+	virtual float GetMeleeRange(void);
+	virtual float GetMeleeDamage(void);
 	bool m_backstabConnected;
+	bool m_vagrantArmed;
 #endif
 };
