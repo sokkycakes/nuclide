@@ -209,14 +209,129 @@ Spectator_DrawCrosshair(vector hudMins, vector hudSize)
 	Font_DrawText_RGBA(crossPos, "+", SPECHUD_FG_COLOR, 1.0f, FONT_SPEC);
 }
 
-/** Entry point: draws the framework spectator chrome for the local observer. */
+/* The watched player's heart follows the game HUD's own health icon
+   (bulwark-engine data/panorama/scripts/web/hud.js HpBox): the heart,
+   tinted blue at full health and white below it; the broken heart at 1 HP,
+   pulsing red once a second; the cross when dead; and a 0.5 s shake that
+   flashes red on the first fifth whenever their health drops. The art is the
+   HUD's own (nuclide base/data/web/hud/assets), rasterised to gfx/spechud. */
+#define SPECHUD_HP_FULL	"gfx/spechud/hp_full.png"
+#define SPECHUD_HP_LOW	"gfx/spechud/hp_low.png"
+#define SPECHUD_HP_DEAD	"gfx/spechud/hp_dead.png"
+#define SPECHUD_HP_SIZE	35	/* the HUD's heart at its 1080-line stage */
+#define SPECHUD_SHAKE_TIME	0.5
+#define SPECHUD_SHAKE_PX	10
+
+static float g_specHpEnt;
+static float g_specHpLast;
+static float g_specHpShakeEnd;
+
+/** TF2-style plate for the player being watched, low in the middle of the
+ * screen: the HUD's health heart and their name. Drawn in the chase and
+ * first-person modes, not in free cam. */
+static void
+Spectator_DrawTargetPlate(vector hudMins, vector hudSize)
+{
+	if (CLPF_spectating_Mode() == SPECMODE_FREE)
+		return;
+
+	ncSpectator spec = (ncSpectator)pSeat->m_ePlayer;
+
+	if (!spec || spec.m_spectatingEntity <= 0)
+		return;
+
+	string nameStr = getplayerkeyvalue(spec.m_spectatingEntity - 1, "name");
+
+	if (!STRING_SET(nameStr))
+		return;
+
+	ncPlayer target = (ncPlayer)findfloat(world, ::entnum, spec.m_spectatingEntity);
+	float hp = 0;
+	float hpMax = 0;
+
+	if (target) {
+		hp = rint(max(0, target.health));
+		/* max_health isn't networked; the hero decl sets it at spawn */
+		if (STRING_SET(target.declclass))
+			hpMax = stof(EntityDef_GetKeyValue(target.declclass, "max_health"));
+		if (hpMax <= 0)
+			hpMax = max(100, hp);
+	}
+
+	/* a new target starts without a shake */
+	if (g_specHpEnt != spec.m_spectatingEntity) {
+		g_specHpEnt = spec.m_spectatingEntity;
+		g_specHpLast = hp;
+		g_specHpShakeEnd = 0;
+	}
+	if (hp < g_specHpLast)
+		g_specHpShakeEnd = time + SPECHUD_SHAKE_TIME;
+	g_specHpLast = hp;
+
+	float scale = max(0.7f, hudSize[1] / 1080);
+	float heartSize = rint(SPECHUD_HP_SIZE * scale);
+	float lineHeight = Font_GetHeight(FONT_SPEC);
+	float nameWidth = Font_StringWidth(nameStr, true, FONT_SPEC);
+	float gap = SPECHUD_PAD_X / 2;
+	float panelHeight = max(heartSize, lineHeight) + (SPECHUD_BAR_VPAD * 2);
+	float panelWidth = SPECHUD_PAD_X + heartSize + gap + nameWidth + SPECHUD_PAD_X;
+	vector panelPos = hudMins + [rint((hudSize[0] - panelWidth) / 2), rint(hudSize[1] * 0.84) - panelHeight];
+
+	drawfill(panelPos, [panelWidth, panelHeight], SPECHUD_BAR_COLOR, SPECHUD_BAR_ALPHA, DRAWFLAG_NORMAL);
+
+	vector heartPos = panelPos + [SPECHUD_PAD_X, rint((panelHeight - heartSize) / 2)];
+	float shakeLeft = g_specHpShakeEnd - time;
+	vector tint = [1, 1, 1];
+	string pic = SPECHUD_HP_FULL;
+
+	if (hp <= 0) {
+		/* the HUD draws the cross 1.45x the heart, centred the same */
+		float deadSize = rint(heartSize * 50.87 / 35);
+		heartPos -= [rint(7.38 * heartSize / 35), rint(8.87 * heartSize / 35)];
+		drawpic(heartPos, SPECHUD_HP_DEAD, [deadSize, deadSize], tint, 1.0f, DRAWFLAG_NORMAL);
+	} else {
+		if (hp == 1) {
+			pic = SPECHUD_HP_LOW;
+			/* hud.js hpLowPulseBucket: a 1 Hz sine in five steps */
+			if (shakeLeft <= 0) {
+				float bucket = rint(((sin(time * M_PI * 2) + 1) * 0.5) * 4);
+				if (bucket > 0)
+					tint = [1, 1.0f - (bucket * 0.1875f), 1.0f - (bucket * 0.1875f)];
+			}
+		} else if (hp >= hpMax && shakeLeft <= 0) {
+			tint = [0.302f, 0.6f, 1.0f];	/* #4d99ff */
+		}
+
+		if (shakeLeft > 0) {
+			float shakePx = SPECHUD_SHAKE_PX * scale * (shakeLeft / SPECHUD_SHAKE_TIME);
+			heartPos += [rint((random() * 2 - 1) * shakePx), rint((random() * 2 - 1) * shakePx)];
+			if (shakeLeft > SPECHUD_SHAKE_TIME * 0.8)
+				tint = [1, 0, 0];
+		}
+
+		drawpic(heartPos, pic, [heartSize, heartSize], tint, 1.0f, DRAWFLAG_NORMAL);
+	}
+
+	vector namePos = panelPos + [SPECHUD_PAD_X + heartSize + gap, rint((panelHeight - lineHeight) / 2)];
+	Font_DrawText_RGBA(namePos, nameStr, SPECHUD_FG_COLOR, 1.0f, FONT_SPEC);
+}
+
+/** Entry point: draws the framework spectator chrome for the local observer.
+ * Which parts draw is set by the cvars in spectatorhud_cvars.qc. */
 void
 Spectator_DrawHUD(void)
 {
 	vector hudMins = g_hudmins;
 	vector hudSize = g_hudres;
 
-	Spectator_DrawTopBar(hudMins, hudSize);
-	Spectator_DrawBottomBar(hudMins, hudSize);
-	Spectator_DrawCrosshair(hudMins, hudSize);
+	if (autocvar_cl_spectatorBars) {
+		Spectator_DrawTopBar(hudMins, hudSize);
+		Spectator_DrawBottomBar(hudMins, hudSize);
+	}
+
+	if (autocvar_cl_spectatorPlate)
+		Spectator_DrawTargetPlate(hudMins, hudSize);
+
+	if (autocvar_cl_spectatorCrosshair)
+		Spectator_DrawCrosshair(hudMins, hudSize);
 }

@@ -14,6 +14,13 @@
  * OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 */
 
+/* Stiletto spectators (sokky 2027-01-02): no top/bottom bars and no
+   crosshair, and a name + health plate for the watched player instead.
+   Cvars cl_spectatorBars/Plate/Crosshair, see src/client/spectatorhud_cvars.qc. */
+#define SPECHUD_BARS_DEFAULT 0
+#define SPECHUD_PLATE_DEFAULT 1
+#define SPECHUD_CROSSHAIR_DEFAULT 0
+
 vector g_hudmins;
 vector g_hudres;
 
