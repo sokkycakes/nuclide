@@ -20,6 +20,9 @@ static void ParryExpect(bool result, string label) {
 static void ParryRaise(ncPlayer pl) {
     HeroActions_ClearGuard(pl);
     pl.m_julietDashRecovery = 0;
+    /* A hit on an empty guard stuns (Guard Break); start each raise clean. */
+    pl.m_stilettoPunishState = 0;
+    pl.m_stilettoPunishTime = 0;
     pl.m_heroGuardHP = 2;
     pl.m_heroGuardHPMax = 2;
     pl.m_drive = 1000;
@@ -65,7 +68,8 @@ static void ParryRun(void) {
     ParryExpect(pl.m_heroGuardHP == 1 && pl.m_drive == 800, "late hit consumes ordinary resources");
     ParryExpect(HeroActions_ApplyGuardDamageRules(pl, attacker, 10, false) == 0, "ten damage hit costs final guard point and is fully blocked");
     ParryExpect(pl.m_heroGuardHP == 0 && pl.m_drive == 600, "two hits spend two guard points and Drive pips");
-    ParryExpect(HeroActions_ApplyGuardDamageRules(pl, attacker, 10, false) == 10, "empty guard lets next hit through");
+    ParryExpect(HeroActions_ApplyGuardDamageRules(pl, attacker, 10, false) == 0
+        && pl.m_stilettoPunishState == STILETTO_PUNISH_GUARDBREAK, "third hit on an empty guard is a Guard Break");
     ParryRaise(pl);
     ParryExpect(HeroActions_ApplyGuardDamageRules(pl, attacker, 0.5, false) == 0 && pl.m_heroGuardHP == 1, "fractional damage still costs one guard point");
     ParryRaise(pl);

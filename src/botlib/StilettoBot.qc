@@ -12,7 +12,8 @@
  *          inside reach, thrown-weapon volleys with gravity lead, reactive
  *          jumps / wall jumps / air dashes, stuck recovery, spawn roaming.
  * Phase 2: threat reads (incoming projectiles, melee lunges) that raise guard
- *          timed for the parry window, only while guard HP can still absorb
+ *          after a human-like reaction time, only sometimes timed for the
+ *          parry window, and only while guard HP can still absorb
  *          a hit (guard HP is per-life, no regen); per-hero kits — Vagrant warpknife
  *          throw/teleport/charge, Collier reloads + grapple, Archstiletto
  *          lunge charge + axe, Juliet stored charge with dodge cancel;
@@ -27,6 +28,29 @@
  *   bot_stiletto_orbit      260 preferred fighting distance for strafing
  *   bot_stiletto_useTool    1   hero tool use (warpknife / grapple / lunge)
  *   bot_stiletto_guard      1   guard / parry reads
+ *   bot_stiletto_guardChance   -1  chance to guard a projectile it sees coming
+ *                                  (-1 = by bot_skill: 0.55 / 0.75 / 0.9)
+ *   bot_stiletto_parryChance   -1  chance a guard is timed for a Perfect Guard;
+ *                                  the rest go up early and only block
+ *                                  (-1 = by bot_skill: 0.05 / 0.15 / 0.3)
+ *   bot_stiletto_guardReaction -1  seconds before the bot can react to a new
+ *                                  projectile, +-30% per threat
+ *                                  (-1 = by bot_skill: 0.32 / 0.22 / 0.15)
+ *   bot_stiletto_followDelay   -1  Vagrant: seconds (+-40%) before acting on a
+ *                                  new opening: a warpknife stuck in the
+ *                                  target, or the end of a warp lockout
+ *                                  (-1 = by bot_skill: 0.55 / 0.4 / 0.25)
+ *   bot_stiletto_phaseChance   -1  Vagrant: chance to take a phase charge when
+ *                                  it gets the opening; otherwise it waits
+ *                                  1.2 to 2.5 s and rolls again
+ *                                  (-1 = by bot_skill: 0.4 / 0.65 / 0.85)
+ *   bot_stiletto_actionGap     -1  Vagrant: seconds (+-30%) between two
+ *                                  different attacks (throw, warpknife, melee)
+ *                                  (-1 = by bot_skill: 0.7 / 0.45 / 0.27)
+ *   bot_stiletto_aimTrack      -1  Vagrant: how often the throw lead re-reads
+ *                                  the target's velocity, +-20%, with +-20%
+ *                                  error per read (-1 = by bot_skill:
+ *                                  0.5 / 0.35 / 0.2)
  *   bot_stiletto_stomp      1   goomba stomp attempts
  *   bot_stiletto_debug      0   console trace
  *   bot_skill               1-3 reaction time, aim error, parry timing
@@ -40,7 +64,14 @@ var float autocvar_bot_stiletto_rangedMax = 900.0f;
 var float autocvar_bot_stiletto_orbit = 260.0f;
 var bool autocvar_bot_stiletto_useTool = true;
 var bool autocvar_bot_stiletto_guard = true;
+var float autocvar_bot_stiletto_guardChance = -1.0f;
+var float autocvar_bot_stiletto_parryChance = -1.0f;
+var float autocvar_bot_stiletto_guardReaction = -1.0f;
 var bool autocvar_bot_stiletto_stomp = true;
+var float autocvar_bot_stiletto_followDelay = -1.0f;
+var float autocvar_bot_stiletto_phaseChance = -1.0f;
+var float autocvar_bot_stiletto_actionGap = -1.0f;
+var float autocvar_bot_stiletto_aimTrack = -1.0f;
 var bool autocvar_bot_stiletto_debug = false;
 
 #define STB_WISHSPEED		400.0f
@@ -112,25 +143,178 @@ StilettoBot_AimError(void)
 	}
 }
 
-/* skill 1..3 -> how far ahead of impact guard goes up. The perfect-parry
-   window is the first HERO_GUARD_PARRY_TIME (0.1 s) after raising guard, so a
-   lead near that lands parries; a longer lead still blocks for guard HP. */
+/* Guard timing (sokky 2026-12-30: the bot Perfect Guarded far too often and
+   too consistently). It used to raise guard a fixed lead before every
+   projectile it could see, with no reaction time, so most shots landed in the
+   HERO_GUARD_PARRY_TIME (0.1 s) window. Now each new threat gets one plan:
+   whether to guard at all, how soon it can react, and whether this guard is
+   timed for a Perfect Guard or goes up early and just blocks. */
+
+/* chance to guard a projectile at all */
 static float
-StilettoBot_GuardLead(void)
+StilettoBot_GuardChance(void)
 {
+	if (autocvar_bot_stiletto_guardChance >= 0.0f) {
+		return (bound(0.0f, autocvar_bot_stiletto_guardChance, 1.0f));
+	}
 	switch (cvar("bot_skill")) {
 	case 1:
-		return (0.30f);
+		return (0.55f);
 	case 3:
-		return (0.09f);
+		return (0.9f);
 	default:
-		return (0.16f);
+		return (0.75f);
 	}
 }
 
-/* A raised guard only absorbs a hit while guard HP remains (and, on the Drive
-   groove, a Drive pip to pay for it). Guard HP is per-life with no regen, so
-   once it is gone a guard just locks the bot out of attacking. */
+/* chance a guard is timed to land inside the perfect-parry window */
+static float
+StilettoBot_ParryChance(void)
+{
+	if (autocvar_bot_stiletto_parryChance >= 0.0f) {
+		return (bound(0.0f, autocvar_bot_stiletto_parryChance, 1.0f));
+	}
+	switch (cvar("bot_skill")) {
+	case 1:
+		return (0.05f);
+	case 3:
+		return (0.3f);
+	default:
+		return (0.15f);
+	}
+}
+
+/* seconds from first seeing a projectile to being able to react */
+static float
+StilettoBot_GuardReaction(void)
+{
+	if (autocvar_bot_stiletto_guardReaction >= 0.0f) {
+		return (autocvar_bot_stiletto_guardReaction);
+	}
+	switch (cvar("bot_skill")) {
+	case 1:
+		return (0.32f);
+	case 3:
+		return (0.15f);
+	default:
+		return (0.22f);
+	}
+}
+
+/* Vagrant fairness (sokky 2027-01-01: the Vagrant bot felt too hard).
+   Measured: it obeyed every cooldown, but it took each opening on the first
+   legal frame (phase charge 0.2 to 0.4 s after the warpknife stuck, the next
+   hit on the frame the lockout ended), threw knife and warpknife on the same
+   frame, led throws with the target's exact velocity, and bot_skill changed
+   none of that. These give it a human-ish delay, a chance to pass on the
+   phase, one attack per decision and a lagging read of the target's motion.
+   Report: https://claude.ai/artifact/Nw49Vri6tdEu7YrkGDhHHT */
+#define STB_ACT_NONE	0
+#define STB_ACT_THROW	1
+#define STB_ACT_WARP	2
+#define STB_ACT_MELEE	3
+
+static float
+StilettoBot_BySkill(float overrideValue, float s1, float s2, float s3)
+{
+	if (overrideValue >= 0.0f) {
+		return (overrideValue);
+	}
+	switch (cvar("bot_skill")) {
+	case 1:
+		return (s1);
+	case 3:
+		return (s3);
+	default:
+		return (s2);
+	}
+}
+
+static float
+StilettoBot_FollowDelay(void)
+{
+	return (StilettoBot_BySkill(autocvar_bot_stiletto_followDelay, 0.55f, 0.4f, 0.25f) * random(0.6f, 1.4f));
+}
+
+static float
+StilettoBot_PhaseChance(void)
+{
+	return (bound(0.0f, StilettoBot_BySkill(autocvar_bot_stiletto_phaseChance, 0.4f, 0.65f, 0.85f), 1.0f));
+}
+
+static float
+StilettoBot_ActionGap(void)
+{
+	return (StilettoBot_BySkill(autocvar_bot_stiletto_actionGap, 0.7f, 0.45f, 0.27f) * random(0.7f, 1.3f));
+}
+
+static float
+StilettoBot_AimTrack(void)
+{
+	return (StilettoBot_BySkill(autocvar_bot_stiletto_aimTrack, 0.5f, 0.35f, 0.2f) * random(0.8f, 1.2f));
+}
+
+/* may a Vagrant bot start an attack of this kind now? */
+static bool
+StilettoBot_ActReady(ncBot me, int kind)
+{
+	if (time < me.m_stbFollowAt) {
+		return (false);
+	}
+	if (me.m_stbLastActKind != STB_ACT_NONE && me.m_stbLastActKind != kind
+		&& time < me.m_stbActGapUntil) {
+		return (false);
+	}
+	return (true);
+}
+
+static void
+StilettoBot_ActUsed(ncBot me, int kind)
+{
+	me.m_stbLastActKind = kind;
+	me.m_stbActGapUntil = time + StilettoBot_ActionGap();
+}
+
+/* Roll the plan for a newly seen threat. The predicted impact is to the
+   bot's centre, a little after the real touch, so the parry lead (0.04 to
+   0.09 s) lands inside the 0.1 s window and the early lead (0.17 to 0.4 s)
+   lands outside it. */
+static void
+StilettoBot_PlanGuard(ncBot me, float eta, bool meleeRead)
+{
+	me.m_stbPlanEnt = me.m_stbThreatEnt;
+	me.m_stbPlanImpact = time + eta;
+	me.m_stbPlanDone = 0.0f;
+
+	/* melee reads are already a gamble on position, not a reaction to a
+	   swing, so they go up at once and are not timed for a parry */
+	if (meleeRead) {
+		me.m_stbPlanReactAt = time;
+		me.m_stbPlanLead = 1.0f;
+		return;
+	}
+
+	if (random() >= StilettoBot_GuardChance()) {
+		me.m_stbPlanDone = 1.0f;
+		if (autocvar_bot_stiletto_debug) {
+			print(sprintf("%f ^xF50stiletto-bot^7 %s: guard: letting projectile through (eta %.2fs)\n",
+				time, me.netname, eta));
+		}
+		return;
+	}
+
+	me.m_stbPlanReactAt = time + StilettoBot_GuardReaction() * random(0.7f, 1.3f);
+
+	if (random() < StilettoBot_ParryChance()) {
+		me.m_stbPlanLead = random(0.04f, 0.09f);
+	} else {
+		me.m_stbPlanLead = random(0.17f, 0.4f);
+	}
+}
+
+/* A raised guard only absorbs a hit for free while guard HP remains (and, on
+   the Drive groove, a Drive pip to pay for it). With no guard HP left the next
+   blocked hit is a Guard Break stun, so the bot must not raise guard then. */
 static bool
 StilettoBot_CanBlock(ncPlayer pl)
 {
@@ -432,6 +616,7 @@ StilettoBot_ThreatETA(ncBot me, entity target, float meleeReachOfEnemy)
 		if (best < 0.0f || eta < best) {
 			best = eta;
 			me.m_stbThreatFrom = e.origin;
+			me.m_stbThreatEnt = e;
 		}
 	}
 
@@ -463,6 +648,7 @@ StilettoBot_ThreatETA(ncBot me, entity target, float meleeReachOfEnemy)
 			if (facing > 0.8f && (closingSpeed > 60.0f || dist < meleeReachOfEnemy) && random() < gamble) {
 				best = (dist < meleeReachOfEnemy) ? 0.08f : 0.2f;
 				me.m_stbThreatFrom = target.origin;
+				me.m_stbThreatEnt = target;
 				me.m_stbThreatMelee = 1.0f;
 			}
 		}
@@ -508,8 +694,14 @@ ncBot::StilettoRunAI(void)
 		m_stbStuckTime = 0.0f;
 		m_stbGoalTime = 0.0f;
 		m_stbGuardUntil = 0.0f;
+		m_stbPlanImpact = 0.0f;
 		m_stbToolHoldUntil = 0.0f;
 		m_stbJulietState = 0;
+		m_stbFollowAt = 0.0f;
+		m_stbWasLocked = 0.0f;
+		m_stbLastActKind = STB_ACT_NONE;
+		m_stbPhaseKnife = __NULL__;
+		m_stbLeadEnt = __NULL__;
 		if (m_stbGuardActive) {
 			HeroActions_SetGuardHeld(pl, false);
 			m_stbGuardActive = 0.0f;
@@ -555,6 +747,18 @@ ncBot::StilettoRunAI(void)
 	}
 	tool = m_stbToolKind;
 	meleeReach = StilettoBot_MeleeReach(kit);
+
+	/* Vagrant: the end of a warp transit or its recovery is an opening; a
+	   person needs a moment to see it before acting on it */
+	if (kit == STB_HERO_VAGRANT) {
+		float warpLocked = (pl.m_heroWarpTime > 0.0f || pl.m_heroWarpRecovery > 0.0f) ? 1.0f : 0.0f;
+
+		if (m_stbWasLocked && !warpLocked) {
+			m_stbFollowAt = time + StilettoBot_FollowDelay();
+			STBLog("warp lockout over, next attack in %.2fs", m_stbFollowAt - time);
+		}
+		m_stbWasLocked = warpLocked;
+	}
 
 	/* ncPlayer::Pain does not chain to ncBot::Pain, so detect hits by health */
 	if (health < m_stbLastHealth) {
@@ -624,24 +828,43 @@ ncBot::StilettoRunAI(void)
 
 		eta = StilettoBot_ThreatETA(this, target, enemyReach);
 
-		if (eta >= 0.0f && eta <= StilettoBot_GuardLead() && time >= m_stbNextGuard
-			&& m_stbGuardUntil <= time && !m_stbToolHoldUntil
-			&& pl.m_julietDashRecovery <= 0.0f) {
-			/* commit to a short guard only while a block can still absorb the
-			   hit; with guard HP gone the parry gamble just costs attack time */
-			/* do not guard a melee read when our own swing is ready: trade instead */
-			bool ownSwingReady = (m_stbThreatMelee > 0.0f && meleeReach > 0.0f
-				&& dist >= 0.0f && dist <= meleeReach && time >= m_stbNextMelee);
+		if (eta < 0.0f) {
+			m_stbPlanImpact = 0.0f;
+		} else if (m_stbPlanImpact <= 0.0f || m_stbThreatEnt != m_stbPlanEnt
+			|| m_stbThreatMelee > 0.0f) {
+			/* a new threat (melee reads are re-rolled every scan) */
+			StilettoBot_PlanGuard(this, eta, m_stbThreatMelee > 0.0f);
+		} else {
+			/* same projectile: refresh the impact estimate */
+			m_stbPlanImpact = time + eta;
+		}
+	}
 
-			if (StilettoBot_CanBlock(pl) && !ownSwingReady) {
-				m_stbGuardUntil = time + min(STB_GUARD_MAX_HOLD, eta + 0.25f);
-				m_stbNextGuard = m_stbGuardUntil + 0.35f + (3 - bound(1, cvar("bot_skill"), 3)) * 0.2f;
-				/* melee reads are guesses; space them out */
-				if (m_stbThreatMelee > 0.0f) {
-					m_stbNextGuard += 1.0f;
-				}
-				STBLog("guard: %s threat in %.2fs", m_stbThreatMelee > 0.0f ? "melee" : "projectile", eta);
+	/* act on the plan every frame, not only on scans: the parry window is
+	   shorter than the scan interval */
+	if (autocvar_bot_stiletto_guard && m_stbPlanImpact > 0.0f && !m_stbPlanDone
+		&& time >= m_stbPlanReactAt && time >= m_stbPlanImpact - m_stbPlanLead
+		&& time >= m_stbNextGuard && m_stbGuardUntil <= time && !m_stbToolHoldUntil
+		&& pl.m_julietDashRecovery <= 0.0f) {
+		bool meleeThreat = (m_stbThreatMelee > 0.0f);
+		/* do not guard a melee read when our own swing is ready: trade instead */
+		bool ownSwingReady = (meleeThreat && meleeReach > 0.0f
+			&& dist >= 0.0f && dist <= meleeReach && time >= m_stbNextMelee);
+
+		/* commit to a short guard only while a block can still absorb the
+		   hit; with guard HP gone the gamble just costs attack time */
+		if (StilettoBot_CanBlock(pl) && !ownSwingReady) {
+			float toImpact = max(0.0f, m_stbPlanImpact - time);
+
+			m_stbPlanDone = 1.0f;
+			m_stbGuardUntil = time + min(STB_GUARD_MAX_HOLD, toImpact + random(0.18f, 0.32f));
+			m_stbNextGuard = m_stbGuardUntil + 0.35f + (3 - bound(1, cvar("bot_skill"), 3)) * 0.2f;
+			/* melee reads are guesses; space them out */
+			if (meleeThreat) {
+				m_stbNextGuard += 1.0f;
 			}
+			STBLog("guard: %s threat in %.2fs (lead %.2f)", meleeThreat ? "melee" : "projectile",
+				toImpact, m_stbPlanLead);
 		}
 	}
 
@@ -662,6 +885,10 @@ ncBot::StilettoRunAI(void)
 	} else if (!guarding && m_stbGuardActive) {
 		HeroActions_SetGuardHeld(pl, false);
 		m_stbGuardActive = 0.0f;
+	} else if (guarding && pl.m_archGrabWindow > 0.0f && target && targetVisible
+	    && vlen(target.origin - origin) < 240.0f) {
+		/* ArchStiletto just blocked a hit: Guard straight into the grab */
+		ArchCharge_ToolPress(pl);
 	} else if (guarding) {
 		/* the server expires guard 1.5 s after the last held update */
 		HeroActions_SetGuardHeld(pl, true);
@@ -744,8 +971,9 @@ ncBot::StilettoRunAI(void)
 		if (stompLane) {
 			/* pure pursuit of their xy while falling */
 			wishDir = (vlen(wishDir) > 0.1f) ? wishDir : g_vec_null;
-		} else if (guarding) {
-			/* hold ground while blocking; back off slightly */
+		} else if (guarding || ArchGrab_EscapeLocked(pl)) {
+			/* hold ground while blocking, or while an escaped grab keeps us
+			   from attacking; back off slightly */
 			wishDir = normalize(side * 0.6f - wishDir * 0.4f);
 		} else if (dist <= meleeReach * 1.1f && meleeReach > 0.0f) {
 			/* inside reach: keep pressing in with a little sidestep */
@@ -869,7 +1097,20 @@ ncBot::StilettoRunAI(void)
 			if (flight > 1.2f) {
 				flight = 1.2f;
 			}
-			aimPos += target.velocity * flight * 0.85f;
+			if (kit == STB_HERO_VAGRANT) {
+				/* read their motion now and then, with error, like a
+				   person would, instead of every frame */
+				if (m_stbLeadEnt != target || time >= m_stbLeadTime) {
+					m_stbLeadEnt = target;
+					m_stbLeadVel = [target.velocity[0] * random(0.8f, 1.2f),
+						target.velocity[1] * random(0.8f, 1.2f),
+						target.velocity[2] * random(0.8f, 1.2f)];
+					m_stbLeadTime = time + StilettoBot_AimTrack();
+				}
+				aimPos += m_stbLeadVel * flight * 0.85f;
+			} else {
+				aimPos += target.velocity * flight * 0.85f;
+			}
 			if (kit == STB_HERO_VAGRANT) {
 				aimPos[2] += 0.5f * STB_KNIFE_GRAVITY * flight * flight;
 			}
@@ -910,10 +1151,19 @@ ncBot::StilettoRunAI(void)
 
 	/* -------- 7. hero tool (held / released) -------- */
 	if (m_stbToolHoldUntil > 0.0f) {
-		if (time < m_stbToolHoldUntil) {
+		if (tool == STB_TOOL_LUNGE) {
+			/* Charged lunge: crouch builds the charge, a right click
+			   while still crouched lets it go. */
+			input_buttons |= INPUT_CROUCH;
+			if (time >= m_stbToolHoldUntil) {
+				input_buttons |= INPUT_HERO_TOOL;
+				m_stbToolHoldUntil = 0.0f;
+				STBLog("lunge: release charge");
+			}
+		} else if (time < m_stbToolHoldUntil) {
 			input_buttons |= INPUT_HERO_TOOL;
 		} else {
-			/* release frame: lunge launches, grapple hops */
+			/* release frame: grapple hops */
 			m_stbToolHoldUntil = 0.0f;
 			STBLog("tool release");
 		}
@@ -929,35 +1179,68 @@ ncBot::StilettoRunAI(void)
 
 				if (time >= pl.m_heroWarpNextTime && pl.m_heroWarpTime <= 0.0f) {
 					if (knife.m_warpAttachedPlayer) {
-						/* stuck in them: phase in behind and stab */
-						input_buttons |= INPUT_HERO_TOOL;
-						m_stbNextTool = time + 1.0f;
-						STBLog("warpknife: phase charge");
+						/* stuck in them: phase in behind and stab, after a
+						   reaction delay and only some of the time */
+						if (m_stbPhaseKnife != knife) {
+							m_stbPhaseKnife = knife;
+							m_stbPhaseAt = time + StilettoBot_FollowDelay();
+							m_stbPhaseGo = (random() < StilettoBot_PhaseChance()) ? 1.0f : 0.0f;
+							STBLog("warpknife: stuck in them, phase %s in %.2fs",
+								m_stbPhaseGo ? "planned" : "passed", m_stbPhaseAt - time);
+						}
+						if (time >= m_stbPhaseAt) {
+							if (!m_stbPhaseGo) {
+								/* passed on it: look again a bit later */
+								m_stbPhaseAt = time + random(1.2f, 2.5f);
+								m_stbPhaseGo = (random() < StilettoBot_PhaseChance()) ? 1.0f : 0.0f;
+							} else if (StilettoBot_ActReady(this, STB_ACT_WARP)) {
+								input_buttons |= INPUT_HERO_TOOL;
+								m_stbNextTool = time + 1.0f;
+								StilettoBot_ActUsed(this, STB_ACT_WARP);
+								STBLog("warpknife: phase charge");
+							}
+						}
 					} else if (knifeToTarget < 320.0f && dist > 360.0f) {
 						/* stuck in the world near them: teleport over */
 						input_buttons |= INPUT_HERO_TOOL;
 						m_stbNextTool = time + 1.0f;
 						STBLog("warpknife: teleport");
+					} else if (autocvar_vagrant_oneKnifeOut && knife.movetype == MOVETYPE_NONE
+						&& time - pl.m_heroWarpThrowTime > 2.5f) {
+						/* a missed warpknife holds his only knife: warp to it
+						   to get the throw and the melee back */
+						input_buttons |= INPUT_HERO_TOOL;
+						m_stbNextTool = time + 1.0f;
+						STBLog("warpknife: recall (missed, %d from them)", knifeToTarget);
 					} else {
 						m_stbNextTool = time + 0.3f;
 					}
 				}
-			} else if (dist > 220.0f && dist < 800.0f && facing > 0.95f && time >= pl.m_heroWarpNextTime) {
+			} else if (dist > 220.0f && dist < 800.0f && facing > 0.95f && time >= pl.m_heroWarpNextTime
+				&& !HeroActions_VagrantKnifeBusy(pl) && StilettoBot_ActReady(this, STB_ACT_WARP)) {
 				input_buttons |= INPUT_HERO_TOOL;
 				m_stbNextTool = time + 0.6f;
+				StilettoBot_ActUsed(this, STB_ACT_WARP);
 				STBLog("warpknife: throw at %d", dist);
 			}
 			break;
 		case STB_TOOL_LUNGE:
 			if (pl.m_stilettoLungeCooldown <= 0.0f && dist > 180.0f && dist < 620.0f
 				&& facing > 0.92f && fabs(heightDiff) < 160.0f) {
-				/* hold to charge, release fires toward the aim */
-				float chargeFor = (dist > 400.0f) ? 0.9f : 0.45f;
-				m_stbToolHoldUntil = time + chargeFor;
-				m_stbToolAim = target.origin;
-				m_stbNextTool = time + chargeFor + 2.0f;
-				input_buttons |= INPUT_HERO_TOOL;
-				STBLog("lunge: charging %.2fs at %d", chargeFor, dist);
+				if (dist > 340.0f) {
+					/* far: crouch to charge, then right click to release */
+					float chargeFor = (dist > 460.0f) ? 0.9f : 0.6f;
+					m_stbToolHoldUntil = time + chargeFor;
+					m_stbToolAim = target.origin;
+					m_stbNextTool = time + chargeFor + 2.0f;
+					input_buttons |= INPUT_CROUCH;
+					STBLog("lunge: crouch charging %.2fs at %d", chargeFor, dist);
+				} else {
+					/* mid range: standing shoulder charge */
+					m_stbNextTool = time + 2.0f;
+					input_buttons |= INPUT_HERO_TOOL;
+					STBLog("lunge: quick at %d", dist);
+				}
 			}
 			break;
 		case STB_TOOL_GRAPPLE:
@@ -978,8 +1261,8 @@ ncBot::StilettoRunAI(void)
 	}
 
 	/* -------- 8. attacks (never on the same frame as a tool press) -------- */
-	if (input_buttons & INPUT_HERO_TOOL) {
-		/* tool has the frame */
+	if ((input_buttons & INPUT_HERO_TOOL) || (tool == STB_TOOL_LUNGE && m_stbToolHoldUntil > 0.0f)) {
+		/* tool has the frame (or a crouch lunge charge is building) */
 	} else if (kit == STB_HERO_JULIET) {
 		/* Stored charge shot: PRIMARY starts charging (movement is frozen
 		   while it charges), PRIMARY again fires with the level reached. A
@@ -1042,7 +1325,9 @@ ncBot::StilettoRunAI(void)
 		} else {
 			m_stbJulietState = STB_JUL_IDLE;
 
+			/* two of her orbs still out: the gun won't start a charge */
 			if (target && targetVisible && !guarding && julCanPress
+				&& !Juliet_OrbCapReached(pl)
 				&& dist > 120.0f && dist <= autocvar_bot_stiletto_rangedMax
 				&& (julLevel < 0.85f || dist < 260.0f) && onGround) {
 				input_buttons |= INPUT_PRIMARY;
@@ -1062,17 +1347,40 @@ ncBot::StilettoRunAI(void)
 				STBLog("juliet: charging for %.2f at %d (have %.2f)", m_stbJulietWant, dist, julLevel);
 			}
 		}
-	} else if (target && targetVisible && !guarding && HeroActions_CanAttack(pl)) {
+	} else if (target && targetVisible && !guarding && HeroActions_CanAttack(pl)
+	    && !ArchGrab_EscapeLocked(target)) {
 		float atkFacing = normalize(toTarget) * anglesToForward(v_angle);
 
 		/* melee when inside reach and roughly facing them */
-		if (meleeReach > 0.0f && dist <= meleeReach && atkFacing > 0.6f && time >= m_stbNextMelee) {
+		if (meleeReach > 0.0f && dist <= meleeReach && atkFacing > 0.6f && time >= m_stbNextMelee
+			&& (kit != STB_HERO_VAGRANT || (!HeroActions_VagrantKnifeBusy(pl)
+				&& StilettoBot_ActReady(this, STB_ACT_MELEE)))) {
 			input_buttons |= INPUT_MELEE;
 			m_stbNextMelee = time + 0.55f;
+			if (kit == STB_HERO_VAGRANT) {
+				StilettoBot_ActUsed(this, STB_ACT_MELEE);
+			}
 			STBLog("melee at %d", dist);
 		}
 
-		if (kit == STB_HERO_ARCH) {
+		if (kit == STB_HERO_ARCH && pl.m_archMove == ARCHMOVE_CHARGE && time < m_stbArchHold) {
+			/* charging: the grab as soon as it is ready, else let go in reach */
+			input_buttons |= INPUT_PRIMARY;
+			if (atkFacing > 0.9f && dist < 300.0f && ArchCharge_GrabReady(pl)) {
+				input_buttons |= INPUT_HERO_TOOL;
+				STBLog("grab at %d", dist);
+			} else if (dist <= 128.0f && pl.m_archMoveTime >= ARCHCHARGE_THRUST) {
+				m_stbArchHold = 0.0f;
+			}
+		} else if (kit == STB_HERO_ARCH) {
+			if (dist > 160.0f && dist < 480.0f && atkFacing > 0.8f && time >= m_stbNextRanged
+			    && !autocvar_bot_dont_shoot) {
+				/* out of reach: charge a thrust, or wind up while closing in */
+				input_buttons |= INPUT_PRIMARY;
+				m_stbArchHold = time + ((dist < 280.0f) ? 0.4f : 1.0f + random() * 2.0f);
+				m_stbNextRanged = m_stbArchHold + 1.2f;
+				STBLog("charging at %d", dist);
+			}
 			/* the axe is the primary; swing it inside its reach */
 			if (dist <= 128.0f && atkFacing > 0.7f && time >= m_stbNextRanged && !autocvar_bot_dont_shoot) {
 				input_buttons |= INPUT_PRIMARY;
@@ -1080,9 +1388,14 @@ ncBot::StilettoRunAI(void)
 				STBLog("axe at %d", dist);
 			}
 		} else if (dist >= autocvar_bot_stiletto_rangedMin && dist <= autocvar_bot_stiletto_rangedMax
-			&& atkFacing > 0.94f && time >= m_stbNextRanged && !autocvar_bot_dont_shoot) {
+			&& atkFacing > 0.94f && time >= m_stbNextRanged && !autocvar_bot_dont_shoot
+			&& (kit != STB_HERO_VAGRANT || (!HeroActions_VagrantKnifeBusy(pl)
+				&& StilettoBot_ActReady(this, STB_ACT_THROW)))) {
 			/* thrown / fired primary at mid range */
 			input_buttons |= INPUT_PRIMARY;
+			if (kit == STB_HERO_VAGRANT) {
+				StilettoBot_ActUsed(this, STB_ACT_THROW);
+			}
 			if (kit == STB_HERO_COLLIER) {
 				m_stbNextRanged = time + 0.5f + (3 - bound(1, cvar("bot_skill"), 3)) * 0.2f;
 			} else {

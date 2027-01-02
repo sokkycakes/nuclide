@@ -18,9 +18,11 @@ physics/pmove.qc
 physics/Vehicle.qc
 game/Attack.qc
 game/Actor.qc
+game/LimbHits.qc
 ai/Monster.qc
 ai/SquadMonster.qc
 ai/TalkMonster.qc
+game/ProjectileClash.qc
 game/Projectile.qc
 game/SpawnPoint.qc
 audio/SoundScape.qc
@@ -28,11 +30,14 @@ game/Item.qc
 game/Dispenser.qc
 game/Weapon.qc
 game/WeaponBaseMelee.qc
+game/MeleeBullets.qc
+game/MeleeClash.qc
 game/WeaponVagrantKnife.qc
 game/WeaponArchstiletto.qc
 game/HeroGuardImpact.qc
 game/HeroActions.qc
 game/HeroDoubleLaser.qc
+game/HeroEXActions.qc
 physics/Portal.qc
 physics/Debris.qc
 audio/Sound.qc
@@ -40,6 +45,7 @@ game/Client.qc
 game/Spectator.qc
 physics/pmove_custom.qc
 physics/stiletto_tuning.qc
+physics/stiletto_wallrun.qc
 game/WeaponJuliet.qc
 physics/stiletto_combat.qc
 physics/juliet_melee_root.qc
@@ -47,6 +53,8 @@ physics/goomba_stomp.qc
 physics/arch_piledrive.qc
 physics/arch_challengers.qc
 physics/arch_install.qc
+physics/arch_charge.qc
+physics/arch_doom.qc
 physics/stiletto_pred_replay.qc
 system/cloader.qc
 audio/soundDef.qc
@@ -55,6 +63,7 @@ game/HeroSenkoGuardFX.qc
 game/HeroGuardFX.qc
 game/StilettoOnionFX.qc
 game/HeroGrooveLabel.qc
+game/ArchHud.qc
 game/HeroCel.qc
 game/Player.qc
 physics/slide.qc

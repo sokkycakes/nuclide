@@ -837,8 +837,15 @@ PMove_Init(void)
 	g_slimeDecl = ncDict::LoadDeclFromFile("slime", "typeinfo/slime.decl");
 	g_lavaDecl = ncDict::LoadDeclFromFile("lava", "typeinfo/lava.decl");
 	g_fallDamageDecl = ncDict::LoadDeclFromFile("falldamage", "typeinfo/falldamage.decl");
+	g_punchDecayRate = g_fallDamageDecl.GetFloat("punchDecay");
+	if (g_punchDecayRate <= 0.0f) {
+		g_punchDecayRate = 4;
+	}
 	GoombaStomp_Init();
 	ArchSlam_Init();
+#ifdef SERVER
+	HeroEX_Init();
+#endif
 
 	if (g_waterDecl.GetString("def_damage") == "") {
 		g_waterDamageDecl = spawn(ncDict);

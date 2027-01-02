@@ -1,0 +1,11 @@
+{
+	cull disable
+	surfaceparm trans
+	nomipmaps
+	{
+		clampmap textures/vfx/senko_weapon/trail_strip.png
+		blendFunc GL_SRC_ALPHA GL_ONE
+		rgbGen vertex
+		alphaGen vertex
+	}
+}

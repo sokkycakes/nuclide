@@ -31,6 +31,7 @@ HeroActions_Reset(entity player)
 {
 #ifdef SERVER
 	HeroDoubleLaser_Reset(player);
+	HeroEX_Reset(player);
 #endif
 	HeroActions_ClearMeleeWeapon(player);
 	HeroActions_WarpknifeClear(player);
@@ -176,6 +177,9 @@ HeroActions_WarpknifeFire(entity player)
 	if (time < pl.m_heroWarpNextTime || time < pl.m_heroWarpReloadEnd) {
 		return;
 	}
+	if (HeroActions_VagrantKnifeBusy(pl)) {
+		return;
+	}
 
 	wp = ncProjectile_SpawnDef("projectile_vagrant_warpknife", pl);
 	if (wp) {
@@ -186,6 +190,7 @@ HeroActions_WarpknifeFire(entity player)
 	}
 	pl.m_heroWarpReloadEnd = time + 2.0;
 	pl.m_heroWarpNextTime = time + 0.5;
+	HeroActions_VagrantKnifeSpend(pl);
 }
 
 void
@@ -217,6 +222,12 @@ HeroActions_WarpknifeTeleport(entity player, float dist)
 		if (trace_startsolid) {
 			dst = wk.origin + wk.m_lastPlaneNormal * 24.0f;
 		}
+		/* The knife's own box holds its origin off the wall, so the hull
+		 * landed a few units out. Slide it back until it touches. */
+		tracebox(dst, o.mins, o.maxs, dst - wk.m_lastPlaneNormal * 32.0f, MOVE_NORMAL, o);
+		if (!trace_startsolid && trace_fraction < 1.0f) {
+			dst = trace_endpos;
+		}
 	}
 	setorigin(o, dst);
 	o.flags &= ~FL_ONGROUND;
@@ -225,8 +236,11 @@ HeroActions_WarpknifeTeleport(entity player, float dist)
 	o.SetAngles(o.v_angle);
 
 	if (verticalWall) {
-		o.m_stilettoAirStallTime = 1.5f;
+		/* 2.5s to act on the wall before letting go (sokky, 2026-12-23) */
+		o.m_stilettoAirStallTime = 2.5f;
 		o.AddVFlags(VFL_STILETTO_WALL | VFL_WARP_CLING);
+		o.m_stilettoClingWindup = 0.0f;
+		o.m_stilettoClingWindupAct = -1;	/* STILETTO_CLING_ACT_TOOLHELD */
 		o.m_stilettoWallNorm = wk.m_lastPlaneNormal;
 	} else {
 		o.RemoveVFlags(VFL_WARP_CLING);
@@ -241,13 +255,17 @@ HeroActions_WarpknifeTeleport(entity player, float dist)
 	} else {
 		float n = bound(0, (dist - HERO_WARP_COOLDOWN_FLAT) / (HERO_WARP_COOLDOWN_DIST - HERO_WARP_COOLDOWN_FLAT), 1.0);
 		cd = HERO_WARP_COOLDOWN_MIN + n * (HERO_WARP_COOLDOWN_MAX - HERO_WARP_COOLDOWN_MIN);
-		o.m_stilettoAirStallTime = max(o.m_stilettoAirStallTime, 1.3f);
-		o.AddVFlags(VFL_FROZEN);
-		freezer = spawn();
-		if (freezer) {
-			freezer.owner = o;
-			freezer.nextthink = time + 1.3;
-			freezer.think = HeroActions_WarpknifeFreezeEnd;
+		/* Long warps freeze Vagrant, except onto a wall: the cling's
+		 * windup is the cost there (sokky, 2026-12-23). */
+		if (!verticalWall) {
+			o.m_stilettoAirStallTime = max(o.m_stilettoAirStallTime, 1.3f);
+			o.AddVFlags(VFL_FROZEN);
+			freezer = spawn();
+			if (freezer) {
+				freezer.owner = o;
+				freezer.nextthink = time + 1.3;
+				freezer.think = HeroActions_WarpknifeFreezeEnd;
+			}
 		}
 	}
 	o.m_heroWarpNextTime = time + cd;
@@ -264,6 +282,17 @@ HeroActions_WarpknifePress(entity player)
 	}
 
 	if (!HeroActions_CanAttack(pl)) return;
+	/* On the wall cling the tool button is the cling dash (predicted in
+	 * stiletto_wallrun.qc); don't also throw a knife off it. */
+	if ((pl.m_nuclideFlags & VFL_WARP_CLING) || pl.m_stilettoClingDashTime > 0.0f) {
+		pl.m_heroToolHeld = true;
+		return;
+	}
+	/* A planted EX Tether Knife takes the press: warp to it, no freeze. */
+	if (HeroEXTether_Warp(pl)) {
+		pl.m_heroToolHeld = true;
+		return;
+	}
 	if (pl.m_heroWarpKnife) {
 		if (wasfreed(pl.m_heroWarpKnife) || ((ncProjectile)pl.m_heroWarpKnife).removed)
 			pl.m_heroWarpKnife = __NULL__;
@@ -490,6 +519,10 @@ HeroActions_HeroToolPress(entity player)
 	if (pl.m_stilettoPunishState) {
 		return;
 	}
+	/* Before the Guard gate: a blocked hit lets him grab out of Guard. */
+	if (ArchCharge_ToolPress(pl)) {
+		return;
+	}
 	if (!HeroActions_CanAttack(pl)) {
 		return;
 	}
@@ -674,6 +707,52 @@ HeroActions_EnsureMeleeWeapon(entity player)
 #endif
 }
 
+/* Vagrant has one knife (sokky 2027-01-01): the primary throw, the
+ * warpknife throw and the melee share one cooldown, so using one blocks the
+ * other two. m_heroMeleeCooldown carries it because it is networked and
+ * already gates the melee on the client too. Warping to a warpknife that is
+ * out, and the wall cling kick and dash, are not knife uses. */
+bool
+HeroActions_VagrantKnifeBusy(entity player)
+{
+	ncPlayer pl = (ncPlayer)player;
+
+	if (!pl || pl.GetDefString("hero_tool") != "warpknife") {
+		return (false);
+	}
+	if (pl.m_heroMeleeCooldown > 0.0f) {
+		return (true);
+	}
+#ifdef SERVER
+	if (autocvar_vagrant_oneKnifeOut && pl.m_heroWarpKnife && !wasfreed(pl.m_heroWarpKnife)
+	    && !((ncProjectile)pl.m_heroWarpKnife).removed) {
+		return (true);
+	}
+#endif
+	return (false);
+}
+
+void
+HeroActions_VagrantKnifeSpend(entity player)
+{
+	ncPlayer pl = (ncPlayer)player;
+	float cd;
+
+	if (!pl || pl.GetDefString("hero_tool") != "warpknife") {
+		return;
+	}
+	cd = max(0.0f, autocvar_vagrant_knifeCooldown);
+	pl.m_heroMeleeCooldown = max(pl.m_heroMeleeCooldown, cd);
+#ifdef SERVER
+	pl.m_heroWarpReloadEnd = max(pl.m_heroWarpReloadEnd, time + cd);
+	/* the knife HUD shows the same wait after any of the three */
+	if (pl.m_activeWeapon) {
+		pl.hudReloadEnd = max(pl.hudReloadEnd, time + cd);
+		pl.hudReloadWeapon = pl.m_activeWeapon;
+	}
+#endif
+}
+
 void
 HeroActions_MeleePress(entity player)
 {
@@ -696,7 +775,10 @@ HeroActions_MeleePress(entity player)
 		return;
 	}
 
-	if (pl.m_heroMeleeCooldown > 0.0f) {
+	if (pl.m_archMove || pl.m_heroMeleeCooldown > 0.0f || pl.m_meleeClashLock > 0.0f) {
+		return;
+	}
+	if (HeroActions_VagrantKnifeBusy(pl)) {
 		return;
 	}
 
@@ -791,6 +873,50 @@ HeroActions_InputFrame(entity player, int currentButtons, int previousButtons)
 
 /* ===================== Phase 4+: Guard ===================== */
 
+/* Guard can't go up during a movement ability or while stunned (tool punish
+ * or Guard Break). */
+bool
+HeroActions_GuardLocked(entity player)
+{
+	if (!player) return (false);
+	if (((ncPlayer)player).m_stilettoPunishState) return (true);
+#ifdef SERVER
+	/* landing recovery of the Seismic Vault cleave */
+	if (time < ((ncPlayer)player).m_archCleaveRecoverEnd) return (true);
+#endif
+	return HeroActions_InMovementAbility(player);
+}
+
+/* Guard can't be raised, and drops, while a movement ability or tool is
+ * running (sokky, 2026-12-23). Shared so the client stops predicting it. */
+bool
+HeroActions_InMovementAbility(entity player)
+{
+	if (!player) return (false);
+	ncPlayer pl = (ncPlayer)player;
+
+	/* ArchStiletto lunge: from launch until landing (crouch charge excluded). */
+	if (pl.m_stilettoLungeLaunch || pl.m_stilettoLungeFlight) return (true);
+	/* His shoulder charge, flurry, grab and stumble, and whoever he holds. */
+	if (ArchCharge_Locked(pl)) return (true);
+	/* EX Seismic Vault and its spike (and the boss piledrive). */
+	if (pl.m_archSlam != ARCH_SLAM_NONE) return (true);
+	/* Vagrant warpknife: target warp and its recovery, long-warp stun,
+	 * wall cling with its windup and dash. */
+	if (pl.m_heroWarpTime > 0 || pl.m_heroWarpRecovery > 0) return (true);
+	if (pl.m_nuclideFlags & (VFL_FROZEN | VFL_WARP_CLING)) return (true);
+	if (pl.m_stilettoClingWindup > 0.0f || pl.m_stilettoClingDashTime > 0.0f) return (true);
+	/* Collier grapple: hook out or latched. */
+	if (pl.m_pmoveHookVelocity != g_vec_null) return (true);
+#ifdef SERVER
+	if (((ncActor)pl).m_hook != __NULL__) return (true);
+#endif
+	/* Juliet: charge-cancel dodge. Guard while charging still stores the
+	 * charge (sokky chose to keep that, 2026-12-23). */
+	if (pl.m_julietDashRecovery > 0.0f) return (true);
+	return (false);
+}
+
 void
 HeroActions_ClearGuard(entity player)
 {
@@ -816,6 +942,10 @@ HeroActions_UpdateGuard(entity player)
         || (pl.m_heroGuardState == HERO_GUARD_LINGER && time >= pl.m_heroGuardReleaseEnd)) {
         HeroActions_ClearGuard(pl);
     }
+    /* A movement ability drops guard at once, with no release linger. */
+    if (pl.m_heroGuardState != HERO_GUARD_OFF && HeroActions_GuardLocked(pl)) {
+        HeroActions_ClearGuard(pl);
+    }
 #endif
 }
 
@@ -826,8 +956,15 @@ HeroActions_SetGuardHeld(entity player, bool held)
     ncPlayer pl = (ncPlayer)player;
 #ifdef SERVER
 	HeroActions_UpdateGuard(pl);
+	/* Guard backs Collier out of the Magnum zoom (like the Groove button) */
+	if (held && HeroEXMagnum_Zoomed(pl)) HeroEXMagnum_Cancel(pl, autocvar_ex_magnum_cancelKeep);
 	if (held && pl.m_exLaserCastEnd > 0) return;
 	if (held && pl.m_julietDashRecovery > 0.0f) return;
+	/* Guard while ArchStiletto charges only lets the charge go */
+	if (held) {
+		if (ArchCharge_Cancel(pl)) return;
+	}
+	if (held && HeroActions_GuardLocked(pl)) return;
 
     if (held) {
         if (pl.m_heroGuardState == HERO_GUARD_OFF) {
@@ -875,6 +1012,8 @@ HeroActions_IsGuardActive(entity player)
     if (pSeat && pl == pSeat->m_ePlayer) {
         if (pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC) || pl.m_julietDashRecovery > 0.0f)
             return (false);
+        if (HeroActions_GuardLocked(pl))
+            return (false);
         if (pSeat->m_iInputHeroGuard) return (true);
         /* A confirmed perfect parry can release locally at once. Normal
          * guard follows server state through the active release linger. */
@@ -908,10 +1047,12 @@ HeroActions_CanAttack(entity player)
 	}
 	if (pl.m_exLaserCastEnd > 0) return false;
 #endif
-	if (HeroActions_IsGuardActive(pl)) {
+	if (HeroActions_IsGuardActive(pl) || ArchCharge_BlocksAttacks(pl)
+	    || ArchGrab_EscapeLocked(pl)) {
 		return (false);
 	}
 	if (pl.m_heroWarpTime > 0 || pl.m_heroWarpRecovery > 0) return false;
+	if (pl.m_archSlam == ARCH_SLAM_VAULT || ArchVault_Armored(pl)) return false;
 	if (pl.m_julietDashRecovery > 0.0f) {
 		return (false);
 	}
@@ -966,6 +1107,22 @@ HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage, 
 			HeroActions_ClearGuard(pl);
 		}
 		return 0;
+	}
+
+	/* Guard Break (sokky, 2026-12-29): each Guard HP blocks one hit for
+	 * free; the next hit taken with guard up and no Guard HP left breaks
+	 * guard. That hit is blocked too, then the 3s stun. Guard HP has no
+	 * regen; it refills when the stun ends (stiletto_combat.qc). Bosses
+	 * never break, so for them an empty guard lets the hit through. */
+	if (pl.m_heroGuardHP <= 0) {
+		if (Stiletto_Combat_GuardBreak(pl)) {
+			damage = 0;
+		}
+		if (autocvar_hero_actions_debug) {
+			print(sprintf("[hero_actions] guard empty player=%d damage=%g\n",
+				num_for_edict(pl), damage));
+		}
+		return damage;
 	}
 
 	/* Block the entire hit for one Guard HP, regardless of damage amount.
@@ -1048,6 +1205,7 @@ HeroActions_InitResources(entity player)
 	pl.m_heroWeaponMode = 0;
 	pl.m_heroMeleeHolster = 0.0f;
 	pl.m_heroMeleeCooldown = 0.0f;
+	pl.m_meleeClashLock = 0.0f;
 	HeroActions_ClearGuard(pl);
 }
 
@@ -1252,7 +1410,8 @@ HeroActions_CanUseAction(entity player, string actionId)
 	if (actionId == "drive_pulse") {
 		return (pl.m_heroGrooveType == HERO_GROOVE_DRIVE && pl.m_drive >= 200);
 	}
-	if (actionId == "ex_pulse" || actionId == "double_laser") {
+	if (actionId == "ex_pulse" || actionId == "double_laser"
+	    || HeroEX_IsMove(actionId)) {
 		return (pl.m_heroGrooveType == HERO_GROOVE_EX && pl.m_exMax > 0 && pl.m_ex >= pl.m_exMax);
 	}
 	return (false);
@@ -1279,6 +1438,11 @@ HeroActions_RequestGrooveRelease(entity player)
 	ncPlayer pl = (ncPlayer)player;
 	if (!pl._isPlayer || pl.classname == "spectator" || pl.health <= 0
 		|| pl.IsFakeSpectator() || pl.IsRealSpectator()) return;
+	/* The Groove button again backs out of the Magnum zoom, keeping 25%. */
+	if (HeroEXMagnum_Zoomed(pl)) {
+		HeroEXMagnum_Cancel(pl, autocvar_ex_magnum_cancelKeep);
+		return;
+	}
 	/* The boss's Gauge Action starts Rage Install early instead. */
 	if (ArchInstall_GrooveRelease(pl)) return;
 	/* Shift release is an automatic Groove-Z action only at full charge. */
@@ -1316,7 +1480,7 @@ HeroActions_RequestSlot(entity player, int slot, string context)
 	if (slot < 0 || slot > 2) {
 		return;
 	}
-	if (pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC)) {
+	if (pl.health <= 0 || pl.HasVFlags(VFL_FAKESPEC) || pl.m_archMove) {
 		return;
 	}
 	if (!STRING_SET(context)) {
@@ -1343,7 +1507,8 @@ HeroActions_RequestSlot(entity player, int slot, string context)
 	}
 
 	/* Whitelist */
-	if (actionId != "drive_pulse" && actionId != "ex_pulse" && actionId != "double_laser") {
+	if (actionId != "drive_pulse" && actionId != "ex_pulse" && actionId != "double_laser"
+	    && !HeroEX_IsMove(actionId)) {
 		if (autocvar_hero_actions_debug) {
 			print(sprintf("[hero_actions] rejected action '%s'\n", actionId));
 		}
@@ -1356,6 +1521,10 @@ HeroActions_RequestSlot(entity player, int slot, string context)
 
 	if (actionId == "double_laser") {
 		HeroDoubleLaser_Fire(pl);
+		return;
+	}
+	if (HeroEX_IsMove(actionId)) {
+		HeroEX_Fire(pl, actionId);
 		return;
 	}
 
@@ -1430,6 +1599,10 @@ HeroActions_PublishHud(entity player)
 		cvar_set("webcore_hud_clip", "0");
 		cvar_set("webcore_hud_ammo_max", "0");
 	}
+	/* Vagrant's one knife: the shared throw/warpknife/melee cooldown, for the
+	 * HUD's greyed-out counter and its timer */
+	cvar_set("webcore_hud_knife_cooldown", ftos(pl.GetDefString("hero_tool") == "warpknife"
+		? max(0, pl.m_heroMeleeCooldown) : 0));
 	cvar_set("webcore_hud_health", itos(floor(pl.health)));
 	/* max_health is not networked to CSQC; the server mirrors it in a stat.
 	 * Publishing the local field fought the HUD module over this cvar. */
@@ -1443,5 +1616,14 @@ HeroActions_PublishHud(entity player)
 	cvar_set("webcore_hud_guard_hp_max", ftos(pl.m_heroGuardHPMax));
 	cvar_set("webcore_hud_groove", ftos(pl.m_heroGrooveType));
 	cvar_set("webcore_hud_mode", ftos(pl.m_heroWeaponMode));
+	/* ArchStiletto's grab stacks above the EX gauge; -1 hides them */
+	cvar_set("webcore_hud_grab_stacks", pl.GetDefBool("arch_charge")
+		? ftos(getplayerkeyfloat(pl.entnum - 1, ARCHGRAB_STACKKEY)) : "-1");
+	/* "<sequence> <kind>" of the local player's last committed Groove
+	 * Action (HERO_GROOVE_ACTION_*). The HUD plays its portrait cut-in
+	 * when the sequence moves on; the first value it sees is adopted
+	 * silently, so joining never replays an old action. */
+	cvar_set("webcore_hud_groove_action", sprintf("%i %i",
+		pl.m_heroGrooveActionSequence, pl.m_heroGrooveActionKind));
 }
 #endif

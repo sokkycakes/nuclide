@@ -5,7 +5,8 @@ void LaserExpect(bool ok, string label) {
 }
 void LaserRun(void) {
  ncPlayer pl = spawn(ncPlayer);
- pl.classname = "hero_collier"; pl.declclass = "hero_collier"; pl._isPlayer = true;
+ /* Collier has his own EX move now (Piercing Magnum); Beaumont keeps the shared one. */
+ pl.classname = "hero_beaumont"; pl.declclass = "hero_beaumont"; pl._isPlayer = true;
  pl.health = pl.max_health = 100; pl.v_angle = '0 0 0'; pl.origin = '0 0 128';
  pl.SetMovetype(MOVETYPE_WALK);
  HeroActions_InitResources(pl);

@@ -92,6 +92,11 @@ ClientConnect(void)
 	pl._isPlayer = true;
 
 	userinfo.SetString(pl, "*team", "0");
+	/* Stiletto Guard Break count (stiletto_combat.qc): fresh on every map. */
+	userinfo.SetString(pl, "*gbreaks", "");
+	/* ArchStiletto grab stacks and hold flag (arch_charge.qc) */
+	userinfo.SetString(pl, "*archgrabs", "");
+	userinfo.SetString(pl, "*archhold", "");
 
 	ncStats::Connect(pl);
 
@@ -634,7 +639,7 @@ initents(void)
 			"arena_score1 arena_score2 arena_winner arena_result arena_heroes "
 			"arena_deadline arena_lock arena_ents arena_vote arena_set "
 			"arena_set_serial arena_set_closed arena_set_left arena_set_log "
-			"arena_mode");
+			"arena_mode arena_sideents1 arena_sideents2 arena_sidehp1 arena_sidehp2");
 
 		for (int i = 0i; i < arenaKeyCount; i++) {
 			forceinfokey(world, argv(i), "");

@@ -207,6 +207,14 @@ weapon_juliet.charge_max
 	sample weapons/juliet_charge_max.wav
 }
 
+weapon_juliet.orb_hum
+{
+	alerts
+	looping
+	follow
+	sample weapons/juliet_chargeball_hum.wav
+}
+
 weapon_juliet.charge_fire
 {
 	alerts

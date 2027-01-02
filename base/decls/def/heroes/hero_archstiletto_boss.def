@@ -6,6 +6,9 @@ entityDef hero_archstiletto_boss
 	"health" "100"
 	"max_health" "100"
 	"stiletto_arch_boss" "1"
+	// Keeps the old primary and standing lunge: his piledrive needs the lunge,
+	// and a 100 HP boss who can hold a stance forever would stall the round.
+	"arch_charge" "0"
 	// Installs (arch_install.qc): the EX bar is a damage-fed Rage meter.
 	"groove_type" "rage"
 	"modelscale" "1.2"

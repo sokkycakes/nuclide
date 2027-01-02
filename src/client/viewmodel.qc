@@ -83,6 +83,75 @@ View_ClearEvents(void)
 	pSeat->m_eViewModel.frame1time = 0.0f;
 }
 
+/* Landing HUD shake: on touchdown the whole HUD (everything positioned
+ * from g_hudmins: hud.dat, crosshair, prints) jolts down and rings out.
+ * Strength scales with the fall speed at impact.
+ *   cg_hudLandShake      max offset in HUD pixels (12; 0 disables)
+ *   cg_hudLandShakeTime  how long it rings (0.28 s)
+ *   cg_hudLandShakeMin   fall speed where it starts (220 u/s)
+ *   cg_hudLandShakeMax   fall speed for full strength (750 u/s)
+ *   cg_hudLandShakeTest 1  re-triggers a full-strength shake every second */
+float g_hudShakeStart[4];
+float g_hudShakeAmp[4];
+float g_hudShakeSeed[4];
+float g_hudShakeWasAir[4];
+float g_hudShakeFallVel[4];
+float g_hudShakeTestNext[4];
+
+vector
+HudLandShake_Offset(int s)
+{
+	ncPlayer pl = (ncPlayer)g_seats[s].m_ePlayer;
+	float maxPx = autocvar(cg_hudLandShake, 12);
+
+	if (pl && maxPx > 0.0f) {
+		bool onGround = (pl.flags & FL_ONGROUND) ? true : false;
+		if (!onGround) {
+			g_hudShakeWasAir[s] = 1;
+			/* fastest downward speed while airborne this time */
+			g_hudShakeFallVel[s] = max(g_hudShakeFallVel[s], -pl.velocity[2]);
+		} else if (g_hudShakeWasAir[s]) {
+			float lo = autocvar(cg_hudLandShakeMin, 220);
+			float hi = max(lo + 1.0f, autocvar(cg_hudLandShakeMax, 750));
+			float k = bound(0.0f, (g_hudShakeFallVel[s] - lo) / (hi - lo), 1.0f);
+			if (autocvar(cg_hudLandShakeDebug, 0)) {
+				printf("HUDSHAKE land fallvel %d k %.2f\n", g_hudShakeFallVel[s], k);
+			}
+			if (k > 0.0f && pl.health > 0) {
+				g_hudShakeStart[s] = time;
+				g_hudShakeAmp[s] = 0.35f + 0.65f * k;
+				g_hudShakeSeed[s] = random() * 6.2832f;
+			}
+			g_hudShakeWasAir[s] = 0;
+			g_hudShakeFallVel[s] = 0;
+		} else {
+			g_hudShakeFallVel[s] = 0;
+		}
+
+		if (autocvar(cg_hudLandShakeTest, 0) && time >= g_hudShakeTestNext[s]) {
+			g_hudShakeTestNext[s] = time + 1.0f;
+			g_hudShakeStart[s] = time;
+			g_hudShakeAmp[s] = 1.0f;
+			g_hudShakeSeed[s] = random() * 6.2832f;
+		}
+	}
+
+	float life = max(0.05f, autocvar(cg_hudLandShakeTime, 0.28));
+	float t = (time - g_hudShakeStart[s]) / life;
+	if (g_hudShakeStart[s] <= 0.0f || t < 0.0f || t >= 1.0f || maxPx <= 0.0f) {
+		return [0, 0];
+	}
+
+	/* slam down first (sin starts positive = down on screen), then ring out */
+	float env = (1.0f - t) * (1.0f - t);
+	float phase = t * life * 2.0f * M_PI * 22.0f;
+	float amp = maxPx * g_hudShakeAmp[s] * env;
+	if (autocvar(cg_hudLandShakeDebug, 0)) {
+		printf("HUDSHAKE t %.3f y %.2f pitchpunch %.2f\n", t, amp * sin(phase), ((ncPlayer)g_seats[s].m_ePlayer).m_punchAngle[0]);
+	}
+	return [amp * 0.4f * sin(phase * 1.31f + g_hudShakeSeed[s]), amp * sin(phase)];
+}
+
 void
 View_CalcViewport(int s, float fWinWidth, float fWinHeight)
 {
@@ -107,7 +176,7 @@ View_CalcViewport(int s, float fWinWidth, float fWinHeight)
 
 	g_vidsize = g_viewSeats[s].m_vecSize;
 	video_mins = g_viewSeats[s].m_vecPosition;
-	g_hudmins = g_viewSeats[s].GetHUDCanvasPos();
+	g_hudmins = g_viewSeats[s].GetHUDCanvasPos() + HudLandShake_Offset(s);
 	g_hudres = g_viewSeats[s].GetHUDCanvasSize();
 }
 
@@ -164,7 +233,11 @@ View_MeleeAttackDef(ncPlayer pl)
 		return "";
 	}
 
-	string attackDef = pl.GetDefString("hero_melee_weapon");
+	string attackDef = ArchCharge_PlayingAttack(pl);
+	if (STRING_SET(attackDef)) {
+		return (pl.anim_top_time < stof(EntityDef_GetKeyValue(attackDef, "fireRate"))) ? attackDef : "";
+	}
+	attackDef = pl.GetDefString("hero_melee_weapon");
 	string clip = EntityDef_GetKeyValue(attackDef, "act_attack");
 	float sequence = STRING_SET(clip) ? frameforname(pl.modelindex, clip) : -1;
 	if (sequence < 0 || pl.anim_top != sequence) {
@@ -175,6 +248,15 @@ View_MeleeAttackDef(ncPlayer pl)
 		attackDef = pl.m_activeWeapon.declclass;
 		clip = EntityDef_GetKeyValue(attackDef, "act_attack");
 		sequence = STRING_SET(clip) ? frameforname(pl.modelindex, clip) : -1;
+		/* Chained swings share the opening swing's timing keys. */
+		if (sequence >= 0 && pl.anim_top != sequence) {
+			for (int c = 0; c < 2; c++) {
+				clip = EntityDef_GetKeyValue(attackDef, c ? "act_attack_chain_b" : "act_attack_chain_a");
+				if (STRING_SET(clip) && frameforname(pl.modelindex, clip) == pl.anim_top) {
+					sequence = pl.anim_top;
+				}
+			}
+		}
 	}
 	/* Def-space attack clock: Boss Installs run it faster than real time. */
 	if (sequence < 0 || pl.anim_top != sequence
@@ -393,6 +475,15 @@ View_DrawViewModel(void)
 		}
 	} else {
 		meleeAttack = "";
+		/* ArchStiletto winding up (arch_charge.qc): the axe is drawn back,
+		 * trembling a little once he is armored. */
+		if (pl.m_archMove == ARCHMOVE_CHARGE && !ncXRManager::Available(cl)) {
+			float windUp = bound(0.0f, (pl.m_archMoveTime - ARCHCHARGE_TAP) / 0.45f, 1.0f);
+			windUp = windUp * windUp * (3.0f - 2.0f * windUp);
+			float tremble = ArchCharge_InStance(pl) ? sin(cltime * 23.0f) * 0.12f : 0.0f;
+			meleeOffset = [-5, 3 + tremble, 2 + tremble] * windUp;
+			meleeRotation = [-16, -12, 22] * windUp;
+		}
 	}
 
 	entity oldSelf = self;

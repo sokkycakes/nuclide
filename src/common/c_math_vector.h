@@ -24,7 +24,8 @@
  *  @{
  */
 
-var vector g_vectorCacheLast;
+/* not a real angle, so the first lookup (even of '0 0 0') fills the cache */
+var vector g_vectorCacheLast = [999999, 999999, 999999];
 var vector g_vectorCacheForward;
 var vector g_vectorCacheRight;
 var vector g_vectorCacheUp;

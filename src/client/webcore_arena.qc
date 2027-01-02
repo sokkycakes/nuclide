@@ -117,53 +117,180 @@ string ArenaViewInfo_String(string key)
 }
 int ArenaViewInfo_Integer(string key) { return (int)stof(ArenaViewInfo_String(key)); }
 
-/* Resolve a scoreboard name back to its replicated CSQC player entity so the
- * WebCore HUD can show the same live EX and HP state as the game. */
+/* The replicated CSQC player entity with entity number num, or
+ * __NULL__ while it is not networked to us. findfloat's match is a
+ * __variant: an int argument is compared bit for bit against the float
+ * entnum and never matches, so pass a float. */
 static ncPlayer
-WebCoreArena_FindPlayer(string playerName)
+WebCoreArena_PlayerEnt(float num)
 {
-	if (STRING_SET(playerName) == false) {
+	if (num < 1) {
 		return (__NULL__);
 	}
-
-	for (int i = 0i; i < 32i; i++) {
-		if (getplayerkeyvalue(i, "name") != playerName) {
-			continue;
-		}
-		entity candidate = findfloat(world, ::entnum, i + 1i);
-		if (candidate && candidate._isPlayer) {
-			return ((ncPlayer)candidate);
-		}
+	entity candidate = findfloat(world, ::entnum, num);
+	if (candidate && candidate._isPlayer) {
+		return ((ncPlayer)candidate);
 	}
-
 	return (__NULL__);
 }
 
-static string
-WebCoreArena_HudPlayerJSON(int side, string playerName)
+/* The player a header side shows. The server lists each side's competitors
+ * as entity numbers (arena_sideents<side>, lead first). A team side, in
+ * Freeze Tag 2v2 or the Archstiletto challengers, shows our own player when
+ * we fight on it, otherwise its lead. The side labels there are team names,
+ * so the old name lookup found nobody. */
+static ncPlayer
+WebCoreArena_SidePlayer(int side)
 {
-	ncPlayer pl = WebCoreArena_FindPlayer(playerName);
+	string list = ArenaViewInfo_String(sprintf("arena_sideents%i", side));
+	int count = (int)tokenize(list);
+	float lead = 0;
+
+	for (int i = 0i; i < count; i++) {
+		float num = stof(argv(i));
+		if (num < 1) {
+			continue;
+		}
+		if (num == player_localnum + 1) {
+			lead = num;
+			break;
+		}
+		if (lead < 1) {
+			lead = num;
+		}
+	}
+	return WebCoreArena_PlayerEnt(lead);
+}
+
+static string
+WebCoreArena_PlayerJSON(string playerName, ncPlayer pl, float hp, float hpMax)
+{
 	/* The scoreboard mini gauge is specifically the EX groove, independent of
 	 * whatever resource the hero's main HUD is currently presenting. */
 	float gaugeValue = 0;
 	float gaugeMax = 100;
-	/* HP is published by the server from the arena competitor slot.  Do not
-	 * derive it from a CSQC player entity: remote entities can be hidden or
-	 * stale even while their scoreboard slot remains valid. */
-	float hp = max(0, ArenaViewInfo_Integer(sprintf("arena_health%i", side)));
-	float hpMax = max(1, ArenaViewInfo_Integer(sprintf("arena_healthmax%i", side)));
 
 	if (pl) {
 		gaugeValue = pl.m_ex;
 		gaugeMax = max(1, pl.m_exMax);
 	}
-	hpMax = max(hpMax, hp);
+	hpMax = max(1, max(hpMax, hp));
 
 	string result = strcat("{\"name\":", WebCoreArena_JSONString(playerName),
 		",\"gaugeType\":", itos(HERO_GROOVE_EX), ",\"gaugeValue\":", ftos(gaugeValue));
 	result = strcat(result, ",\"gaugeMax\":", ftos(gaugeMax),
-		",\"health\":", ftos(hp), ",\"healthMax\":", ftos(hpMax), "}");
+		",\"health\":", ftos(max(0, hp)), ",\"healthMax\":", ftos(hpMax), "}");
 	return (result);
+}
+
+static string
+WebCoreArena_HudPlayerJSON(int side)
+{
+	/* HP is published by the server from the arena competitor slot.  Do not
+	 * derive it from a CSQC player entity: remote entities can be hidden or
+	 * stale even while their scoreboard slot remains valid. */
+	return WebCoreArena_PlayerJSON(ArenaViewInfo_String(sprintf("arena_name%i", side)),
+		WebCoreArena_SidePlayer(side),
+		ArenaViewInfo_Integer(sprintf("arena_health%i", side)),
+		ArenaViewInfo_Integer(sprintf("arena_healthmax%i", side)));
+}
+
+/* Every competitor on a header side, lead first, for the 2v2 header:
+ * [{player},{player}]. Names come from the player slot; HP from the
+ * server's arena_sidehp list, in the same order as arena_sideents. */
+static string
+WebCoreArena_HudTeamJSON(int side)
+{
+	string ents = ArenaViewInfo_String(sprintf("arena_sideents%i", side));
+	string hps = ArenaViewInfo_String(sprintf("arena_sidehp%i", side));
+	int count = (int)tokenize(ents);
+	float nums[4];
+	int n = 0i;
+
+	for (int i = 0i; i < count && n < 4i; i++) {
+		nums[n] = stof(argv(i));
+		n++;
+	}
+	float hp[4];
+	float hpMax[4];
+	int hpCount = (int)tokenize(hps);
+	for (int i = 0i; i < n; i++) {
+		hp[i] = 0;
+		hpMax[i] = 1;
+		if (i < hpCount) {
+			string pair = argv(i);
+			float slash = strstrofs(pair, "/");
+			if (slash > 0) {
+				hp[i] = stof(substring(pair, 0, slash));
+				hpMax[i] = stof(substring(pair, slash + 1, -1));
+			}
+		}
+	}
+
+	string result = "[";
+	for (int i = 0i; i < n; i++) {
+		float num = nums[i];
+		string name = (num >= 1) ? getplayerkeyvalue((float)(num - 1), "name") : "";
+		result = strcat(result, (i > 0i) ? "," : "",
+			WebCoreArena_PlayerJSON(name, WebCoreArena_PlayerEnt(num), hp[i], hpMax[i]));
+	}
+	return strcat(result, "]");
+}
+
+/* Outside the arena modes the header shows the top two frag leaders (the
+ * same pick as base/src/hud/hud.qc), so their EX comes from those slots.
+ * There is no arena competitor slot here, so HP is the replicated player's
+ * own: the max is our own stat (STAT_USER + 3) or the hero decl's. */
+var float g_webcoreArenaSlotHp[32];
+var float g_webcoreArenaSlotHpMax[32];
+
+static string
+WebCoreArena_FragLeaderJSON(int rank)
+{
+	int best1 = -1i;
+	int best2 = -1i;
+	int frags1 = 0i;
+	int frags2 = 0i;
+
+	for (int i = 0i; i < 32i; i++) {
+		if (STRING_SET(getplayerkeyvalue(i, "name")) == false) {
+			continue;
+		}
+		int frags = (int)getplayerkeyfloat(i, "frags");
+		if (best1 < 0i || frags > frags1) {
+			best2 = best1;
+			frags2 = frags1;
+			best1 = i;
+			frags1 = frags;
+		} else if (best2 < 0i || frags > frags2) {
+			best2 = i;
+			frags2 = frags;
+		}
+	}
+
+	int slot = (rank == 1i) ? best1 : best2;
+	if (slot < 0i) {
+		return WebCoreArena_PlayerJSON("", __NULL__, 0, 1);
+	}
+	ncPlayer pl = WebCoreArena_PlayerEnt((float)(slot + 1i));
+	if (pl) {
+		float hpMax = pl.health;
+		if ((float)slot == player_localnum) {
+			hpMax = getstatf(STAT_USER + 3);
+		} else if (STRING_SET(pl.declclass)) {
+			/* max_health isn't networked; the hero decl sets it at spawn */
+			hpMax = stof(EntityDef_GetKeyValue(pl.declclass, "max_health"));
+		}
+		g_webcoreArenaSlotHp[slot] = pl.health;
+		g_webcoreArenaSlotHpMax[slot] = max(1, hpMax);
+	} else if (g_webcoreArenaSlotHpMax[slot] <= 0) {
+		/* never seen: the HUD's own default, a full mark */
+		g_webcoreArenaSlotHp[slot] = g_webcoreArenaSlotHpMax[slot] = 4;
+	}
+	/* a player who isn't networked to us keeps the HP we last saw, rather
+	 * than reading as dead */
+	float hp = g_webcoreArenaSlotHp[slot];
+	return WebCoreArena_PlayerJSON(getplayerkeyvalue(slot, "name"), pl, hp, g_webcoreArenaSlotHpMax[slot]);
 }
 
 static string
@@ -211,7 +338,14 @@ WebCoreArenaUI_PublishNow(void)
 		if (g_webcoreArenaSelectorOpen)
 			return;
 		g_webcoreArenaChoosingHero = false;
-		snapshot = strcat(WebCoreArena_AppendHud("{\"active\":false,\"local\":{\"state\":0"), "}}");
+		/* Deathmatch and the other non-arena modes still draw the header. */
+		snapshot = strcat("{\"active\":false,\"hudPlayers\":[",
+			WebCoreArena_FragLeaderJSON(1i), ",", WebCoreArena_FragLeaderJSON(2i), "]");
+		/* the header picks its layout by mode; outside the arena modes it
+		 * shows only the clock, and only when the mode has a time limit */
+		snapshot = strcat(snapshot, ",\"mode\":", WebCoreArena_JSONString(serverinfo.GetString("mode")),
+			",\"hasTimer\":", (serverinfo.GetFloat("timelimit") > 0) ? "true" : "false");
+		snapshot = strcat(WebCoreArena_AppendHud(strcat(snapshot, ",\"local\":{\"state\":0")), "}}");
 		if (snapshot != g_webcoreArenaSnapshot) {
 			g_webcoreArenaSnapshot = snapshot;
 			cvar_set("webcore_arena_snapshot", snapshot);
@@ -303,8 +437,11 @@ WebCoreArenaUI_PublishNow(void)
 	/* Keep the menu's legacy string list above, and add live HUD-only status for
 	 * the two visible duel slots. */
 	snapshot = strcat(snapshot, ",\"hudPlayers\":[",
-		WebCoreArena_HudPlayerJSON(1i, ArenaViewInfo_String("arena_name1")), ",",
-		WebCoreArena_HudPlayerJSON(2i, ArenaViewInfo_String("arena_name2")), "]");
+		WebCoreArena_HudPlayerJSON(1i), ",", WebCoreArena_HudPlayerJSON(2i), "]");
+	/* the 2v2 header (Freeze Tag) shows every competitor of each side */
+	snapshot = strcat(snapshot, ",\"hudTeams\":[",
+		WebCoreArena_HudTeamJSON(1i), ",", WebCoreArena_HudTeamJSON(2i), "]");
+	snapshot = strcat(snapshot, ",\"hasTimer\":true");
 	snapshot = strcat(snapshot, ",\"local\":{\"state\":", ftos(localArenaState),
 		",\"hero\":", WebCoreArena_JSONString(localHero));
 	snapshot = WebCoreArena_AppendHud(snapshot);

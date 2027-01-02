@@ -44,6 +44,8 @@ entityDef player
 	"pm_boxcenter"			"1"
 	"pm_runfiring"			"0"
 	"model"					"models/player/alice2/alice2.mdl"
+	// Head bone height above the feet, unscaled. Sizes the third-person camera.
+	"camera_head_height"	"61"
 	// Skeletal backend: these CS/CSO models order the spine BEFORE the legs,
 	// so the Valve single-basebone split would freeze the legs on the aim
 	// pose. Skeletal builds the full gait, then overwrites only the torso

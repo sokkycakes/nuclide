@@ -16,6 +16,13 @@
 
 noref .vector v_angle;
 
+/* Bullet limb hits (game/LimbHits.qc). Shared so client prediction matches. */
+#define LIMB_SLOW_STRENGTH 0.5f /* speed lost at the moment of the hit; fades to 0 */
+#define LIMB_DISARM_HAND 2.0f
+#define LIMB_DISARM_ARM 1.0f
+#define LIMB_SLOW_FOOT 1.0f
+#define LIMB_SLOW_LEG 0.5f
+
 /** This entity class represents every player client.
 
 When clients connect via the connect command, they will findthemselves
@@ -166,6 +173,8 @@ public:
 	virtual void Physics_InputPreMove(void);
 	virtual void Physics_InputPostMove(void);
 	virtual void Physics_Run(void);
+	/** Our model's head height next to a Deadlock hero's, for camera distances. */
+	nonvirtual float ThirdPersonCameraScale(void);
 	virtual void Physics_InputSprint(void);
 	
 	virtual bool IsFakeSpectator(void);
@@ -213,6 +222,8 @@ public:
 
 	virtual vector CalculateLean(vector);
 	virtual void UpdateAliveCam(void);
+	nonvirtual vector ThirdPersonCameraOrigin(vector, bool);
+	nonvirtual void ThirdPersonAimInput(void);
 
 	/** Empty. Updates the bone controller responsible for mouth movement. */
 	virtual void UpdatePlayerJaw(float);
@@ -308,6 +319,8 @@ private:
 	NETWORKED_FLOAT(m_heroMeleeHolster)
 	/* Backstab recovery blocks melee only, including client prediction. */
 	NETWORKED_FLOAT(m_heroMeleeCooldown)
+	/* melee clash lockout (MeleeClash.qc): melee only, never EX moves */
+	NETWORKED_FLOAT(m_meleeClashLock)
 	NETWORKED_FLOAT(m_timeSinceJump)
 	NETWORKED_FLOAT(m_timeSinceTeleport)
 	NETWORKED_VECTOR(m_punchAngle)
@@ -335,6 +348,13 @@ private:
 	int m_stilettoGrappleActionHeld;
 	NETWORKED_VECTOR(m_stilettoWallNorm)
 	NETWORKED_FLOAT(m_stilettoWallJumpCooldown)
+	/* bullet limb hits (LimbHits.qc): weapon lockout, fading slow.
+	 * Owner-predicted like the other PLAYER_STILETTO timers. */
+	NETWORKED_FLOAT(m_limbDisarmTime)
+	/* no attacks or abilities after escaping ArchStiletto's grab */
+	NETWORKED_FLOAT(m_archEscapeLock)
+	NETWORKED_FLOAT(m_limbSlowTime)
+	NETWORKED_FLOAT(m_limbSlowTotal)
 	NETWORKED_FLOAT(m_stilettoAirDodgeCharges)
 	NETWORKED_FLOAT(m_stilettoAirStallCharges)
 	NETWORKED_FLOAT(m_stilettoDoubleJumpCharges)
@@ -343,6 +363,8 @@ private:
 	NETWORKED_FLOAT(m_julietStoredCharge)
 	/* Bumped per Quick Reload; clients flash the body when it rises. */
 	NETWORKED_INT(m_julietReloadSequence)
+	/* Her charged orbs still in the world (server counts; caps new charges). */
+	NETWORKED_INT(m_julietOrbsOut)
 #ifdef SERVER
 	/* Paused audio clock, including the full-charge A-B loop phase. */
 	float m_julietChargeSoundTime;
@@ -366,12 +388,31 @@ private:
 	NETWORKED_FLOAT(m_stilettoParryTime)
 	/* Elapsed airborne time, advanced by input_timelength (not a wall-clock stamp). */
 	NETWORKED_FLOAT(m_stilettoAirTime)
+	NETWORKED_FLOAT(m_stilettoWallRunTime)
+	NETWORKED_VECTOR(m_stilettoWallRunNorm)
+	NETWORKED_FLOAT(m_stilettoWallRunLockTime)
+	NETWORKED_VECTOR(m_stilettoWallRunLockNorm)
+	NETWORKED_FLOAT(m_stilettoClingDashTime)
+	NETWORKED_VECTOR(m_stilettoClingDashDir)
+	NETWORKED_FLOAT(m_stilettoWallTapTime)
+	NETWORKED_FLOAT(m_stilettoClingWindup)
+	NETWORKED_FLOAT(m_stilettoClingWindupAct)
 	bool m_stilettoJumpKicked;
 	/* Goomba stomp (server-only timing; not networked). */
 	float m_goombaFallSpeed;
 	float m_goombaStompSoundTime;
 	/* Boss piledrive (server-only): the held opponent and when the grab began. */
 	entity m_archSlamVictim;
+	/* arch_charge.qc, server-only */
+	entity m_archPartner;
+	entity m_archLastHitBy;
+	float m_archLastHit;
+	bool m_archDashHit;
+	bool m_archSwingStacked;
+	float m_grabBeatEnd;
+	entity m_doomArch;
+	float m_doomDrain;
+	int m_doomStart;	/* what it began at; Guard hits wind back no further */
 	float m_archSlamStart;
 	/* Active Install timing (arch_install.qc): end time, length, and the Rage
 	 * meter value at activation that drains to 0 over the run. */
@@ -392,6 +433,10 @@ private:
 	/* Full-charge orb: three-second dash/stall lock; slow only during overlap. */
 	NETWORKED_FLOAT(m_julietOrbDebuffTime)
 	NETWORKED_FLOAT(m_julietOrbInside)
+	/* EX snare (Vagrant Tether Knife field, Juliet gravity well): the
+	 * server sets it while inside; slows and locks air dodge/stall/double
+	 * jump in predicted movement (HeroEXActions.qc). */
+	NETWORKED_FLOAT(m_stilettoSnareInside)
 
 	/* Archstiletto lunge: charging/charge are public for the body glow;
 	 * the remaining movement state is owner-predicted. */
@@ -401,6 +446,25 @@ private:
 	NETWORKED_INT(m_stilettoLungeFlight)
 	NETWORKED_FLOAT(m_stilettoLungeCooldown)
 	NETWORKED_INT(m_stilettoLungeLaunch)
+	/* Quick (standing) lunge: seconds left of its fast burst. */
+	NETWORKED_FLOAT(m_stilettoLungeQuickTime)
+	/* Charge stance, dash, flurry and grab (arch_charge.qc). Public: the
+	 * glow, the stun pose and both players' mini game screens need them. */
+	NETWORKED_INT(m_archMove)
+	NETWORKED_FLOAT(m_archMoveTime)
+	NETWORKED_FLOAT(m_archMoveYaw)
+	NETWORKED_INT(m_archGrabHits)
+	NETWORKED_INT(m_archMeleeHits)
+	NETWORKED_INT(m_archBackHits)
+	NETWORKED_FLOAT(m_archRecentHit)
+	NETWORKED_INT(m_archNeedRelease)
+	NETWORKED_FLOAT(m_archGrabWindow)
+	/* this beat's direction (each side keeps its own copy) */
+	int m_grabPick;
+	NETWORKED_INT(m_grabInfo)
+	NETWORKED_FLOAT(m_grabBeatLeft)
+	/* Doom Counter on this player (arch_doom.qc): count | paused bit. */
+	NETWORKED_INT(m_doomInfo)
 	/* Boss piledrive phase (ARCH_SLAM_*), owner-predicted like the lunge. */
 	NETWORKED_INT(m_archSlam)
 	/* Boss Installs (ARCH_INSTALL_*, arch_install.qc): the countdown selection
@@ -443,9 +507,12 @@ private:
 	int m_grooveLabelSeenSequence;
 	int m_grooveLabelKind;
 	float m_grooveLabelUntil;
+	int m_grabHudInfo;
 	float m_grooveLabelDrawTime;
 	vector m_grooveLabelOrigin;
 	bool m_grooveLabelVisible;
+	float m_doomLabelHeight;	/* eased height of the Doom number above the feet */
+	float m_doomLabelTime;
 	int m_guardFXShieldCount;
 	bool m_frozenGlintsActive;
 	float m_frozenGlintsStart;
@@ -471,6 +538,16 @@ private:
 	float m_exLaserCastEnd;
 	int m_exLaserSavedMovetype;
 	vector m_exLaserAim;
+	/* Which EX move the shared cast timer above is winding up (EX_CAST_*). */
+	int m_exCastKind;
+	/* Magnum zoom: primary was let go since the zoom began (a fresh press fires) */
+	bool m_exMagnumArmed;
+	/* Vault cleave landing: no attacks or guard until this time. */
+	float m_archCleaveRecoverEnd;
+	/* Vagrant's EX Tether Knife and whether she has warped to it yet. */
+	entity m_exTetherKnife;
+	/* The EX tether field that already hit this player. */
+	entity m_exSnareHitBy;	/* last tether field that took its 1 damage */
 	int voted;
 	int step;
 	float m_timeUntilNextFootstep;
@@ -527,10 +604,29 @@ private:
 	float m_agPeakTimer;
 	float m_agLastWallSide;
 	float m_agPrevWallJumpCd;
+	/* Deadlock wall-jump burst/trail (UpdateDeadlockMoveFX) */
+	float m_dlPrevWallJumpCd;
+	float m_dlLastWallTime;
+	vector m_dlLastWallNorm;
+	float m_dlTrailEnd;
+	vector m_dlTrailPrev;
+	float m_dlRingTime0;
+	float m_dlRingTime1;
+	vector m_dlRingOrg0;
+	vector m_dlRingOrg1;
+	vector m_dlRingNorm0;
+	vector m_dlRingNorm1;
+	float m_dlRingRoll0;
+	float m_dlRingRoll1;
+	float m_dlRingSlot;
 	float m_agPrevAirStallTime;
 	bool m_agStallFlip;
 	float m_agPrevHealth;
 	bool m_agPrevOnGround;
+	bool m_agPrevStunned;
+	float m_agPrevBall;
+	float m_agCleaveSpinAt;	/* client: when the Vault cleave's ball spin began */
+	int m_agPrevArchSlam;
 	float m_agPrevVelZ;
 	float m_agPrevTop;
 	float m_agPrevTopTime;
@@ -538,6 +634,10 @@ private:
 	float m_agPrevMeleeHolster;
 	float m_agPrevAirDodge;
 	float m_agPrevAirStall;
+	/* fullBodyGestures over an animgraph (ArchStiletto's axe swings) */
+	float m_agGestureWeight;
+	float m_agGestureFrame;
+	float m_agGestureTime;
 #endif
 
 	virtual void Event_DrawWeapon(void);
@@ -552,6 +652,7 @@ private:
 	nonvirtual void UpdatePlayerAnimation_Valve(float timelength);
 #ifdef CLIENT
 	nonvirtual void UpdatePlayerAnimGraph(float dt);
+	nonvirtual void UpdateDeadlockMoveFX(void);
 #endif
 };
 

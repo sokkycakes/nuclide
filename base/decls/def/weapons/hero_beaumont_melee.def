@@ -1,0 +1,10 @@
+// Beaumont ALT melee: same swing, damage and bullet reflect as Collier's.
+// Collier's third-person claw (Collier_Claw) is only in collier.iqm, so
+// Beaumont's natasha2 model keeps the CSO knife slash it already has.
+entityDef hero_beaumont_melee
+{
+	"inherit"				"hero_collier_melee"
+	"inv_name"				"Beaumont Melee"
+	"act_attack"			"ref_shoot_knife"
+	"act_attack_crouch"		"crouch_shoot_knife"
+}

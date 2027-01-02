@@ -99,6 +99,10 @@ CodeCallback_ClientCommand(entity playerEntity, string command)
 
 	switch (argv(0)) {
 	case "changehero": {
+		/* set play: heroes are picked in SELECT and stay locked after */
+		if (Arena_HeroLocked(match, playerEntity)) {
+			return (true);
+		}
 		if (teams.Valid((int)playerEntity.team) == false) {
 			ents.Input(playerEntity, "SetTeam", itos(Arena_WaitingTeam(match)), playerEntity);
 		}
@@ -111,6 +115,11 @@ CodeCallback_ClientCommand(entity playerEntity, string command)
 			bool joining = STRING_SET(userinfo.GetString(playerEntity, "*duel_joining"));
 
 			if (joining == false && arenaState < ARENASTATE_READY) {
+				return (true);
+			}
+
+			/* set play: heroes are picked in SELECT and stay locked after */
+			if (Arena_HeroLocked(match, playerEntity)) {
 				return (true);
 			}
 

@@ -210,7 +210,8 @@ void DirgeAxeTrail_Update(ncPlayer pl, entity model, vector drawOrigin, bool fir
     string attack = View_MeleeAttackDef(pl);
     bool enabled = autocvar_cg_axeTrail && pl.m_activeWeapon
         && pl.m_activeWeapon.GetDefBool("dirge_weapon_trail")
-        && attack == pl.m_activeWeapon.declclass && STRING_SET(attack)
+        && STRING_SET(attack)
+        && (attack == pl.m_activeWeapon.declclass || attack == ArchCharge_PlayingAttack(pl))
         && !pl.HasVFlags(VFL_INCAPACITATED) && !pl.HasVFlags(VFL_FAKESPEC)
         && pl.GetRenderMode() != RM_DONTRENDER;
     float start = stof(EntityDef_GetKeyValue(attack,"melee_hit_delay"));

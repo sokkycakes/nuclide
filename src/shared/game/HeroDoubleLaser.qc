@@ -171,6 +171,14 @@ void HeroDoubleLaser_Reset(entity player)
  ncPlayer pl = (ncPlayer)player;
  if (pl.m_exLaserCastEnd <= 0) return;
  pl.m_exLaserCastEnd = 0;
+ /* the Magnum zoom never roots him: only put the view back */
+ if (pl.m_exCastKind == EX_CAST_MAGNUM) {
+  pl.m_exCastKind = EX_CAST_DOUBLE_LASER;
+  pl.viewzoom = 1.0f;
+  pl.StopSound(CHAN_WEAPON, true);
+  return;
+ }
+ pl.m_exCastKind = EX_CAST_DOUBLE_LASER;
  if (pl.health > 0 && pl.classname != "spectator" && pl.GetMovetype() == MOVETYPE_NONE)
   pl.SetMovetype(pl.m_exLaserSavedMovetype);
  pl.m_exLaserSavedMovetype = 0;
@@ -184,6 +192,11 @@ void HeroDoubleLaser_UpdateCast(entity player)
  if (pl.m_exLaserCastEnd <= 0) return;
  if (pl.health <= 0 || pl.classname == "spectator" || pl.IsFakeSpectator()) {
   HeroDoubleLaser_Reset(pl);
+  return;
+ }
+ /* Magnum: a zoom window he moves in; it fires on primary (PreMove) */
+ if (pl.m_exCastKind == EX_CAST_MAGNUM) {
+  HeroEXMagnum_CastFrame(pl);
   return;
  }
  pl.SetVelocity([0, 0, 0]);

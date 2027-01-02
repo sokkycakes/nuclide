@@ -7,8 +7,9 @@
 //   R:                    no function
 //
 // Backstab: Q from behind is lethal; Archstiletto bosses take 12 damage + 2s slow.
-// Warpknife: sticky projectile, 1s–10s cooldown by distance, 1.5s wall cling
-// on vertical teleports, 1.3s freeze on long-range (≥512u) teleports.
+// Warpknife: sticky projectile, 1s–10s cooldown by distance, 2.5s wall cling
+// on vertical teleports (0.6s windup on jump/right click), 1.3s freeze on
+// long-range (≥512u) teleports that don't land on a wall.
 entityDef weapon_vagrant_knife
 {
 	"spawnclass"			"ncWeaponVagrantKnife"
@@ -80,6 +81,10 @@ entityDef weapon_vagrant_knife
 	"hudSlotPos"			"0"
 	"weight"				"0"
 	"crosshair"				"none"
+	// third person: the crosshair sits where this projectile lands. The
+	// gravity is the one ncWeaponVagrantKnife::PrimaryAttack sets.
+	"crosshair_projectile"	"projectile_vagrant_throwknife"
+	"crosshair_gravity"		"1"
 	"ammoIcon"				"none"
 	"icon"					"weapon_axe.weapon"
 	"iconSelected"			"weapon_axe.weapon_s"
@@ -143,12 +148,23 @@ entityDef damage_vagrant_throw
 // Player-owned: one active knife; hold tool nearby to retrieve a wall knife.
 entityDef projectile_vagrant_warpknife
 {
+	// Her teleport anchor: it can be cut, never turned against her.
+	"no_reflect"			"1"
 	"inherit"				"projectile_vagrant_knife_base"
 
 	"detonate_on_world"		"0"
 	"detonate_on_actor"		"0"
 	"stick_to_world"		"1"
 	"fuse"					"0"
+	// 1 HP, not the throw's 3: a throw + warpknife no longer kills a 6 HP
+	// ArchStiletto (sokky, 2027-01-01)
+	"def_damage"			"damage_vagrant_warpknife"
+	"damage"				"1"
+}
+
+entityDef damage_vagrant_warpknife
+{
+	"damage"	"1"
 }
 
 // Fire info for the warpknife throw (swapped in when m_bWarpQueued).
@@ -159,4 +175,24 @@ entityDef fireInfo_vagrant_warp
 	"reloadTime"			"2.0"
 	"semiAuto"				"1"
 	"snd_fire"				"weapon_vagrant_knife.throw"
+}
+
+// Vagrant's EX Tether Knife (HeroEXActions.qc). The code renames it to
+// ex_tether_knife once thrown, so nothing that cuts, clashes or reflects
+// shots can touch it. It plants on the first wall, floor or enemy.
+entityDef projectile_ex_tether_knife
+{
+	"inherit"				"projectile_vagrant_knife_base"
+	// own class: SwitchClass re-spawns the entity as its spawnclass, and as
+	// a plain ncProjectile it would lose the knife's Touch (no plant on hit)
+	"spawnclass"			"ncEXTetherKnife"
+	"no_reflect"			"1"
+	"detonate_on_world"		"0"
+	"detonate_on_actor"		"0"
+	"detonate_on_fuse"		"0"
+	"fuse"					"0"
+	"gravity"				"0.5"
+	"smoke_fly"				"ex_moves.tether_trail"
+	"light_color"			"0.7 0.3 1"
+	"light_radius"			"64"
 }

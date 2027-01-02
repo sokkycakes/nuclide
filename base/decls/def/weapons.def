@@ -4,6 +4,7 @@
 #include weapons/hero_vagrant_melee.def
 #include weapons/hero_archstiletto_melee.def
 #include weapons/hero_clazy_melee.def
+#include weapons/hero_beaumont_melee.def
 #include weapons/axe.def
 #include weapons/grenadelauncher.def
 #include weapons/lightning.def
@@ -22,3 +23,4 @@
 #include weapons/archstiletto.def
 #include weapons/juliet_charge.def
 #include weapons/ex_double_laser.def
+#include weapons/deadlock.def

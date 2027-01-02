@@ -5,5 +5,6 @@ typeInfo falldamage
 	"maxFallDistance"	"99999"	// disabled — we will have a 100 HP hit at this speed
 	"minLandDistance"	"400"	// at this distance, we'll play the player 'land' sound
 	"minHardLandAirtime"	"0.8"	// airtime in seconds before a hard landing sound plays
-	"punchAngleScale"	"15"	// Fall punch scaler.
+	"punchAngleScale"	"4"	// landing camera kick, degrees of pitch (was 15)
+	"punchDecay"		"16"	// how fast the kick recovers (was a fixed 4; higher is faster)
 }

@@ -13,6 +13,8 @@ entityDef hero_clazy
 	"inherit"				"hero_base"
 
 	"model"					"models/player/clazy_runner.iqm"
+	// Head bone height above the feet, unscaled. Sizes the third-person camera.
+	"camera_head_height"	"64"
 	"animBackend"			"0"
 
 	// UE4 skeleton upper-body bone range (pelvis=1, spine_01..head=2..48, legs=49..60)

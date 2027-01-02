@@ -2400,7 +2400,19 @@ ncWeapon::CanFire(void)
 	ncPlayer ourOwner = (ncPlayer)GetOwner();
 	if (ourOwner.m_heroWarpTime > 0 || ourOwner.m_heroWarpRecovery > 0) return false;
 
+	/* shot in the hand/arm (LimbHits.qc) */
+	if (ourOwner.m_limbDisarmTime > 0.0f) {
+		return (false);
+	}
+
 	if (ourOwner.m_timeUntilNextAttack > 0.0f) {
+		return (false);
+	}
+
+	/* A melee clash locks a held melee weapon too (ArchStiletto's axe), on
+	 * both VMs so the client doesn't predict a refused swing. Guns and the
+	 * Vagrant knife throw keep firing (MeleeClash.qc). */
+	if (ourOwner.m_meleeClashLock > 0.0f && GetDefBool("melee_clash_lock")) {
 		return (false);
 	}
 
@@ -2420,6 +2432,10 @@ bool
 ncWeapon::CanReload(void)
 {
 	ncPlayer ourOwner = (ncPlayer)GetOwner();
+
+	if (ourOwner.m_limbDisarmTime > 0.0f) {
+		return (false);
+	}
 
 	if (ourOwner.m_timeUntilReloaded > 0.0f) {
 		return (false);

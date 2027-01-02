@@ -79,37 +79,42 @@ __wrap void CSQC_UpdateView(float w, float h, float focus) {
     MhpViewExpect(frameforname(vm, "slash2") == 2, "actual shipped slash sequence");
     MhpViewExpect(fabs(frameduration(vm, 2)-2) < 0.001, "native slash length");
     MhpViewExpect(View_MeleeViewmodelEnabled(p), "Arch axe keeps viewmodel for ALT");
-    p.anim_top = frameforname(p.modelindex,"weapon_11_015");
+    p.anim_top = frameforname(p.modelindex,"Arch_WildSwing");
     p.anim_top_time = 0;
-    p.anim_top_delay = 1.75;
+    p.anim_top_delay = 1.3;
     MhpViewExpect(View_MeleeAttackDef(p) == "weapon_archstiletto", "primary selects its own motion");
     vector offset, rotation;
-    float mapped = View_MeleePose("weapon_archstiletto", 26.0/60.0, offset, rotation);
+    float mapped = View_MeleePose("weapon_archstiletto", 29.0/60.0, offset, rotation);
     MhpViewExpect(fabs(mapped-34.0/30.0) < 0.001, "slash starts at damage window");
-    mapped = View_MeleePose("weapon_archstiletto", 42.0/60.0, offset, rotation);
+    mapped = View_MeleePose("weapon_archstiletto", 40.0/60.0, offset, rotation);
     MhpViewExpect(fabs(mapped-45.0/30.0) < 0.001, "slash ends at damage window");
-    mapped = View_MeleePose("weapon_archstiletto", 1.75, offset, rotation);
+    mapped = View_MeleePose("weapon_archstiletto", 0.85, offset, rotation);
     MhpViewExpect(fabs(mapped-2) < 0.001, "slash returns to idle at recovery end");
     float previous = -1;
     bool monotonic = true;
-    for (float elapsed = 0; elapsed <= 1.75; elapsed += 0.01) {
+    for (float elapsed = 0; elapsed <= 0.85; elapsed += 0.01) {
         mapped = View_MeleePose("weapon_archstiletto", elapsed, offset, rotation);
         if (mapped < previous || mapped > 2.001) monotonic = false;
         previous = mapped;
     }
     MhpViewExpect(monotonic, "slash playback never rewinds or loops");
+    p.anim_top = frameforname(p.modelindex,"Arch_WildSwing_Chain_R");
+    p.anim_top_time = 0;
+    MhpViewExpect(View_MeleeAttackDef(p) == "weapon_archstiletto", "chained swing keeps the viewmodel slash");
+    p.anim_top = frameforname(p.modelindex,"Arch_WildSwing_Chain_L");
+    MhpViewExpect(View_MeleeAttackDef(p) == "weapon_archstiletto", "return swing keeps the viewmodel slash");
     p.m_heroMeleeHolster = 77.0/90.0;
     MhpViewExpect(View_MeleeAttackDef(p) == "", "predicted ALT does not repeat old primary");
-    p.anim_top = frameforname(p.modelindex,"weapon_11_018");
-    MhpViewExpect(View_MeleeAttackDef(p) == "hero_archstiletto_melee", "ALT selects handle thrust despite holster lock");
+    p.anim_top = frameforname(p.modelindex,"Arch_Claw");
+    MhpViewExpect(View_MeleeAttackDef(p) == "hero_archstiletto_melee", "ALT selects claw despite holster lock");
     View_MeleePose("hero_archstiletto_melee", 0, offset, rotation);
-    MhpViewExpect(vlen(offset) == 0 && vlen(rotation) == 0, "jab starts at rest");
+    MhpViewExpect(vlen(offset) == 0 && vlen(rotation) == 0, "claw dip starts at rest");
     View_MeleePose("hero_archstiletto_melee", 16.0/90.0, offset, rotation);
-    MhpViewExpect(offset[0] < 0, "jab winds backwards before hit window");
+    MhpViewExpect(offset[0] < 0, "claw dip winds backwards before hit window");
     View_MeleePose("hero_archstiletto_melee", 19.0/90.0, offset, rotation);
-    MhpViewExpect(offset[0] > 8 && rotation[2] < -30, "jab extends during contact");
+    MhpViewExpect(offset[1] > 4 && offset[2] < -4, "axe dips aside during contact");
     View_MeleePose("hero_archstiletto_melee", 77.0/90.0, offset, rotation);
-    MhpViewExpect(vlen(offset) < 0.001 && vlen(rotation) < 0.001, "jab recovers fully");
+    MhpViewExpect(vlen(offset) < 0.001 && vlen(rotation) < 0.001, "claw dip recovers fully");
     View_MeleePose("hero_archstiletto_melee", 20, offset, rotation);
     MhpViewExpect(vlen(offset) < 0.001, "late frame stays at rest");
     p.anim_top_delay = 0;
@@ -150,7 +155,7 @@ __wrap void CSQC_UpdateView(float w, float h, float focus) {
     p.anim_top_time = 0;
     View_DrawViewModel();
     MhpViewExpect(vlen(jabOrigin-pSeat->m_eViewModel.origin) > 8,
-        "jab applies camera-local displacement to drawn model");
+        "claw dip applies camera-local displacement to drawn model");
     p.m_heroMeleeHolster = 0;
     p.anim_top = 2;
     p.anim_top_time = 26.0/60.0;

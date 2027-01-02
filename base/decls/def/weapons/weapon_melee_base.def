@@ -8,6 +8,8 @@
 entityDef weapon_melee_base
 {
 	"spawnclass"			"ncWeaponBaseMelee"
+	// A melee clash locks this weapon while held too (MeleeClash.qc).
+	"melee_clash_lock"		"1"
 
 	// ---- Melee-specific keys (TF2 CTFWeaponBaseMelee) ----
 	"melee_range"			"64"
@@ -22,7 +24,12 @@ entityDef weapon_melee_base
 	"melee_hit_delay"		"0"
 
 	// ---- Deflect / cut (opt-in) ----
+	// can_cut 1 destroys bullets up to clash_size 2, 2 up to clash_size 3.
 	"can_cut"				"0"
+	// Send bullets back at the shooter instead (clash_size 2 and below).
+	"reflect_bullets"		"0"
+	// Seconds after the hit frame during which bullets still get reflected.
+	"reflect_window"		"0.12"
 	"deflect_cooldown"		"1.75"
 	"snd_cut"				""
 

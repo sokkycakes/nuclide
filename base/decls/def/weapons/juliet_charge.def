@@ -73,6 +73,9 @@ entityDef damage_julietFull
 
 entityDef projectile_juliet_min
 {
+	// Clash rules (ProjectileClash.qc): trades one for one with any shot.
+	"clash_size"		"1"
+	"limbHits"		"1"
 	"inherit"		"projectile_nail"
 	"model"			"models/projectiles/collier_bullet.iqm"
 	"smoke_fly"		"weapon_hltrail.trail"
@@ -91,8 +94,9 @@ entityDef projectile_juliet_min
 	"detonate_on_world"	"1"
 }
 
-/* Charged balls. Keep the hidden sprite for bounds/networking; native particles
- * provide the visible orb. modelscale still controls the existing collision box. */
+/* Charged balls. Keep the hidden sprite for bounds/networking; the client draws
+ * the ball (juliet_charge_fx.qc) with its edge at actor_hit_radius.
+ * modelscale still controls the box that meets walls and other shots. */
 entityDef projectile_juliet_orb
 {
 	"guardParry"			"1"
@@ -101,6 +105,8 @@ entityDef projectile_juliet_orb
 	"rendermode"			"5"
 	"renderamt"			"0"
 	"smoke_fly"			"weapon_juliet.orb_mid"
+	// Charged balls hum while alive; ncProjectile stops CHAN_BODY on removal.
+	"snd_fly"			"weapon_juliet.orb_hum"
 	"offset"			"22.567 4.32909 -8.81332"
 	"aim_from_muzzle"	"1"
 	"mins"				"-11 -11 -11"
@@ -116,24 +122,34 @@ entityDef projectile_juliet_orb
 
 entityDef projectile_juliet_mid
 {
+	// Destroys one smaller shot and keeps going.
+	"clash_size"		"2"
+	"clash_absorb"		"1"
 	"inherit"		"projectile_juliet_orb"
 	"def_damage"		"damage_julietMid"
 	"velocity"		"700"
 	"fuse"			"1.2"
+	"actor_hit_radius"	"23"
 }
 
 entityDef projectile_juliet_near
 {
+	// Destroys two smaller shots. Too big to reflect; only Arch can cut it.
+	"clash_size"		"3"
+	"clash_absorb"		"2"
 	"inherit"		"projectile_juliet_orb"
 	"smoke_fly"		"weapon_juliet.orb_near"
 	"def_damage"		"damage_julietNear"
 	"velocity"		"400"
 	"modelscale"		"1.75"
 	"fuse"			"1.6"
+	"actor_hit_radius"	"44"
 }
 
 entityDef projectile_juliet_full
 {
+	// Destroys every bullet it touches. Immune to bullets and melee.
+	"clash_size"		"4"
 	"inherit"		"projectile_juliet_orb"
 	"smoke_fly"		"weapon_juliet.orb_full"
 	"def_damage"		"damage_julietFull"
@@ -142,4 +158,5 @@ entityDef projectile_juliet_full
 	"damage_volume_interval" "0.2"
 	"detonate_on_actor" "0"
 	"fuse"			"4.0"
+	"actor_hit_radius"	"80"
 }

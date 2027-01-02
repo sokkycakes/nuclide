@@ -463,7 +463,7 @@ ncPlayer::Physics_MaxSpeed(void)
 			/* While sliding we want to maintain momentum, not cap to
 			 * crouch speed. Use current horizontal speed as the cap. */
 			float slideSpeed = Slide_HorizSpeed(this);
-			wishSpeed = (m_stilettoBackstabSlowTime > 0 || m_julietOrbInside > 0) ? walkSpeed : max(slideSpeed, crouchSpeed);
+			wishSpeed = (m_stilettoBackstabSlowTime > 0 || m_julietOrbInside > 0 || m_stilettoSnareInside > 0) ? walkSpeed : max(slideSpeed, crouchSpeed);
 		} else {
 			wishSpeed = crouchSpeed;
 		}
@@ -474,7 +474,13 @@ ncPlayer::Physics_MaxSpeed(void)
 	}
 
 	/* Rage Install (arch_install.qc) raises the boss's ground speed. */
-	return wishSpeed * speedMod * ArchInstall_MoveScale(this) * (m_stilettoBackstabSlowTime > 0.0f ? 0.3f : (m_julietOrbInside > 0.0f ? 0.75f : 1.0f));
+	/* bullet to the foot/leg (LimbHits.qc): slow that fades out linearly */
+	float limbSlow = 1.0f;
+	if (m_limbSlowTime > 0.0f && m_limbSlowTotal > 0.0f) {
+		limbSlow = 1.0f - LIMB_SLOW_STRENGTH * (m_limbSlowTime / m_limbSlowTotal);
+	}
+	return limbSlow * wishSpeed * speedMod * ArchInstall_MoveScale(this) * (m_stilettoBackstabSlowTime > 0.0f ? 0.3f : (m_julietOrbInside > 0.0f ? 0.75f : 1.0f))
+		* (m_stilettoSnareInside > 0.0f ? EX_SNARE_MOVE_SCALE : 1.0f);
 }
 
 void
@@ -584,6 +590,7 @@ ncPlayer::Physics_InputPostMove(void)
 	m_timeUntilNextIdle = max(0, m_timeUntilNextIdle - input_timelength);
 	m_heroMeleeHolster = max(0, m_heroMeleeHolster - input_timelength);
 	m_heroMeleeCooldown = max(0, m_heroMeleeCooldown - input_timelength);
+	m_meleeClashLock = max(0, m_meleeClashLock - input_timelength);
 	m_weaponAnimTime += input_timelength;
 
 	Physics_InputSprint();
@@ -609,7 +616,9 @@ ncPlayer::Physics_InputPostMove(void)
 		m_punchAngle[2] = bound( -89, m_punchAngle[2], 89 );
 	} else if (vlen( m_punchAngle ) > 0.001) {
 
-		punch = max(0, 1.0f - (input_timelength * 4));
+		/* falldamage.decl "punchDecay": how fast the landing kick recovers
+		 * (was a fixed 4; higher is faster) */
+		punch = max(0, 1.0f - (input_timelength * g_punchDecayRate));
 		m_punchAngle[0] *= punch;
 		m_punchAngle[1] *= punch;
 		m_punchAngle[2] *= punch;
@@ -617,6 +626,23 @@ ncPlayer::Physics_InputPostMove(void)
 
 	/* player animation code */
 	UpdatePlayerAnimation(input_timelength);
+
+#ifdef SERVER
+	/* Weapons aim through m_xrInputRight, which reads its angles from
+	 * m_xrSpace. That space used to be set only after this frame's input
+	 * had run, so every shot left along the previous input frame's view:
+	 * shots trailed the crosshair whenever the view was moving. Point the
+	 * space at this frame's view before the weapons fire. */
+	if (m_xrSpace) {
+		if (ncXRManager::Available(this)) {
+			m_xrSpace.SetOrigin(origin);
+		} else {
+			m_xrSpace.SetOrigin(origin + view_ofs);
+		}
+		m_xrSpace.SetAngles(input_angles);
+	}
+#endif
+
 	ProcessInput();
 }
 
@@ -643,6 +669,14 @@ ncPlayer::Physics_Run(void)
 	ArchChallengers_UpdateCollision(this);
 	if (HeroActions_WarpMove(this)) {
 		Stiletto_Combat_PostMove(this);
+		Physics_InputPostMove();
+		return;
+	}
+	/* a spectating player flies the same free camera as a real spectator */
+	if (IsFakeSpectator() && !Client_InIntermission()) {
+		Physics_SetViewParms();
+		if (m_spectatingMode == SPECMODE_FREE)
+			Spectator_FreeMove(this);
 		Physics_InputPostMove();
 		return;
 	}
@@ -715,17 +749,28 @@ ncPlayer::Physics_Run(void)
 	/* tool punish: kill horizontal control + scale move wish while punished */
 	Stiletto_Combat_PreMove(this);
 
+	/* Wall cling actions, wall run, crouch-tap wall drop. Before the lunge so
+	 * a pending lunge launch can end a wall run and still take the velocity. */
+	bool archLocked = ArchCharge_Locked(this);
+	bool wallMovesUsedJump = archLocked || Stiletto_WallMoves_PreMove(this, saved_input_buttons, saved_input_movevalues);
+
 	/* Arch lunge: charge slow + pending look-vector impulse */
 	Stiletto_Lunge_PreMove(this);
 	/* Boss piledrive: hold, hop and forced plunge while carrying someone */
 	ArchSlam_PreMove(this);
+#ifdef SERVER
+	/* Collier's EX Magnum zoom: primary takes the shot, not his gun */
+	HeroEXMagnum_PreMove(this);
+#endif
+	/* ArchStiletto: charge slow, shoulder charge, flurry, grab */
+	ArchCharge_PreMove(this);
 
 	/* a fully-stunned hero can't air-dodge or wall-jump out of the punish.
 	 * Jump now drives both: dash/stall fire only off a wall, the wall jump only
 	 * on a wall. GunjumpAir MUST run before WallJump -- it bails while the wall
 	 * flag is still set, and WallJump clears that flag, so this order keeps a
 	 * single jump press from triggering both in one frame. */
-	if (!Stiletto_Combat_IsFullyStunned(this)) {
+	if (!Stiletto_Combat_IsFullyStunned(this) && !wallMovesUsedJump) {
 		Stiletto_PmGunjumpAir(this, saved_input_buttons, saved_input_movevalues);
 		Stiletto_WallJump(this, saved_input_buttons);
 	}
@@ -782,6 +827,7 @@ ncPlayer::Physics_Run(void)
 
 	Stiletto_UpdateWallState(this, saved_input_movevalues);
 	Stiletto_WallSlidePostMove(this);
+	Stiletto_WallMoves_PostMove(this);
 
 	/* Pull only after Grapple_Touch latches (m_pmoveHookVelocity); flying m_hook must not yank the player.
 	 * Tool punish drops the hook; skip pull if a stale latch snapshot is still here. */
@@ -818,6 +864,9 @@ ncPlayer::Physics_Run(void)
 	Stiletto_Combat_PostMove(this);
 	Stiletto_Lunge_PostMove(this);
 	ArchSlam_PostMove(this);
+#ifdef SERVER
+	ArchCharge_PostMove(this);
+#endif
 
 	gravity = stilettoGravSave;
 

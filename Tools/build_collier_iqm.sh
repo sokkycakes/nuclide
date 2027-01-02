@@ -25,3 +25,10 @@ python3 Tools/mdl_to_iqm.py --mdl $J/jennifer2.mdl \
 
 python3 Tools/retarget_iqm.py --profile collier \
 	--src $P/clazy_runner.iqm --dst "$TMP/collier_native.iqm" --out $P/collier.iqm
+
+# The Guard Break stun clips live outside the default retarget set.
+sh Tools/build_stun_clips.sh
+
+# Left-hand claw melee.
+python3 Tools/stiletto/make_claw_clips.py --hero collier --iqm $P/collier.iqm --out "$TMP/collier_claw.iqm"
+cp "$TMP/collier_claw.iqm" $P/collier.iqm

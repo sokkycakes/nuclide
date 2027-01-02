@@ -19,6 +19,122 @@ var float autocvar_cg_viewZSmoothingMax = 16;
 var float autocvar_cg_viewZSmoothingMin = 1;
 var float autocvar_cg_viewZSmoothingTime = 0.1;
 
+float Camera_DecelEase(float, float, float);
+
+/* Mouse wheel (or bumper) step: in is -1, out is 1. The step itself is local,
+ * only crossing between the player's own view and the chase camera changes the
+ * networked mode. */
+void
+Spectator_Zoom(int dir)
+{
+	ncSpectator spec = (ncSpectator)pSeat->m_ePlayer;
+	int step;
+
+	if (spec.m_spectatingMode != SPECMODE_FIRSTPERSON
+	    && spec.m_spectatingMode != SPECMODE_THIRDPERSON
+	    && spec.m_spectatingMode != SPECMODE_LOCKEDCHASE)
+		return;
+
+	step = pSeat->m_iSpecDolly + dir;
+	if (step < 0 || step > SPEC_DOLLY_STEPS)
+		return;
+	if (step == 0)
+		pSeat->m_flSpecImpulse = IMPULSE_SPEC_PLAYERVIEW;
+	else if (pSeat->m_iSpecDolly == 0)
+		pSeat->m_flSpecImpulse = IMPULSE_SPEC_CHASE;
+
+	pSeat->m_iSpecDolly = step;
+	pSeat->m_flSpecDollyInput = cltime;
+}
+
+/* Once per frame while spectating: eases the zoom and keeps its step in line
+ * with the mode the server has us in. */
+void
+Spectator_UpdateChaseCam(ncSpectator spec)
+{
+	bool playerView = (spec.m_spectatingMode == SPECMODE_FIRSTPERSON);
+	bool chasing = (spec.m_spectatingMode == SPECMODE_THIRDPERSON
+	    || spec.m_spectatingMode == SPECMODE_LOCKEDCHASE);
+	entity target;
+
+	/* leaving a player's own view: keep looking the way they were */
+	if (pSeat->m_flSpecLastMode == SPECMODE_FIRSTPERSON && chasing) {
+		target = findfloat(world, ::entnum, spec.m_spectatingEntity);
+		if (Spectator_HasChaseTargetEntity(spec, target)) {
+			view_angles = ((ncPlayer)target).v_angle;
+			view_angles[2] = 0;
+			g_view.SetClientAngle(view_angles);
+		}
+	}
+
+	/* a wheel step takes a round trip to reach the mode, so give it time
+	 * before following a mode that something else changed */
+	if (cltime < pSeat->m_flSpecDollyInput || cltime - pSeat->m_flSpecDollyInput > 1) {
+		if (playerView)
+			pSeat->m_iSpecDolly = 0;
+		else if (chasing && pSeat->m_iSpecDolly == 0)
+			pSeat->m_iSpecDolly = 1;
+	}
+
+	/* a new player starts at the full distance instead of easing out to it */
+	if (pSeat->m_flSpecLastTarget != spec.m_spectatingEntity || (!playerView && !chasing))
+		pSeat->m_flThirdPersonOut = 1;
+
+	if (!playerView && !chasing) {
+		/* cut, don't glide, when we start following from here */
+		pSeat->m_flSpecDolly = max(1, pSeat->m_iSpecDolly);
+		pSeat->m_flSpecChase = 1;
+	} else {
+		pSeat->m_flSpecDolly = Camera_DecelEase(pSeat->m_flSpecDolly / SPEC_DOLLY_STEPS,
+		    max(1, pSeat->m_iSpecDolly) / SPEC_DOLLY_STEPS, SPEC_EASE_ACCEL) * SPEC_DOLLY_STEPS;
+		pSeat->m_flSpecChase = Camera_DecelEase(pSeat->m_flSpecChase, chasing ? 1 : 0, SPEC_EASE_ACCEL);
+	}
+
+	pSeat->m_flSpecLastMode = spec.m_spectatingMode;
+	pSeat->m_flSpecLastTarget = spec.m_spectatingEntity;
+}
+
+/* Deadlock's chase camera: centred behind the player on a pivot that rises
+ * with the zoom, orbiting with the spectator's own mouse. */
+vector
+Spectator_ChaseCamOrigin(ncPlayer target, vector camAngles)
+{
+	vector fwd = anglesToForward(camAngles);
+	vector box = [autocvar_pm_thirdPersonRadius, autocvar_pm_thirdPersonRadius, autocvar_pm_thirdPersonRadius];
+	vector eye = target.GetEyePos();
+	float rig = target.ThirdPersonCameraScale();
+	float zoom = bound(0, (pSeat->m_flSpecDolly - 1) / (SPEC_DOLLY_STEPS - 1), 1);
+	float full, frac;
+	vector pivot, near, want;
+
+	pSeat->m_flThirdPersonCrouch = Camera_DecelEase(pSeat->m_flThirdPersonCrouch,
+	    target.HasVFlags(VFL_CROUCHING) ? 1 : 0, autocvar_pm_thirdPersonCrouchAccel);
+
+	pivot = target.origin;
+	pivot[2] += target.mins[2] + rig * (SPEC_CHASE_PIVOT_MIN + (1 - SPEC_CHASE_PIVOT_MIN) * zoom)
+	    * lerp(autocvar_pm_thirdPersonPivot, autocvar_pm_thirdPersonPivotCrouch, pSeat->m_flThirdPersonCrouch);
+
+	tracebox(eye, -box, box, pivot, MOVE_NOMONSTERS, target);
+	pivot = trace_endpos;
+
+	tracebox(pivot, -box, box, pivot - fwd * SPEC_CHASE_NEARBACK * rig, MOVE_NOMONSTERS, target);
+	near = trace_endpos;
+	want = pivot - fwd * Spectator_ChaseDistance(pSeat->m_flSpecDolly) * rig;
+	tracebox(near, -box, box, want, MOVE_NOMONSTERS, target);
+
+	/* pull in at once, ease back out so the camera doesn't pop */
+	full = vlen(want - near);
+	if (full > 0) {
+		frac = trace_fraction;
+		if (autocvar_pm_thirdPersonReturnSpeed > 0)
+			frac = min(frac, pSeat->m_flThirdPersonOut + autocvar_pm_thirdPersonReturnSpeed * clframetime / full);
+		pSeat->m_flThirdPersonOut = frac;
+		near += (want - near) * frac;
+	}
+
+	return eye + (near - eye) * pSeat->m_flSpecChase;
+}
+
 void
 ncView::ncView(void)
 {
@@ -220,6 +336,9 @@ ncView::SetClientOwner(ncClient new_owner)
 	m_client = new_owner;
 }
 
+var float autocvar_cg_zoomInTime = 0.10f;
+var float autocvar_cg_zoomOutTime = 0.12f;
+
 void
 ncView::SetAFOV(float new_fov)
 {
@@ -374,7 +493,16 @@ ncView::UpdateView(void)
 				SetSensitivity(1.0f);
 				pl.UpdateDeathcam();
 			} else {
-				float totalZoom = pl.viewzoom;
+				/* Ease viewzoom instead of snapping, timed like Deadlock's
+				 * weapon zoom (abilities.vdata m_cameraSequenceZoom: 0.10 s
+				 * in, m_cameraSequenceUnZoom: 0.12 s out). */
+				float zoomTarget = (pl.viewzoom > 0.0f) ? pl.viewzoom : 1.0f;
+				if (pSeat->m_flViewZoomEased <= 0.0f) pSeat->m_flViewZoomEased = zoomTarget;
+				float zoomDur = (zoomTarget < pSeat->m_flViewZoomEased) ? autocvar_cg_zoomInTime : autocvar_cg_zoomOutTime;
+				float zoomStep = (zoomDur > 0.0f) ? bound(0.0f, clframetime * 3.0f / zoomDur, 1.0f) : 1.0f;
+				pSeat->m_flViewZoomEased += (zoomTarget - pSeat->m_flViewZoomEased) * zoomStep;
+				if (fabs(zoomTarget - pSeat->m_flViewZoomEased) < 0.002f) pSeat->m_flViewZoomEased = zoomTarget;
+				float totalZoom = pSeat->m_flViewZoomEased;
 				
 				if (pl.viewzoom == 1.0f && pSeat->m_iZoomed == true) {
 					pSeat->m_flZoomTime += clframetime;
@@ -400,6 +528,8 @@ ncView::UpdateView(void)
 		spec = (ncSpectator)m_viewTarget;
 
 		drawfill(m_vecPosition, m_vecSize, [0.1, 0.1, 0.15], 1.0f, 0);
+
+		Spectator_UpdateChaseCam(spec);
 
 		switch (spec.m_spectatingMode) {
 		case SPECMODE_DEATHCAM:
@@ -451,17 +581,7 @@ ncView::UpdateView(void)
 				break;
 			}
 
-			ncPlayer chasePl = (ncPlayer)c;
-			float chaseDist = 48;
-			float chaseSide = 4;
-			float chaseLift = 16;
-
-			makevectors(view_angles);
-			vector chaseStart = chasePl.GetEyePos() + (v_right * chaseSide);
-			vector chaseEnd = chaseStart + (v_forward * -chaseDist) + [0, 0, chaseLift] + (v_right * chaseSide);
-
-			traceline(chaseStart, chaseEnd, FALSE, chasePl);
-			SetCameraOrigin(trace_endpos + (v_forward * 5));
+			SetCameraOrigin(Spectator_ChaseCamOrigin((ncPlayer)c, view_angles));
 			SetCameraAngle(view_angles);
 			break;
 		case SPECMODE_FIRSTPERSON:
@@ -470,6 +590,19 @@ ncView::UpdateView(void)
 			if (Spectator_HasChaseTargetEntity(spec, c)) {
 				ncPlayer bp = (ncPlayer)c;
 				removeentity(c);
+
+				/* still gliding in from the chase camera */
+				if (pSeat->m_flSpecChase > 0) {
+					vector glide = bp.v_angle - view_angles;
+					glide[0] = fixAngleDelta(glide[0]);
+					glide[1] = fixAngleDelta(glide[1]);
+					glide = view_angles + glide * (1 - pSeat->m_flSpecChase);
+					glide[2] = 0;
+					SetCameraOrigin(Spectator_ChaseCamOrigin(bp, glide));
+					SetCameraAngle(glide);
+					break;
+				}
+
 				SetCameraOrigin(bp.GetEyePos());
 				SetCameraAngle(bp.v_angle);
 				SetAFOV(cvar("fov") * bp.viewzoom);
@@ -539,6 +672,7 @@ ncView::UpdateView(void)
 
 	/* render our frame */
 	RenderView();
+	Cross_DrawArc(m_vecPosition, m_vecSize);
 	RenderTarget_Monitor_Update();
 
 	/* all 2D operations happen after this point */

@@ -17,6 +17,7 @@
 #ifdef CLIENT
 /* Vagrant throwknife trail (implemented in src/client/vagrant_projectile_trail.qc). */
 void VagrantTrail_Queue(ncProjectile pr, vector right, vector up);
+void JulietChargeFX_QueueProjectile(ncProjectile pr);
 void VagrantTrail_Clear(ncProjectile pr);
 #endif
 
@@ -76,6 +77,8 @@ ncProjectile::ncProjectile(void)
 	m_thrustHandler = __NULL__;
 	m_damageVolumeTimer = __NULL__;
 	m_damageVolumeInterval = 0;
+	m_actorHitRadius = 0;
+	m_actorZoneTimer = __NULL__;
 
 	/* ETQW-additions */
 	m_bIsBullet = false;
@@ -565,7 +568,10 @@ ncProjectile::Spawned(void)
 		m_outputOnDetonate = CreateOutput(m_outputOnDetonate);
 	}
 		
+	m_clashSize = GetDefFloat("clash_size");
+	m_clashAbsorb = GetDefFloat("clash_absorb");
 	m_damageVolumeInterval = max(0, GetDefFloat("damage_volume_interval"));
+	m_actorHitRadius = max(0, GetDefFloat("actor_hit_radius"));
 	SetMovetype(m_damageVolumeInterval > 0 ? MOVETYPE_FLY : MOVETYPE_FLYMISSILE);
 	SetSolid(m_damageVolumeInterval > 0 ? SOLID_TRIGGER : SOLID_BBOX);
 	SetSize(m_vecSpawnMins, m_vecSpawnMaxs);
@@ -609,6 +615,16 @@ ncProjectile::Touch(entity eToucher)
 
 	if (m_warpAttachedPlayer) return;
 
+	/* Juliet's balls absorb smaller shots instead of trading one for one.
+	 * The engine touches both sides, so a ball can still hear from a shot it
+	 * has just destroyed. */
+	if (m_clashSize >= 2 && eToucher != world && (wasfreed(eToucher) || eToucher.removed)) {
+		return;
+	}
+	if (ClashWith(eToucher)) {
+		return;
+	}
+
 	/* Damage volumes pass through actors. World/brush contact still ends them. */
 	if (m_damageVolumeInterval > 0) {
 		if (eToucher == world || eToucher.solid == SOLID_BSP) {
@@ -642,7 +658,7 @@ ncProjectile::Touch(entity eToucher)
 	if (eToucher.takedamage != DAMAGE_NO) {
 		m_hitLocation = m_vecImpactPos;
 		m_eMultiTarget = (ncSurfacePropEntity)eToucher;
-		m_iMultiValue = GetSubDefInt(m_defDamage, "damage");
+		m_iMultiValue = GetSubDefInt(m_defDamage, "damage") + m_reflectCount;
 		_ApplyDamage();
 	}
 
@@ -1059,7 +1075,23 @@ ncProjectile::_ApplyDamage(void)
 	damageDecl.AddKey("push", ftos(pushForce));
 	damageDecl.AddKey("location", vtos(m_hitLocation));
 	vector dmgDir = anglesToForward(angles);
-	m_eMultiTarget.Damage(this, owner, damageDecl, m_flDmgMultiplier, vectorNormalize(angles), m_hitLocation);
+	float dmgMultiplier = m_flDmgMultiplier;
+
+	/* bullet limb hits (LimbHits.qc): 1 damage plus a debuff. Bullets are
+	 * is_bullet projectiles or ones that set "limbHits" "1"; "limbHits" "0"
+	 * opts a bullet out. */
+	string limbKey = GetDefString("limbHits");
+	bool limbBullet = STRING_SET(limbKey) ? stof(limbKey) != 0 : GetDefBool("is_bullet");
+	if (limbBullet && m_eMultiTarget.takedamage != DAMAGE_NO) {
+		vector rayDir = (vlen(velocity) > 1.0f) ? velocity
+			: (m_hitLocation - (owner.origin + owner.view_ofs));
+		if (Limb_ApplyBulletHit(m_eMultiTarget, m_hitLocation, rayDir)) {
+			damageDecl.AddKey("damage", itos(1i + m_reflectCount));
+			dmgMultiplier = 1.0f;
+		}
+	}
+
+	m_eMultiTarget.Damage(this, owner, damageDecl, dmgMultiplier, vectorNormalize(angles), m_hitLocation);
 	remove(damageDecl);
 
 	m_eMultiTarget = __NULL__;
@@ -1112,6 +1144,12 @@ ncProjectile::_FireSingle(vector vecPos, vector vecAngles, float flDamage, float
 	}
 
 	if (trace_fraction >= 1.0f) {
+		return;
+	}
+
+	/* a charge shot in the way takes the bullet */
+	if (Projectile_ClashSize(impactTarget) > 0) {
+		((ncProjectile)impactTarget).ClashHitscan(this);
 		return;
 	}
 
@@ -1256,6 +1294,7 @@ ncProjectile::DamageVolumeContains(entity target)
 	if (!owner || wasfreed(owner) || removed || m_damageVolumeInterval <= 0) return false;
 	if (target == owner || target == this || target.takedamage == DAMAGE_NO || target.health <= 0) return false;
 	if (!PP_Compatible(target, this)) return false;
+	if (m_actorHitRadius > 0) return _ActorZoneTouches(origin, target);
 	vector volumeMin = origin + mins;
 	vector volumeMax = origin + maxs;
 	vector targetMin = target.origin + target.mins;
@@ -1270,12 +1309,63 @@ ncProjectile::DamageVolumeContains(entity target)
 	return !trace_startsolid && (trace_fraction == 1 || trace_ent == target);
 }
 
+/* Is any part of the target's hull within actor_hit_radius of `center`, with
+ * no wall between? Leaves the nearest point in m_actorZoneContact. */
+bool
+ncProjectile::_ActorZoneTouches(vector center, entity target)
+{
+	vector targetMin = target.origin + target.mins;
+	vector targetMax = target.origin + target.maxs;
+	m_actorZoneContact = [bound(targetMin[0], center[0], targetMax[0]),
+	    bound(targetMin[1], center[1], targetMax[1]),
+	    bound(targetMin[2], center[2], targetMax[2])];
+	if (vlen(m_actorZoneContact - center) > m_actorHitRadius) return false;
+	traceline(center, m_actorZoneContact, MOVE_NOMONSTERS, this);
+	return !trace_startsolid && (trace_fraction == 1 || trace_ent == target);
+}
+
+/* Impact shots: sweep the zone along this frame's path and hit whoever it
+ * reaches first, through the same Touch as the collision box. */
+void
+ncProjectile::_ActorZoneThink(void)
+{
+	if (!owner || wasfreed(owner) || removed || solid != SOLID_BBOX) return;
+
+	vector from = m_actorZoneFrom;
+	vector path = origin - from;
+	float steps = max(1, ceil(vlen(path) / (m_actorHitRadius * 0.25)));
+	m_actorZoneFrom = origin;
+
+	for (float i = 1; i <= steps; i++) {
+		vector center = from + path * (i / steps);
+		entity nearest = __NULL__;
+		vector contact = g_vec_null;
+		for (entity target = world; (target = nextent(target));) {
+			if (!(target.flags & (FL_CLIENT | FL_MONSTER)) || target == owner
+			    || target.solid == SOLID_NOT || target.takedamage == DAMAGE_NO
+			    || target.health <= 0 || !PP_Compatible(target, this)) continue;
+			if (!_ActorZoneTouches(center, target)) continue;
+			if (nearest && vlen(m_actorZoneContact - center) >= vlen(contact - center)) continue;
+			nearest = target;
+			contact = m_actorZoneContact;
+		}
+		if (!nearest) continue;
+		trace_endpos = contact;
+		trace_plane_normal = normalize(velocity) * -1;
+		trace_ent = nearest;
+		Touch(nearest);
+		return;
+	}
+}
+
 /* Poll overlap independently of Touch: stationary players must take ticks,
  * and touching several players in a frame must not share one cooldown. */
 void
 ncProjectile::_VolumeDamageThink(void)
 {
 	if (!owner || wasfreed(owner) || m_damageVolumeInterval <= 0) return;
+	_VolumeClash();
+	if (wasfreed(this) || removed) return;
 	for (entity target = world; (target = nextent(target));) {
 		if (!DamageVolumeContains(target)) continue;
 		int slot = -1;
@@ -1293,7 +1383,7 @@ ncProjectile::_VolumeDamageThink(void)
 		m_damageVolumeNextHit[slot] = time + m_damageVolumeInterval;
 		m_hitLocation = target.origin;
 		m_eMultiTarget = (ncSurfacePropEntity)target;
-		m_iMultiValue = GetSubDefInt(m_defDamage, "damage");
+		m_iMultiValue = GetSubDefInt(m_defDamage, "damage") + m_reflectCount;
 		_ApplyDamage();
 	}
 }
@@ -1311,13 +1401,26 @@ static void Projectile_DestroyVolumeTimer(ncTimer timer)
 void
 ncProjectile::OnRemoveEntity(void)
 {
+	/* A looping snd_fly keeps playing on the freed entity number unless
+	 * we cut its channel here (impact, fuse, parry, any Destroy path). */
+	if (STRING_SET(m_sndFly)) {
+		SoundDef_Stop(this, CHAN_BODY);
+	}
 	if (m_damageVolumeTimer) {
 		Projectile_DestroyVolumeTimer(m_damageVolumeTimer);
 		m_damageVolumeTimer = __NULL__;
 	}
+	if (m_actorZoneTimer) {
+		Projectile_DestroyVolumeTimer(m_actorZoneTimer);
+		m_actorZoneTimer = __NULL__;
+	}
 	if (m_thrustHandler) {
 		m_thrustHandler.Destroy(); /* invalidate */
 		m_thrustHandler = 0;
+	}
+	if (m_reflectTimer) {
+		Projectile_DestroyVolumeTimer(m_reflectTimer);
+		m_reflectTimer = __NULL__;
 	}
 }
 
@@ -1445,6 +1548,7 @@ ncProjectile::Launch(vector startPos, vector launchDir, float fuseOffset, float 
 		SetVelocity(moveVel);
 	}
 
+	m_flightVelocity = velocity;
 	SetAngularVelocity(avelocity);
 	SetHealth(health);
 	SetSolid(SOLID_BBOX);
@@ -1462,6 +1566,10 @@ ncProjectile::Launch(vector startPos, vector launchDir, float fuseOffset, float 
 		SetSolid(SOLID_TRIGGER);
 		if (m_damageVolumeTimer) Projectile_DestroyVolumeTimer(m_damageVolumeTimer);
 		m_damageVolumeTimer = ncTimer::TemporaryTimer(this, _VolumeDamageThink, 0.025f, true);
+	} else if (m_actorHitRadius > 0) {
+		m_actorZoneFrom = startPos;
+		if (m_actorZoneTimer) Projectile_DestroyVolumeTimer(m_actorZoneTimer);
+		m_actorZoneTimer = ncTimer::TemporaryTimer(this, _ActorZoneThink, 0.0f, true);
 	}
 
 	if (STRING_SET(m_partSmokeFly)) {
@@ -1704,6 +1812,8 @@ ncProjectile::predraw(void)
 			trailparticles(traileffectnum, this, oldorigin, origin);
 	}
 	oldorigin = origin;
+
+	JulietChargeFX_QueueProjectile(this);
 
 	/* Draw actual server bounds in world axes. Neither the entityDef's raw
 	 * bounds nor the client mesh bounds necessarily match server collision. */

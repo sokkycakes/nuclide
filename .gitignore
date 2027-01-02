@@ -137,3 +137,7 @@ zp/
 /base/parallel_*.cfg
 /base/parallel_*.png
 
+
+# Deadlock particle textures converted from Valve's files (build_textures.py): private, never committed.
+# base/textures/particles/deadlock/ holds our own plain stand-ins (make_plain_textures.py).
+/deadlock_private/

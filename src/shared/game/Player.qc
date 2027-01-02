@@ -78,6 +78,7 @@ ncPlayer::ncPlayer(void)
 	m_timeUntilReloaded = 0.0f;
 	m_heroMeleeHolster = 0.0f;
 	m_heroMeleeCooldown = 0.0f;
+	m_meleeClashLock = 0.0f;
 	m_timeSinceJump = 0.0f;
 	m_timeSinceTeleport = 0.0f;
 	m_punchAngle = g_vec_null;
@@ -97,12 +98,17 @@ ncPlayer::ncPlayer(void)
 	m_stilettoGrappleUsedInMidair = false;
 	m_stilettoWallNorm = g_vec_null;
 	m_stilettoWallJumpCooldown = 0.0f;
+	m_limbDisarmTime = 0.0f;
+	m_archEscapeLock = 0.0f;
+	m_limbSlowTime = 0.0f;
+	m_limbSlowTotal = 0.0f;
 	m_stilettoAirDodgeCharges = 1.0f;
 	m_stilettoAirStallCharges = 1.0f;
 	m_stilettoDoubleJumpCharges = 0.0f;
 	m_julietChargeLevel = 0.0f;
 	m_julietStoredCharge = 0.0f;
 	m_julietReloadSequence = 0i;
+	m_julietOrbsOut = 0i;
 	m_julietCharging = 0;
 	m_julietDashRecovery = 0.0f;
 	m_julietMoveLatch = 0;
@@ -110,17 +116,40 @@ ncPlayer::ncPlayer(void)
 	m_stilettoDashAddVel = g_vec_null;
 	m_stilettoParryTime = 0.0f;
 	m_stilettoAirTime = 0.0f;
+	m_stilettoWallRunTime = 0.0f;
+	m_stilettoWallRunNorm = g_vec_null;
+	m_stilettoWallRunLockTime = 0.0f;
+	m_stilettoWallRunLockNorm = g_vec_null;
+	m_stilettoClingDashTime = 0.0f;
+	m_stilettoClingDashDir = g_vec_null;
+	m_stilettoWallTapTime = 0.0f;
+	m_stilettoClingWindup = 0.0f;
+	m_stilettoClingWindupAct = 0.0f;
 	m_stilettoPunishState = 0i;
 	m_stilettoPunishTime = 0.0f;
 	m_stilettoBackstabSlowTime = 0.0f;
 	m_julietOrbDebuffTime = 0.0f;
 	m_julietOrbInside = 0.0f;
+	m_stilettoSnareInside = 0.0f;
 	m_stilettoLungeCharging = 0i;
 	m_stilettoLungeCharge = 0.0f;
 	m_stilettoLungeSeqStrength = 0.0f;
 	m_stilettoLungeFlight = 0i;
 	m_stilettoLungeCooldown = 0.0f;
 	m_stilettoLungeLaunch = 0i;
+	m_stilettoLungeQuickTime = 0.0f;
+	m_archMove = 0i;
+	m_archMoveTime = 0.0f;
+	m_archMoveYaw = 0.0f;
+	m_archGrabHits = 0i;
+	m_archMeleeHits = 0i;
+	m_archBackHits = 0i;
+	m_archRecentHit = 0.0f;
+	m_archNeedRelease = 0i;
+	m_archGrabWindow = 0.0f;
+	m_grabInfo = 0i;
+	m_grabBeatLeft = 0.0f;
+	m_doomInfo = 0i;
 	m_archSlam = 0i;
 	m_archInstallMode = 0i;
 	m_archInstall = 0i;
@@ -218,6 +247,30 @@ ncPlayer::CanPickupEntity(ncEntity toPickUp, float massLimit, float sizeLimit)
 	}
 
 	return (true);
+}
+
+/* Head bone height of the stock player models, for defs without a
+ * camera_head_height. */
+#define THIRDPERSON_STOCK_HEADHEIGHT 61
+
+var float autocvar_pm_thirdPersonHeadHeight = 88;
+
+/* The camera distances are for a Deadlock-sized hero. Shrink or grow the rig
+ * with our model, so every hero fills about the same part of the screen. */
+float
+ncPlayer::ThirdPersonCameraScale(void)
+{
+	float headHeight = 0;
+
+	if (autocvar_pm_thirdPersonHeadHeight <= 0)
+		return 1;
+	if (STRING_SET(declclass))
+		headHeight = GetDefFloat("camera_head_height");
+	if (headHeight <= 0)
+		headHeight = THIRDPERSON_STOCK_HEADHEIGHT;
+	if (scale > 0)
+		headHeight *= scale;
+	return headHeight / autocvar_pm_thirdPersonHeadHeight;
 }
 
 void
@@ -529,6 +582,9 @@ ncPlayer::ProcessInput(void)
 	if (health > 0) {
 		HeroActions_InputFrame(this, input_buttons, m_stilettoPrevButtons);
 	}
+
+	/* ArchStiletto: holding primary charges, a tap comes out as a press. */
+	input_buttons = ArchCharge_FilterPrimary(this, input_buttons, canfire);
 
 	if (canfire == false) {
 		if (m_activeWeapon) {
@@ -1055,6 +1111,9 @@ void
 ncPlayer::Event_FireWeapon(void)
 {
 	PlayGesture(m_actAttack, -1);
+#ifdef SERVER
+	ArchDoom_OnShot(this);
+#endif
 }
 
 void
@@ -1141,6 +1200,10 @@ ncPlayer::PlayGesture(float gestureAnim, float overrideTime)
 }
 
 #ifdef CLIENT
+/* Length of Stun_End (Tools/make_stun_clips.py END_LEN): it plays inside the
+ * lock, so the stun lasts exactly as long as the rules say. */
+#define AG_STUN_END_TIME 1.0f
+
 static float
 AG_WrapAngle180(float a)
 {
@@ -1150,6 +1213,311 @@ AG_WrapAngle180(float a)
 		a += 360.0f;
 	return a;
 }
+
+/* Wall-jump trail: a camera-facing ribbon through the torso's recent
+ * positions, drawn in QC so every point can fade on its own. Points are
+ * sampled while the trail runs (cg_dlWallJumpTrailTime); each fades over
+ * cg_dlWallJumpTrailFade seconds, and new points spawn dimmer over the last
+ * 40% of the run, so the trail thins and fades out instead of stopping.
+ * Drawn from a renderscene wrap, where the view origin is valid. */
+#define DLTRAIL_SLOTS 64
+#define DLTRAIL_POINTS 64
+vector g_dlTrailPos[4096];
+float g_dlTrailTime[4096];
+float g_dlTrailAmt[4096];
+float g_dlTrailCount[64];
+
+static void
+DeadlockTrail_Add(int slot, vector pos, float amount)
+{
+	int base = slot * DLTRAIL_POINTS;
+	int n = (int)g_dlTrailCount[slot];
+	if (n >= DLTRAIL_POINTS) {
+		for (int i = 1; i < n; i++) {
+			g_dlTrailPos[base + i - 1] = g_dlTrailPos[base + i];
+			g_dlTrailTime[base + i - 1] = g_dlTrailTime[base + i];
+			g_dlTrailAmt[base + i - 1] = g_dlTrailAmt[base + i];
+		}
+		n = DLTRAIL_POINTS - 1;
+	}
+	g_dlTrailPos[base + n] = pos;
+	g_dlTrailTime[base + n] = time;
+	g_dlTrailAmt[base + n] = amount;
+	g_dlTrailCount[slot] = n + 1;
+}
+
+/* The newest point is a live head that follows the body every frame; it is
+ * committed (and a new head started) once it is cg_dlWallJumpTrailSpacing
+ * units from the last committed point. Spacing is measured against the
+ * committed points, never per frame, so the trail is frame-rate independent. */
+static void
+DeadlockTrail_Sample(int slot, vector pos, float amount)
+{
+	int base = slot * DLTRAIL_POINTS;
+	int n = (int)g_dlTrailCount[slot];
+	float spacing = max(1.0f, autocvar(cg_dlWallJumpTrailSpacing, 6));
+
+	if (n < 2) {
+		/* need a tail point plus a head before anything can be drawn */
+		if (n == 0 || vlen(pos - g_dlTrailPos[base]) > 0.5f) {
+			DeadlockTrail_Add(slot, pos, amount);
+		}
+		return;
+	}
+
+	if (vlen(g_dlTrailPos[base + n - 1] - g_dlTrailPos[base + n - 2]) >= spacing) {
+		DeadlockTrail_Add(slot, pos, amount);
+	} else {
+		g_dlTrailPos[base + n - 1] = pos;
+		g_dlTrailTime[base + n - 1] = time;
+		g_dlTrailAmt[base + n - 1] = amount;
+	}
+}
+
+static void
+DeadlockTrail_Ribbon(int slot, string material, float width, vector colHead, vector colTail, float alphaScale)
+{
+	int base = slot * DLTRAIL_POINTS;
+	int n = (int)g_dlTrailCount[slot];
+	float life = max(0.05f, autocvar(cg_dlWallJumpTrailFade, 0.45));
+	vector eye = getproperty(VF_ORIGIN);
+	vector prevA = g_vec_null, prevB = g_vec_null;
+	vector prevCol = g_vec_null;
+	float prevAlpha = 0.0f, prevS = 0.0f;
+
+	for (int i = 0; i < n; i++) {
+		vector p = g_dlTrailPos[base + i];
+		vector dir;
+		if (i + 1 < n) {
+			dir = g_dlTrailPos[base + i + 1] - p;
+		} else {
+			dir = p - g_dlTrailPos[base + i - 1];
+		}
+		if (i > 0 && i + 1 < n) {
+			dir = g_dlTrailPos[base + i + 1] - g_dlTrailPos[base + i - 1];
+		}
+
+		float k = bound(0.0f, (time - g_dlTrailTime[base + i]) / life, 1.0f);
+		float fade = pow(1.0f - k, 1.5f) * g_dlTrailAmt[base + i];
+		vector side = crossproduct(dir, eye - p);
+		if (vlen(side) < 0.001f) {
+			side = [0, 0, 1];
+		}
+		side = normalize(side) * (width * 0.5f * (0.35f + 0.65f * (1.0f - k)));
+		vector col = colHead * (1.0f - k) + colTail * k;
+		float alpha = alphaScale * fade;
+		float sCoord = (n > 1) ? ((float)i / (float)(n - 1)) : 0.0f;
+
+		if (i > 0) {
+			R_BeginPolygon(material, 0, 0);
+			R_PolygonVertex(prevA, [prevS, 1], prevCol, prevAlpha);
+			R_PolygonVertex(prevB, [prevS, 0], prevCol, prevAlpha);
+			R_PolygonVertex(p + side, [sCoord, 0], col, alpha);
+			R_PolygonVertex(p - side, [sCoord, 1], col, alpha);
+			R_EndPolygon();
+		}
+		prevA = p - side;
+		prevB = p + side;
+		prevCol = col;
+		prevAlpha = alpha;
+		prevS = sCoord;
+	}
+}
+
+void
+DeadlockTrail_Render(void)
+{
+	float life = max(0.05f, autocvar(cg_dlWallJumpTrailFade, 0.45));
+	for (int slot = 0; slot < DLTRAIL_SLOTS; slot++) {
+		int n = (int)g_dlTrailCount[slot];
+		if (n <= 0) {
+			continue;
+		}
+		int base = slot * DLTRAIL_POINTS;
+		if (autocvar(cg_dlWallJumpFX_debug, 0) >= 3) {
+			printf("DL_TRAIL slot %i points %i rtime %f ptime %f cltime %f\n", slot, n, time, g_dlTrailTime[base + n - 1], cltime);
+		}
+		/* drop expired points from the tail */
+		int dead = 0;
+		while (dead < n && time - g_dlTrailTime[base + dead] >= life) {
+			dead++;
+		}
+		if (dead > 0) {
+			for (int i = dead; i < n; i++) {
+				g_dlTrailPos[base + i - dead] = g_dlTrailPos[base + i];
+				g_dlTrailTime[base + i - dead] = g_dlTrailTime[base + i];
+				g_dlTrailAmt[base + i - dead] = g_dlTrailAmt[base + i];
+			}
+			n -= dead;
+			g_dlTrailCount[slot] = n;
+		}
+		if (n < 2) {
+			continue;
+		}
+		float width = autocvar(cg_dlWallJumpTrailWidth, 14);
+		/* soft outer glow, then the bright core (air_jump_trail colours) */
+		DeadlockTrail_Ribbon(slot, "textures/particles/deadlock/walljump_trail_soft", width * 2.2f,
+			[0.52, 0.68, 0.94], [0.22, 0.46, 0.72], 0.22f);
+		DeadlockTrail_Ribbon(slot, "textures/particles/deadlock/walljump_trail", width,
+			[0.82, 0.88, 1.0], [0.25, 0.47, 0.78], 0.75f);
+	}
+}
+
+__wrap void renderscene(void) { if (autocvar(cg_dlWallJumpTrail, 1)) DeadlockTrail_Render(); prior(); }
+
+/* Wall-jump pulse ring: a quad lying on the wall (Bulwark particles always
+ * face the camera, so this is drawn as a polygon). Grows with an ease-out and
+ * fades like Deadlock's wall_jump dust ring. Tunables: cg_dlWallJumpRingSize
+ * (final radius), cg_dlWallJumpRingTime (life), cg_dlWallJumpRingAlpha. */
+static void
+DeadlockWallRing_Draw(vector org, vector norm, float roll, float age)
+{
+	float life = max(0.05f, autocvar(cg_dlWallJumpRingTime, 0.6));
+	float t = age / life;
+	if (t < 0.0f || t >= 1.0f) {
+		return;
+	}
+
+	float grow = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+	float radius = autocvar(cg_dlWallJumpRingSize, 96) * (0.12f + 0.88f * grow);
+	float fade = (t < 0.06f) ? (t / 0.06f) : pow(1.0f - (t - 0.06f) / 0.94f, 1.6f);
+	float alpha = autocvar(cg_dlWallJumpRingAlpha, 0.85) * fade;
+
+	/* Deadlock wall_jump_dust_ring: 142 131 118 fading to 80 65 51 */
+	vector col = [0.78, 0.73, 0.66] * (1.0f - t) + [0.42, 0.35, 0.28] * t;
+
+	vector u = crossproduct(norm, [0, 0, 1]);
+	if (vlen(u) < 0.01f) {
+		u = crossproduct(norm, [1, 0, 0]);
+	}
+	u = normalize(u);
+	vector v = crossproduct(u, norm);
+	float c = cos(roll) * radius;
+	float sn = sin(roll) * radius;
+	vector a = u * c + v * sn;
+	vector b = v * c - u * sn;
+
+	R_BeginPolygon("textures/particles/deadlock/walljump_ring", 0, 0);
+	R_PolygonVertex(org - a - b, [0, 1], col, alpha);
+	R_PolygonVertex(org - a + b, [0, 0], col, alpha);
+	R_PolygonVertex(org + a + b, [1, 0], col, alpha);
+	R_PolygonVertex(org + a - b, [1, 1], col, alpha);
+	R_EndPolygon();
+}
+
+/* Deadlock's wall-jump burst (particles/generic/wall_jump.vpcf) and an
+ * air-jump style trail, from particles/deadlock_move.cfg. Client-side, keyed
+ * on the networked wall-jump cooldown jumping up (as the animgraph's
+ * wall_jump trigger is), so the local player sees it without waiting for the
+ * server and remote players see it too. Stiletto_WallJump clears the wall
+ * normal in the same frame it jumps, so the last normal seen is kept. */
+void
+ncPlayer::UpdateDeadlockMoveFX(void)
+{
+	vector wallNorm = [m_stilettoWallNorm[0], m_stilettoWallNorm[1], 0.0f];
+	vector away;
+	/* torso: cg_dlWallJumpTrailHeight of the way up the hull from the feet */
+	vector trailPos = origin + [0.0f, 0.0f, mins[2] + (maxs[2] - mins[2]) * autocvar(cg_dlWallJumpTrailHeight, 0.72)];
+	if (maxs[2] - mins[2] < 8.0f) {
+		trailPos = origin + [0.0f, 0.0f, 8.0f];
+	}
+
+	if (vlen(wallNorm) > 0.1f) {
+		m_dlLastWallNorm = normalize(wallNorm);
+		m_dlLastWallTime = time;
+	}
+
+	if (m_stilettoWallJumpCooldown > m_dlPrevWallJumpCd + 0.05f) {
+		away = m_dlLastWallNorm;
+
+		if (time - m_dlLastWallTime > 0.5f || vlen(away) < 0.1f) {
+			away = [velocity[0], velocity[1], 0.0f];
+
+			if (vlen(away) > 1.0f) {
+				away = normalize(away);
+			} else {
+				away = anglesToForward([0.0f, angles[1], 0.0f]) * -1.0f;
+			}
+		}
+
+		if (autocvar(cg_dlWallJumpFX, 1)) {
+			/* find the wall surface itself: the player can be up to
+			 * STILETTO_WALL_CONTACT_DIST away from it */
+			vector ringOrg = origin - (away * 16.0f);
+			vector ringNorm = away;
+			traceline(origin, origin - (away * 64.0f), MOVE_NOMONSTERS, this);
+			if (trace_fraction < 1.0f && fabs(trace_plane_normal[2]) < 0.7f) {
+				ringNorm = trace_plane_normal;
+				ringOrg = trace_endpos + ringNorm * 0.75f;
+			}
+
+			if (m_dlRingSlot == 0) {
+				m_dlRingTime0 = time; m_dlRingOrg0 = ringOrg; m_dlRingNorm0 = ringNorm;
+				m_dlRingRoll0 = random() * 6.2832f;
+			} else {
+				m_dlRingTime1 = time; m_dlRingOrg1 = ringOrg; m_dlRingNorm1 = ringNorm;
+				m_dlRingRoll1 = random() * 6.2832f;
+			}
+			m_dlRingSlot = 1 - m_dlRingSlot;
+
+			pointparticles(particleeffectnum("deadlock_move.wall_jump"), ringOrg, ringNorm, 1);
+		}
+
+		if (autocvar(cg_dlWallJumpFX_debug, 0)) {
+			printf("DL_WALLJUMP ent %d at %v away %v\n", entnum, origin, away);
+		}
+
+		m_dlTrailEnd = time + autocvar(cg_dlWallJumpTrailTime, 0.6);
+		m_dlTrailPrev = trailPos;
+	}
+	m_dlPrevWallJumpCd = m_stilettoWallJumpCooldown;
+
+	/* tuning aid: cg_dlWallJumpTrailPreview 1 restarts the local player's
+	 * trail every second, so its shape and fade can be watched while moving */
+	if (autocvar(cg_dlWallJumpTrailPreview, 0) && entnum == player_localnum + 1
+		&& time > m_dlTrailEnd + 0.4f) {
+		m_dlTrailEnd = time + autocvar(cg_dlWallJumpTrailTime, 0.6);
+	}
+
+	if (time < m_dlTrailEnd && autocvar(cg_dlWallJumpTrail, 1) && entnum >= 1 && entnum <= DLTRAIL_SLOTS) {
+		int slot = (int)entnum - 1;
+		float runTime = max(0.05f, autocvar(cg_dlWallJumpTrailTime, 0.6));
+		float left = (m_dlTrailEnd - time) / runTime;
+		/* full strength for the first 60% of the run, then ease to nothing */
+		float amount = bound(0.0f, left / 0.4f, 1.0f);
+		/* teleports/respawns: start a fresh trail instead of a long streak */
+		if (vlen(trailPos - m_dlTrailPrev) > 256.0f) {
+			g_dlTrailCount[slot] = 0;
+		}
+		DeadlockTrail_Sample(slot, trailPos, amount);
+	}
+	m_dlTrailPrev = trailPos;
+
+	/* tuning aid: cg_dlWallJumpRingPreview 1 pulses a ring on whatever wall
+	 * the local player is looking at, every ring lifetime */
+	if (autocvar(cg_dlWallJumpRingPreview, 0) && entnum == player_localnum + 1
+		&& time - m_dlRingTime0 > autocvar(cg_dlWallJumpRingTime, 0.6) + 0.15f) {
+		/* VF_ORIGIN is not set yet during predraw: use the player's own eye */
+		vector viewOrg = GetEyePos();
+		traceline(viewOrg, viewOrg + anglesToForward(v_angle) * 512.0f, MOVE_NOMONSTERS, this);
+		if (trace_fraction < 1.0f) {
+			m_dlRingTime0 = time;
+			m_dlRingNorm0 = trace_plane_normal;
+			m_dlRingOrg0 = trace_endpos + trace_plane_normal * 0.75f;
+			m_dlRingRoll0 = random() * 6.2832f;
+		}
+	}
+
+	if (m_dlRingTime0 > 0.0f) {
+		DeadlockWallRing_Draw(m_dlRingOrg0, m_dlRingNorm0, m_dlRingRoll0, time - m_dlRingTime0);
+	}
+	if (m_dlRingTime1 > 0.0f) {
+		DeadlockWallRing_Draw(m_dlRingOrg1, m_dlRingNorm1, m_dlRingRoll1, time - m_dlRingTime1);
+	}
+}
+
+#define AG_GESTURE_FADEIN 0.06f
+#define AG_GESTURE_FADEOUT 0.18f
 
 void
 ncPlayer::UpdatePlayerAnimGraph(float dt)
@@ -1180,6 +1548,13 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	vector lookAng = (entnum == player_localentnum) ? view_angles : v_angle;
 	float lookPitch = AG_WrapAngle180(lookAng[0]);
 	float lookYaw = lookAng[1];
+	/* In a grab both bodies face each other; only the camera is free. */
+	if (health > 0 && (m_archMove == ARCHMOVE_GRAB || m_archMove == ARCHMOVE_HOLD || m_archMove == ARCHMOVE_GRABBED)) {
+		lookYaw = AG_WrapAngle180(m_archMoveYaw);
+		if (m_archMove == ARCHMOVE_GRABBED) {
+			m_agBodyYaw = lookYaw;
+		}
+	}
 
 	vector velH = [velocity[0], velocity[1], 0.0f];
 	float horizSpeed = vlen(velH);
@@ -1187,6 +1562,17 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	bool sliding = HasVFlags(VFL_SLIDING);
 	bool crouching = (IsCrouching() && !sliding);
 	bool onWall = (HasVFlags(VFL_STILETTO_WALL) && !onGround);
+	/* Guard Break stun (TF2 control-stun structure): Stun_Begin on the stun's
+	 * first frame, Stun_Loop while it lasts, Stun_End in the last
+	 * AG_STUN_END_TIME of the lock. The lock starts on landing, so an airborne
+	 * break plays nothing until the hero is down. */
+	bool agStunned = (health > 0 && m_stilettoPunishState >= STILETTO_PUNISH_GUARDBREAK
+	    && m_stilettoPunishTime > 0.0f);
+	/* held by ArchStiletto's grab: the same dazed pose */
+	if (health > 0 && m_archMove == ARCHMOVE_GRABBED) {
+		agStunned = true;
+	}
+	bool agStunEnding = (agStunned && m_archMove != ARCHMOVE_GRABBED && m_stilettoPunishTime <= AG_STUN_END_TIME);
 
 	if (!m_agInit) {
 		m_agBodyYaw = lookYaw;
@@ -1221,8 +1607,17 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	bool juliet = GetDefString("hero_tool") == "juliet";
 	bool strike = Juliet_IsCannonStrike(this);
 	bool psycho = Juliet_IsPsychoMelee(this);
-	if (psycho || (health > 0 && juliet && m_julietDashRecovery > 0)) {
+	/* Full-body gestures drawn over the graph (below) face the aim, as the
+	 * server's weapon-socket traces do. */
+	bool bodyGesture = (health > 0 && !HasVFlags(VFL_INCAPACITATED)
+	    && GetDefBool("fullBodyGestures")
+	    && anim_top_delay > 0.0f && anim_top != ACTIVITY_NOTFOUND);
+	if (psycho || bodyGesture || (health > 0 && juliet && m_julietDashRecovery > 0)) {
 		m_agBodyYaw = lookYaw;
+		yawDelta = 0;
+	} else if (agStunned) {
+		/* Dazed: feet stay planted and the body ignores the camera. */
+		m_agTurnTimer = 0.0f;
 		yawDelta = 0;
 	} else if (health > 0) {
 		if (faceMove) {
@@ -1327,7 +1722,10 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	bool sprinting = ((IsSprinting() && CanSprint() && horizSpeed > 290.0f) || horizSpeed > 330.0f);
 	float aimPitch = bound(-1.0f, lookPitch / 85.0f, 1.0f);
 	float aimYaw = bound(-1.0f, yawDelta / 85.0f, 1.0f);
-	if (faceMove) {
+	if (agStunned) {
+		aimPitch = 0.0f;
+		aimYaw = 0.0f;
+	} else if (faceMove) {
 		if (horizSpeed > 15.0f || !onGround) {
 			/* Smoothly twist head, torso, and upper-body throw toward camera aim
 			 * without snapping across the +-180 deg seam when running backwards. */
@@ -1356,6 +1754,32 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	animgraph_setparam(skeletonindex, "wall_side", wallSide);
 	animgraph_setparam(skeletonindex, "air_stall", (m_stilettoAirStallTime > 0.0f) ? 1.0f : 0.0f);
 	animgraph_setparam(skeletonindex, "dead", (health <= 0) ? 1.0f : 0.0f);
+	/* Arch carrying someone (Seismic Vault catch through the slam) */
+	animgraph_setparam(skeletonindex, "arch_grab", (m_archSlam == ARCH_SLAM_RISE || m_archSlam == ARCH_SLAM_PLUNGE) ? 1.0f : 0.0f);
+	/* Vault cleave: 1 ball roll start, 2 roll loop, 3 the axe-first drop */
+	if (m_archSlam == ARCH_SLAM_CLEAVE_SPIN && m_agPrevArchSlam != ARCH_SLAM_CLEAVE_SPIN)
+		m_agCleaveSpinAt = time;
+	m_agPrevArchSlam = m_archSlam;
+	float agCleave = 0.0f;
+	if (health > 0 && m_archSlam == ARCH_SLAM_CLEAVE_SPIN)
+		agCleave = (time - m_agCleaveSpinAt < 0.14f) ? 1.0f : 2.0f;
+	else if (health > 0 && m_archSlam == ARCH_SLAM_CLEAVE_DROP)
+		agCleave = 3.0f;
+	animgraph_setparam(skeletonindex, "arch_cleave", agCleave);
+	animgraph_setparam(skeletonindex, "stunned", agStunned ? 1.0f : 0.0f);
+	animgraph_setparam(skeletonindex, "stun_ending", agStunEnding ? 1.0f : 0.0f);
+	/* Vagrant's warpknife cling dash: curled-up ball spin from the right
+	 * click that starts the windup until the dash ends (Clazy's
+	 * Jmp_FrontAir_Roll clips in joker.animgraph). Act 2 = dash. */
+	float agBall = 0.0f;
+	if (health > 0) {
+		if (m_stilettoClingDashTime > 0.0f) {
+			agBall = 1.0f;
+		} else if (m_stilettoClingWindup > 0.0f && m_stilettoClingWindupAct == 2) {
+			agBall = 1.0f;
+		}
+	}
+	animgraph_setparam(skeletonindex, "ball", agBall);
 	if (juliet)
 		animgraph_setparam(skeletonindex, "charging", (health > 0 && m_julietCharging) ? 1.0f : 0.0f);
 
@@ -1368,6 +1792,12 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 		}
 		if (health > 0 && health < m_agPrevHealth) {
 			animgraph_trigger(skeletonindex, "pain");
+		}
+		if (agStunned && !m_agPrevStunned) {
+			animgraph_trigger(skeletonindex, "stun");
+		}
+		if (agBall > 0.5f && m_agPrevBall < 0.5f) {
+			animgraph_trigger(skeletonindex, "ball");
 		}
 
 		/* Wall jump trigger: Jmp_Move_Left / Jmp_Move_Right away from the wall. */
@@ -1468,6 +1898,8 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	m_agInit = true;
 	m_agPrevHealth = health;
 	m_agPrevOnGround = onGround;
+	m_agPrevStunned = agStunned;
+	m_agPrevBall = agBall;
 	m_agPrevVelZ = velocity[2];
 	m_agPrevTop = anim_top;
 	m_agPrevTopTime = anim_top_time;
@@ -1478,6 +1910,41 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 	m_agPrevWallJumpCd = m_stilettoWallJumpCooldown;
 	m_agPrevAirStallTime = m_stilettoAirStallTime;
 
+	/* fullBodyGestures heroes with a graph (ArchStiletto): the attack clip is
+	 * sampled on the networked attack clock, exactly as without a graph, so
+	 * the drawn axe matches the server's socket sweeps. It fades in over
+	 * AG_GESTURE_FADEIN and its last pose fades back into the graph over
+	 * AG_GESTURE_FADEOUT instead of snapping. */
+	if (bodyGesture) {
+		m_agGestureFrame = anim_top;
+		m_agGestureTime = MeleeGestureTime(anim_top, anim_top_time);
+		m_agGestureWeight = min(1.0f, m_agGestureWeight + dt / AG_GESTURE_FADEIN);
+	} else if (m_agGestureWeight > 0.0f) {
+		m_agGestureWeight = (health > 0)
+		    ? max(0.0f, m_agGestureWeight - dt / AG_GESTURE_FADEOUT) : 0.0f;
+	}
+	float gestureW = m_agGestureWeight * m_agGestureWeight * (3.0f - 2.0f * m_agGestureWeight);
+	/* animgraph_attack_layer: the graph layers the attack itself (sokky
+	 * 2026-12-31: "deltaed/layered properly in animgraph"): its change from
+	 * his idle grip goes on top of the upper body, and the legs take
+	 * the attack's stance only while he stands, so he keeps running or
+	 * falling under a swing. See the attack nodes in the hero's graph. */
+	bool attackLayer = GetDefBool("animgraph_attack_layer");
+	if (attackLayer) {
+		float stand = (onGround && !onWall)
+		    ? 1.0f - bound(0.0f, (horizSpeed - 40.0f) / 120.0f, 1.0f) : 0.0f;
+		stand = stand * stand * (3.0f - 2.0f * stand);
+		/* His circular swing turns the whole body and his thrust is a
+		 * planted lunge, moving or not. */
+		if (m_archMove == ARCHMOVE_SPIN || m_archMove == ARCHMOVE_THRUST) {
+			stand = 1.0f;
+		}
+		animgraph_setparam(skeletonindex, "attack_anim", (gestureW > 0.0f) ? m_agGestureFrame : -1.0f);
+		animgraph_setparam(skeletonindex, "attack_time", m_agGestureTime);
+		animgraph_setparam(skeletonindex, "attack_upper", gestureW);
+		animgraph_setparam(skeletonindex, "attack_legs", gestureW * stand);
+	}
+
 	animgraph_update(skeletonindex, dt);
 
 	/* Keep the graph advancing underneath full-body moves for the return to gait. */
@@ -1485,6 +1952,16 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 		frame = psycho ? anim_top : anim_bottom;
 		frame1time = psycho ? MeleeGestureTime(anim_top, anim_top_time) : anim_bottom_time;
 		skel_build(skeletonindex, this, modelindex, 0, 0, 0, 1);
+		return;
+	}
+
+	/* Without the graph layer the attack is drawn full-body over the graph. */
+	if (!attackLayer && gestureW > 0.0f) {
+		frame = m_agGestureFrame;
+		frame1time = m_agGestureTime;
+		skel_build(skeletonindex, this, modelindex, 1.0f - gestureW, 0, 0, gestureW);
+		frame = anim_bottom;
+		frame1time = anim_bottom_time;
 	}
 }
 
@@ -1492,7 +1969,7 @@ ncPlayer::UpdatePlayerAnimGraph(float dt)
 
 var float autocvar_cg_archMeleeHitbox = 1;
 
-/* Draw the same axis-aligned swept hulls used by the server's pommel trace.
+/* Draw the same axis-aligned swept hulls used by the server's ALT melee trace.
  * The two socket poses bracket the latest 120 Hz damage sample. */
 void
 ArchMelee_DrawHitbox(ncPlayer pl, vector drawOrigin)
@@ -1526,6 +2003,16 @@ ArchMelee_DrawHitbox(ncPlayer pl, vector drawOrigin)
 		pose.frame1time = elapsed * (pl.MeleeGestureSpeed(anim) / clock);
 		skel_build(pose.skeletonindex, pose, pose.modelindex, 0, 0, 0, 1);
 		vector a = gettaginfo(pose, tagA), b = gettaginfo(pose, tagB);
+		float bladeLength = stof(EntityDef_GetKeyValue(attack, "melee_sweep_length"));
+		if (bladeLength > 0) {
+			float tipOffset = stof(EntityDef_GetKeyValue(attack, "melee_sweep_tip_offset"));
+			vector dir = normalize(prevB - prevA);
+			prevA = prevB + dir * tipOffset;
+			prevB = prevA + dir * bladeLength;
+			dir = normalize(b - a);
+			a = b + dir * tipOffset;
+			b = a + dir * bladeLength;
+		}
 		float steps = max(1, ceil(vlen(b-a) / radius));
 		vector extent = [1,1,1] * radius;
 		for (float i = 0; i <= steps; i++) {
@@ -1795,6 +2282,7 @@ ncPlayer::predraw(void)
 	/* Advance pose blending / runtime .animgraph once per render frame for both local and remote players. */
 	RenderPoseBlend();
 	UpdatePlayerAnimGraph(clframetime);
+	UpdateDeadlockMoveFX();
 
 	/* Models whose clips keep feet at standing mins.z (-36) sink by
 	 * (crouchMins.z - standMins.z) (+18) when pm_boxcenter=1 drops origin.z on
@@ -1810,7 +2298,10 @@ ncPlayer::predraw(void)
 		}
 	}
 
-	ArchMelee_DrawHitbox(this, renderOrigin);
+	/* The claw's hull starts at the hand, so it would fill your own
+	 * first-person view. */
+	if (entnum != player_localentnum || autocvar_pm_thirdPerson == TRUE)
+		ArchMelee_DrawHitbox(this, renderOrigin);
 
 	/* looping idle noise */
 	if (sndindex_idle != 0) {
@@ -1913,6 +2404,9 @@ ncPlayer::predraw(void)
 
 	ArchBossEyes_Queue(this, renderOrigin,
 		autocvar_pm_thirdPerson == TRUE || !localplayer);
+	if (m_stilettoPunishState >= STILETTO_PUNISH_GUARDBREAK)
+		StunStars_Queue(this, renderOrigin,
+			autocvar_pm_thirdPerson == TRUE || !localplayer);
 	JulietChargeFX_Queue(this, this, renderOrigin,
 		false, autocvar_pm_thirdPerson == TRUE || !localplayer);
 
@@ -1947,6 +2441,7 @@ void
 ncPlayer::postdraw(void)
 {
 	HeroGrooveLabel_Draw(this);
+	ArchHud_DrawDoom(this);
 }
 
 void
@@ -2007,6 +2502,90 @@ ncPlayer::CalculateLean(vector viewAngle)
 	return output * trace_fraction + (shift * -1.0) + [0, 0, heightChange];
 }
 
+/* Moves a value toward its goal so that it decelerates into it; 0 = snap */
+float
+Camera_DecelEase(float value, float goal, float accel)
+{
+	float remain, left;
+
+	if (accel <= 0)
+		return goal;
+
+	remain = max(0, sqrt(fabs(goal - value) / accel) - clframetime);
+	left = accel * remain * remain;
+	return (goal > value) ? goal - left : goal + left;
+}
+
+/* closest distance ahead of the eye that shots are turned toward */
+#define THIRDPERSON_AIM_MINDIST 48
+
+/* Cosine ease between two camera poses, 0..1 */
+static float
+ThirdPerson_PoseEase(float t)
+{
+	return 0.5 * (1 - cos(t * M_PI));
+}
+
+/* Over-the-shoulder camera with Deadlock's rig (docs/thirdperson-camera.md).
+ * It orbits a pivot above the feet, sits right of it, and eases its distance
+ * between a level, a straight-down and a straight-up pose. When something is
+ * in the way it falls back toward a near pose behind the shoulder.
+ * Only the rendered view passes advance, so its eases step once per frame. */
+vector
+ncPlayer::ThirdPersonCameraOrigin(vector camAngles, bool advance)
+{
+	vector fwd = anglesToForward(camAngles);
+	vector rgt = anglesToRight(camAngles);
+	vector upv = anglesToUp(camAngles);
+	vector box = [autocvar_pm_thirdPersonRadius, autocvar_pm_thirdPersonRadius, autocvar_pm_thirdPersonRadius];
+	float pitch = camAngles[0];
+	float rig = ThirdPersonCameraScale();
+	float dist, full, frac;
+	vector pivot, near, want;
+
+	/* positive pitch looks down */
+	while (pitch > 180)
+		pitch -= 360;
+	while (pitch < -180)
+		pitch += 360;
+	pitch = bound(-90, pitch, 90);
+
+	if (advance)
+		pSeat->m_flThirdPersonCrouch = Camera_DecelEase(pSeat->m_flThirdPersonCrouch,
+		    HasVFlags(VFL_CROUCHING) ? 1 : 0, autocvar_pm_thirdPersonCrouchAccel);
+
+	dist = (pitch > 0) ? autocvar_pm_thirdPersonDistDown : autocvar_pm_thirdPersonDistUp;
+	dist = autocvar_pm_thirdPersonDist + (dist - autocvar_pm_thirdPersonDist) * ThirdPerson_PoseEase(fabs(pitch) / 90);
+	dist *= rig;
+
+	pivot = pSeat->m_vecPredictedOrigin;
+	pivot[2] += mins[2] + rig * (autocvar_pm_thirdPersonPivot
+	    + (autocvar_pm_thirdPersonPivotCrouch - autocvar_pm_thirdPersonPivot) * pSeat->m_flThirdPersonCrouch);
+
+	/* eye to pivot, so a low ceiling can't swallow the pivot */
+	tracebox(GetEyePos(), -box, box, pivot, MOVE_NOMONSTERS, this);
+	pivot = trace_endpos;
+
+	near = pivot + (rgt * autocvar_pm_thirdPersonNearSide - fwd * autocvar_pm_thirdPersonNearBack) * rig;
+	tracebox(pivot, -box, box, near, MOVE_NOMONSTERS, this);
+	near = trace_endpos;
+
+	want = pivot - fwd * dist + (rgt * autocvar_pm_thirdPersonSide + upv * autocvar_pm_thirdPersonUp) * rig;
+	tracebox(near, -box, box, want, MOVE_NOMONSTERS, this);
+
+	/* pull in at once, ease back out so the camera doesn't pop */
+	full = vlen(want - near);
+	if (full <= 0)
+		return near;
+	frac = trace_fraction;
+	if (!advance)
+		return near + (want - near) * min(frac, pSeat->m_flThirdPersonOut);
+	if (autocvar_pm_thirdPersonReturnSpeed > 0)
+		frac = min(frac, pSeat->m_flThirdPersonOut + autocvar_pm_thirdPersonReturnSpeed * clframetime / full);
+	pSeat->m_flThirdPersonOut = frac;
+	return near + (want - near) * frac;
+}
+
 void
 ncPlayer::UpdateAliveCam(void)
 {
@@ -2033,27 +2612,55 @@ ncPlayer::UpdateAliveCam(void)
 			veh.UpdateView();
 	} else if (!IsDead()) {
 		if (autocvar_pm_thirdPerson == TRUE) {
-			float dist;
-			float side;
-			float lift;
-			vector vStart;
-			vector vEnd;
-
-			dist = autocvar_pm_thirdPersonDist;
-			if (dist < 16)
-				dist = 16;
-			side = autocvar_pm_thirdPersonSide;
-			lift = autocvar_pm_thirdPersonUp;
-
-			vStart = [pSeat->m_vecPredictedOrigin[0], pSeat->m_vecPredictedOrigin[1], pSeat->m_vecPredictedOrigin[2] + maxs[2]] + (anglesToRight(view_angles) * side);
-			vEnd = vStart + (anglesToForward(view_angles) * -dist) + [0, 0, lift] + (anglesToRight(view_angles) * side);
-			traceline(vStart, vEnd, FALSE, this);
-			g_view.SetCameraOrigin(trace_endpos + (anglesToForward(view_angles) * 5));
+			g_view.SetCameraOrigin(ThirdPersonCameraOrigin(view_angles, true));
 		}
 	}
 
 	Shake_Update(this);
 	g_view.AddPunchAngle(m_punchAngle);
+}
+
+/* The third-person camera sits off to the side of the eye the shots leave
+ * from. Aim the player at what the centre of the screen shows, so shots land on
+ * the crosshair and the camera itself never has to turn. Movement stays
+ * relative to the camera. */
+void
+ncPlayer::ThirdPersonAimInput(void)
+{
+	vector viewAng = input_angles;
+	vector fwd, eye, cam, start, toAim, aim, move;
+	float yaw;
+
+	pSeat->m_vecThirdPersonAim = viewAng;
+
+	if (autocvar_pm_thirdPerson != TRUE || !autocvar_pm_thirdPersonAimConverge)
+		return;
+	if (vehicle || IsDead() || ncXRManager::Available(this))
+		return;
+
+	fwd = anglesToForward(viewAng);
+	eye = pSeat->m_vecPredictedOrigin + view_ofs;
+	cam = ThirdPersonCameraOrigin(viewAng, false);
+
+	/* skip what is between the camera and the player */
+	start = cam + fwd * max(0, (eye - cam) * fwd);
+	traceline(start, start + fwd * 8192, MOVE_NORMAL, this);
+	toAim = trace_endpos - eye;
+
+	/* right against a wall the angle would get extreme */
+	if (toAim * fwd < THIRDPERSON_AIM_MINDIST)
+		toAim = start + fwd * THIRDPERSON_AIM_MINDIST - eye;
+
+	aim = vectoangles(toAim);
+	aim[0] = bound(-89, fixAngleDelta(aim[0]), 89);
+	aim[2] = viewAng[2];
+
+	yaw = (viewAng[1] - aim[1]) * (M_PI / 180);
+	move = input_movevalues;
+	input_movevalues[0] = rint(move[0] * cos(yaw) + move[1] * sin(yaw));
+	input_movevalues[1] = rint(move[1] * cos(yaw) - move[0] * sin(yaw));
+	input_angles = aim;
+	pSeat->m_vecThirdPersonAim = aim;
 }
 
 var float autocvar_cl_forwardspeed = 190;
@@ -2098,6 +2705,7 @@ ncPlayer::ClientInputFrame(void)
 	/* The server expires guard after 1.5 seconds without a held-input update.
 	 * Refresh from input processing, never from visual rendering/prediction. */
 	if (pSeat->m_iInputHeroGuard && health > 0 && m_julietDashRecovery <= 0.0f
+	    && !HeroActions_GuardLocked(this)
 	    && cltime >= pSeat->m_flHeroGuardRefresh) {
 		localcmd("cmd hero_guard 1\n");
 		pSeat->m_flHeroGuardRefresh = cltime + 0.4;
@@ -2181,6 +2789,8 @@ ncPlayer::ClientInputFrame(void)
 	input_movevalues[0] = floor(input_movevalues[0]);
 	input_movevalues[1] = floor(input_movevalues[1]);
 	input_movevalues[2] = floor(input_movevalues[2]);
+
+	ThirdPersonAimInput();
 }
 
 void
@@ -2274,6 +2884,7 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_FLOAT(m_timeUntilReloaded, PLAYER_TIMINGS)
 	READENTITY_FLOAT(m_heroMeleeHolster, PLAYER_TIMINGS)
 	READENTITY_FLOAT(m_heroMeleeCooldown, PLAYER_TIMINGS)
+	READENTITY_FLOAT(m_meleeClashLock, PLAYER_TIMINGS)
 	READENTITY_ENTNUM(vehicle_entnum, PLAYER_VEHICLE)
 	READENTITY_BYTE(m_spectatingEntity, PLAYER_SPECTATE)
 	READENTITY_BYTE(m_spectatingMode, PLAYER_SPECTATE)
@@ -2290,6 +2901,10 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_COORD(m_stilettoWallNorm[1], PLAYER_STILETTO)
 	READENTITY_COORD(m_stilettoWallNorm[2], PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoWallJumpCooldown, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_limbDisarmTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_archEscapeLock, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_limbSlowTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_limbSlowTotal, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoAirDodgeCharges, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoAirStallCharges, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoAirStallTime, PLAYER_STILETTO)
@@ -2298,17 +2913,47 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_COORD(m_stilettoDashAddVel[2], PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoParryTime, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoAirTime, PLAYER_STILETTO)
-	READENTITY_INT(m_stilettoPunishState, PLAYER_STILETTO)
-	READENTITY_FLOAT(m_stilettoPunishTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunNorm[0], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunNorm[1], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunNorm[2], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunLockTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunLockNorm[0], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunLockNorm[1], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallRunLockNorm[2], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoClingDashTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoClingDashDir[0], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoClingDashDir[1], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoClingDashDir[2], PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoWallTapTime, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoClingWindup, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoClingWindupAct, PLAYER_STILETTO)
+	/* Public, so opponents see the Guard Break stun pose and stars. */
+	READENTITY_INT(m_stilettoPunishState, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_stilettoPunishTime, PLAYER_HERO_ACTIONS)
 	READENTITY_FLOAT(m_stilettoBackstabSlowTime, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_julietOrbDebuffTime, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_julietOrbInside, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoSnareInside, PLAYER_STILETTO)
 	READENTITY_INT(m_stilettoLungeCharging, PLAYER_HERO_ACTIONS)
 	READENTITY_FLOAT(m_stilettoLungeCharge, PLAYER_HERO_ACTIONS)
 	READENTITY_FLOAT(m_stilettoLungeSeqStrength, PLAYER_STILETTO)
 	READENTITY_INT(m_stilettoLungeFlight, PLAYER_STILETTO)
 	READENTITY_FLOAT(m_stilettoLungeCooldown, PLAYER_STILETTO)
 	READENTITY_INT(m_stilettoLungeLaunch, PLAYER_STILETTO)
+	READENTITY_FLOAT(m_stilettoLungeQuickTime, PLAYER_STILETTO)
+	READENTITY_INT(m_archMove, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_archMoveTime, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_archMoveYaw, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_archGrabHits, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_archMeleeHits, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_archBackHits, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_archRecentHit, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_archNeedRelease, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_archGrabWindow, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_grabInfo, PLAYER_HERO_ACTIONS)
+	READENTITY_FLOAT(m_grabBeatLeft, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_doomInfo, PLAYER_HERO_ACTIONS)
 	READENTITY_INT(m_archSlam, PLAYER_STILETTO)
 	READENTITY_INT(m_archInstallMode, PLAYER_HERO_ACTIONS)
 	READENTITY_INT(m_archInstall, PLAYER_HERO_ACTIONS)
@@ -2318,6 +2963,7 @@ ncPlayer::ReceivePlayerEntity(float isNew, float flChanged)
 	READENTITY_FLOAT(m_julietChargeLevel, PLAYER_HERO_ACTIONS)
 	READENTITY_FLOAT(m_julietStoredCharge, PLAYER_HERO_ACTIONS)
 	READENTITY_INT(m_julietReloadSequence, PLAYER_HERO_ACTIONS)
+	READENTITY_INT(m_julietOrbsOut, PLAYER_HERO_ACTIONS)
 	/* Remote animation selection needs these even without owner prediction. */
 	READENTITY_INT(m_julietCharging, PLAYER_HERO_ACTIONS)
 	READENTITY_FLOAT(m_julietDashRecovery, PLAYER_HERO_ACTIONS)
@@ -2483,6 +3129,7 @@ ncPlayer::PredictPreFrame(void)
 	SAVE_STATE(m_timeUntilReloaded)
 	SAVE_STATE(m_heroMeleeHolster)
 	SAVE_STATE(m_heroMeleeCooldown)
+	SAVE_STATE(m_meleeClashLock)
 	SAVE_STATE(vehicle_entnum)
 	SAVE_STATE(m_spectatingEntity)
 	SAVE_STATE(m_spectatingMode)
@@ -2502,6 +3149,10 @@ ncPlayer::PredictPreFrame(void)
 	SAVE_STATE(m_stilettoGrappleUsedInMidair)
 	SAVE_STATE(m_stilettoWallNorm)
 	SAVE_STATE(m_stilettoWallJumpCooldown)
+	SAVE_STATE(m_limbDisarmTime)
+	SAVE_STATE(m_archEscapeLock)
+	SAVE_STATE(m_limbSlowTime)
+	SAVE_STATE(m_limbSlowTotal)
 	SAVE_STATE(m_stilettoAirDodgeCharges)
 	SAVE_STATE(m_stilettoAirStallCharges)
 	SAVE_STATE(m_stilettoAirStallTime)
@@ -2515,23 +3166,47 @@ ncPlayer::PredictPreFrame(void)
 
 	SAVE_STATE(m_stilettoParryTime)
 	SAVE_STATE(m_stilettoAirTime)
+	SAVE_STATE(m_stilettoWallRunTime)
+	SAVE_STATE(m_stilettoWallRunNorm)
+	SAVE_STATE(m_stilettoWallRunLockTime)
+	SAVE_STATE(m_stilettoWallRunLockNorm)
+	SAVE_STATE(m_stilettoClingDashTime)
+	SAVE_STATE(m_stilettoClingDashDir)
+	SAVE_STATE(m_stilettoWallTapTime)
+	SAVE_STATE(m_stilettoClingWindup)
+	SAVE_STATE(m_stilettoClingWindupAct)
 	SAVE_STATE(m_stilettoPunishState)
 	SAVE_STATE(m_stilettoPunishTime)
 	SAVE_STATE(m_stilettoBackstabSlowTime)
 	SAVE_STATE(m_julietOrbDebuffTime)
 	SAVE_STATE(m_julietOrbInside)
+	SAVE_STATE(m_stilettoSnareInside)
 	SAVE_STATE(m_stilettoLungeCharging)
 	SAVE_STATE(m_stilettoLungeCharge)
 	SAVE_STATE(m_stilettoLungeSeqStrength)
 	SAVE_STATE(m_stilettoLungeFlight)
 	SAVE_STATE(m_stilettoLungeCooldown)
 	SAVE_STATE(m_stilettoLungeLaunch)
+	SAVE_STATE(m_stilettoLungeQuickTime)
+	SAVE_STATE(m_archMove)
+	SAVE_STATE(m_archMoveTime)
+	SAVE_STATE(m_archMoveYaw)
+	SAVE_STATE(m_archGrabHits)
+	SAVE_STATE(m_archMeleeHits)
+	SAVE_STATE(m_archBackHits)
+	SAVE_STATE(m_archRecentHit)
+	SAVE_STATE(m_archNeedRelease)
+	SAVE_STATE(m_archGrabWindow)
+	SAVE_STATE(m_grabInfo)
+	SAVE_STATE(m_grabBeatLeft)
+	SAVE_STATE(m_doomInfo)
 	SAVE_STATE(m_archSlam)
 	SAVE_STATE(m_stilettoPrevButtons)
 	SAVE_STATE(m_stilettoDoubleJumpCharges)
 	SAVE_STATE(m_julietChargeLevel)
 	SAVE_STATE(m_julietStoredCharge)
 	SAVE_STATE(m_julietReloadSequence)
+	SAVE_STATE(m_julietOrbsOut)
 	SAVE_STATE(m_julietCharging)
 	SAVE_STATE(m_julietDashRecovery)
 	SAVE_STATE(m_julietMoveLatch)
@@ -2582,6 +3257,7 @@ ncPlayer::PredictPostFrame(void)
 	ROLL_BACK(m_timeUntilReloaded)
 	ROLL_BACK(m_heroMeleeHolster)
 	ROLL_BACK(m_heroMeleeCooldown)
+	ROLL_BACK(m_meleeClashLock)
 	ROLL_BACK(m_spectatingEntity)
 	ROLL_BACK(m_spectatingMode)
 	ROLL_BACK(m_spectatingFlags)
@@ -2599,6 +3275,10 @@ ncPlayer::PredictPostFrame(void)
 	ROLL_BACK(m_stilettoGrappleUsedInMidair)
 	ROLL_BACK(m_stilettoWallNorm)
 	ROLL_BACK(m_stilettoWallJumpCooldown)
+	ROLL_BACK(m_limbDisarmTime)
+	ROLL_BACK(m_archEscapeLock)
+	ROLL_BACK(m_limbSlowTime)
+	ROLL_BACK(m_limbSlowTotal)
 	ROLL_BACK(m_stilettoAirDodgeCharges)
 	ROLL_BACK(m_stilettoAirStallCharges)
 	ROLL_BACK(m_stilettoAirStallTime)
@@ -2612,23 +3292,47 @@ ncPlayer::PredictPostFrame(void)
 
 	ROLL_BACK(m_stilettoParryTime)
 	ROLL_BACK(m_stilettoAirTime)
+	ROLL_BACK(m_stilettoWallRunTime)
+	ROLL_BACK(m_stilettoWallRunNorm)
+	ROLL_BACK(m_stilettoWallRunLockTime)
+	ROLL_BACK(m_stilettoWallRunLockNorm)
+	ROLL_BACK(m_stilettoClingDashTime)
+	ROLL_BACK(m_stilettoClingDashDir)
+	ROLL_BACK(m_stilettoWallTapTime)
+	ROLL_BACK(m_stilettoClingWindup)
+	ROLL_BACK(m_stilettoClingWindupAct)
 	ROLL_BACK(m_stilettoPunishState)
 	ROLL_BACK(m_stilettoPunishTime)
 	ROLL_BACK(m_stilettoBackstabSlowTime)
 	ROLL_BACK(m_julietOrbDebuffTime)
 	ROLL_BACK(m_julietOrbInside)
+	ROLL_BACK(m_stilettoSnareInside)
 	ROLL_BACK(m_stilettoLungeCharging)
 	ROLL_BACK(m_stilettoLungeCharge)
 	ROLL_BACK(m_stilettoLungeSeqStrength)
 	ROLL_BACK(m_stilettoLungeFlight)
 	ROLL_BACK(m_stilettoLungeCooldown)
 	ROLL_BACK(m_stilettoLungeLaunch)
+	ROLL_BACK(m_stilettoLungeQuickTime)
+	ROLL_BACK(m_archMove)
+	ROLL_BACK(m_archMoveTime)
+	ROLL_BACK(m_archMoveYaw)
+	ROLL_BACK(m_archGrabHits)
+	ROLL_BACK(m_archMeleeHits)
+	ROLL_BACK(m_archBackHits)
+	ROLL_BACK(m_archRecentHit)
+	ROLL_BACK(m_archNeedRelease)
+	ROLL_BACK(m_archGrabWindow)
+	ROLL_BACK(m_grabInfo)
+	ROLL_BACK(m_grabBeatLeft)
+	ROLL_BACK(m_doomInfo)
 	ROLL_BACK(m_archSlam)
 	ROLL_BACK(m_stilettoPrevButtons)
 	ROLL_BACK(m_stilettoDoubleJumpCharges)
 	ROLL_BACK(m_julietChargeLevel)
 	ROLL_BACK(m_julietStoredCharge)
 	ROLL_BACK(m_julietReloadSequence)
+	ROLL_BACK(m_julietOrbsOut)
 	ROLL_BACK(m_julietCharging)
 	ROLL_BACK(m_julietDashRecovery)
 	ROLL_BACK(m_julietMoveLatch)
@@ -2714,6 +3418,7 @@ ncPlayer::Save(float handle)
 	SaveFloat(handle, "m_timeUntilReloaded", m_timeUntilReloaded);
 	SaveFloat(handle, "m_heroMeleeHolster", m_heroMeleeHolster);
 	SaveFloat(handle, "m_heroMeleeCooldown", m_heroMeleeCooldown);
+	SaveFloat(handle, "m_meleeClashLock", m_meleeClashLock);
 	SaveFloat(handle, "m_weaponAnimTime", m_weaponAnimTime);
 	SaveInt(handle, "m_friendlyFireDamageDealt", m_friendlyFireDamageDealt);
 	SaveInt(handle, "m_underwaterDamageDealt", m_underwaterDamageDealt);
@@ -2734,6 +3439,10 @@ ncPlayer::Save(float handle)
 	SaveInt(handle, "m_stilettoGrappleUsedInMidair", m_stilettoGrappleUsedInMidair);
 	SaveVector(handle, "m_stilettoWallNorm", m_stilettoWallNorm);
 	SaveFloat(handle, "m_stilettoWallJumpCooldown", m_stilettoWallJumpCooldown);
+	SaveFloat(handle, "m_limbDisarmTime", m_limbDisarmTime);
+	SaveFloat(handle, "m_archEscapeLock", m_archEscapeLock);
+	SaveFloat(handle, "m_limbSlowTime", m_limbSlowTime);
+	SaveFloat(handle, "m_limbSlowTotal", m_limbSlowTotal);
 	SaveFloat(handle, "m_stilettoAirDodgeCharges", m_stilettoAirDodgeCharges);
 	SaveFloat(handle, "m_stilettoAirStallCharges", m_stilettoAirStallCharges);
 	SaveFloat(handle, "m_stilettoAirStallTime", m_stilettoAirStallTime);
@@ -2747,12 +3456,14 @@ ncPlayer::Save(float handle)
 	SaveFloat(handle, "m_stilettoBackstabSlowTime", m_stilettoBackstabSlowTime);
 	SaveFloat(handle, "m_julietOrbDebuffTime", m_julietOrbDebuffTime);
 	SaveFloat(handle, "m_julietOrbInside", m_julietOrbInside);
+	SaveFloat(handle, "m_stilettoSnareInside", m_stilettoSnareInside);
 	SaveInt(handle, "m_stilettoLungeCharging", m_stilettoLungeCharging);
 	SaveFloat(handle, "m_stilettoLungeCharge", m_stilettoLungeCharge);
 	SaveFloat(handle, "m_stilettoLungeSeqStrength", m_stilettoLungeSeqStrength);
 	SaveInt(handle, "m_stilettoLungeFlight", m_stilettoLungeFlight);
 	SaveFloat(handle, "m_stilettoLungeCooldown", m_stilettoLungeCooldown);
 	SaveInt(handle, "m_stilettoLungeLaunch", m_stilettoLungeLaunch);
+	SaveFloat(handle, "m_stilettoLungeQuickTime", m_stilettoLungeQuickTime);
 	SaveInt(handle, "m_archSlam", m_archSlam);
 	SaveInt(handle, "m_archInstallMode", m_archInstallMode);
 	SaveInt(handle, "m_archInstall", m_archInstall);
@@ -2845,6 +3556,9 @@ ncPlayer::Restore(string keyName, string setValue)
 	case "m_heroMeleeCooldown":
 		m_heroMeleeCooldown = ReadFloat(setValue);
 		break;
+	case "m_meleeClashLock":
+		m_meleeClashLock = ReadFloat(setValue);
+		break;
 	case "m_heroMeleeHolster":
 		m_heroMeleeHolster = ReadFloat(setValue);
 		break;
@@ -2908,6 +3622,18 @@ ncPlayer::Restore(string keyName, string setValue)
 	case "m_stilettoWallJumpCooldown":
 		m_stilettoWallJumpCooldown = ReadFloat(setValue);
 		break;
+	case "m_limbDisarmTime":
+		m_limbDisarmTime = ReadFloat(setValue);
+		break;
+	case "m_archEscapeLock":
+		m_archEscapeLock = ReadFloat(setValue);
+		break;
+	case "m_limbSlowTime":
+		m_limbSlowTime = ReadFloat(setValue);
+		break;
+	case "m_limbSlowTotal":
+		m_limbSlowTotal = ReadFloat(setValue);
+		break;
 	case "m_stilettoAirDodgeCharges":
 		m_stilettoAirDodgeCharges = ReadFloat(setValue);
 		break;
@@ -2938,6 +3664,9 @@ ncPlayer::Restore(string keyName, string setValue)
 	case "m_julietOrbInside":
 		m_julietOrbInside = ReadFloat(setValue);
 		break;
+	case "m_stilettoSnareInside":
+		m_stilettoSnareInside = ReadFloat(setValue);
+		break;
 	case "m_julietOrbDebuffTime":
 		m_julietOrbDebuffTime = ReadFloat(setValue);
 		break;
@@ -2964,6 +3693,9 @@ ncPlayer::Restore(string keyName, string setValue)
 		break;
 	case "m_stilettoLungeLaunch":
 		m_stilettoLungeLaunch = ReadInt(setValue);
+		break;
+	case "m_stilettoLungeQuickTime":
+		m_stilettoLungeQuickTime = ReadFloat(setValue);
 		break;
 	case "m_archSlam":
 		m_archSlam = ReadInt(setValue);
@@ -3112,6 +3844,18 @@ ncPlayer::MakeTempSpectator(void)
 	m_firstWeapon = __NULL__;
 	m_itemList = __NULL__;
 	HeroActions_Reset(this);
+
+	/* Dying mid-air in a tool punish or Guard Break left its forced fall
+	 * running, and a spectator never lands to end it. */
+#ifdef SERVER
+	Stiletto_Combat_Respawn(this);
+#endif
+	Stiletto_WallMoves_Clear(this);
+	m_archSlam = ARCH_SLAM_NONE;
+	m_stilettoAirStallTime = 0.0f;
+	m_stilettoDashAddVel = g_vec_null;
+	m_pmoveHookVelocity = g_vec_null;
+	velocity = g_vec_null;
 
 	effects = 0;
 	alpha = 0.0f;
@@ -3482,6 +4226,7 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_FIELD(m_timeUntilReloaded, PLAYER_TIMINGS)
 	EVALUATE_FIELD(m_heroMeleeHolster, PLAYER_TIMINGS)
 	EVALUATE_FIELD(m_heroMeleeCooldown, PLAYER_TIMINGS)
+	EVALUATE_FIELD(m_meleeClashLock, PLAYER_TIMINGS)
 	EVALUATE_FIELD(vehicle, PLAYER_VEHICLE)
 	EVALUATE_FIELD(m_spectatingEntity, PLAYER_SPECTATE)
 	EVALUATE_FIELD(m_spectatingMode, PLAYER_SPECTATE)
@@ -3498,6 +4243,10 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_VECTOR(m_stilettoWallNorm, 1, PLAYER_STILETTO)
 	EVALUATE_VECTOR(m_stilettoWallNorm, 2, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoWallJumpCooldown, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_limbDisarmTime, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_archEscapeLock, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_limbSlowTime, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_limbSlowTotal, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoAirDodgeCharges, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoAirStallCharges, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoAirStallTime, PLAYER_STILETTO)
@@ -3506,17 +4255,46 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_VECTOR(m_stilettoDashAddVel, 2, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoParryTime, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoAirTime, PLAYER_STILETTO)
-	EVALUATE_FIELD(m_stilettoPunishState, PLAYER_STILETTO)
-	EVALUATE_FIELD(m_stilettoPunishTime, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoWallRunTime, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoWallRunNorm, 0, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoWallRunNorm, 1, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoWallRunNorm, 2, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoWallRunLockTime, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoWallRunLockNorm, 0, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoWallRunLockNorm, 1, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoWallRunLockNorm, 2, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoClingDashTime, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoClingDashDir, 0, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoClingDashDir, 1, PLAYER_STILETTO)
+	EVALUATE_VECTOR(m_stilettoClingDashDir, 2, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoWallTapTime, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoClingWindup, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoClingWindupAct, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoPunishState, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_stilettoPunishTime, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_stilettoBackstabSlowTime, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_julietOrbDebuffTime, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_julietOrbInside, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoSnareInside, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoLungeCharging, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_stilettoLungeCharge, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_stilettoLungeSeqStrength, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoLungeFlight, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoLungeCooldown, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_stilettoLungeLaunch, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_stilettoLungeQuickTime, PLAYER_STILETTO)
+	EVALUATE_FIELD(m_archMove, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archMoveTime, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archMoveYaw, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archGrabHits, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archMeleeHits, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archBackHits, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archRecentHit, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archNeedRelease, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_archGrabWindow, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_grabInfo, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_grabBeatLeft, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_doomInfo, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_archSlam, PLAYER_STILETTO)
 	EVALUATE_FIELD(m_archInstallMode, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_archInstall, PLAYER_HERO_ACTIONS)
@@ -3525,6 +4303,7 @@ ncPlayer::EvaluateEntity(void)
 	EVALUATE_FIELD(m_julietChargeLevel, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_julietStoredCharge, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_julietReloadSequence, PLAYER_HERO_ACTIONS)
+	EVALUATE_FIELD(m_julietOrbsOut, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_julietCharging, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_julietDashRecovery, PLAYER_HERO_ACTIONS)
 	EVALUATE_FIELD(m_julietMoveLatch, PLAYER_STILETTO)
@@ -3652,6 +4431,7 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_FLOAT(m_timeUntilReloaded, PLAYER_TIMINGS)
 	SENDENTITY_FLOAT(m_heroMeleeHolster, PLAYER_TIMINGS)
 	SENDENTITY_FLOAT(m_heroMeleeCooldown, PLAYER_TIMINGS)
+	SENDENTITY_FLOAT(m_meleeClashLock, PLAYER_TIMINGS)
 	SENDENTITY_ENTITY(vehicle, PLAYER_VEHICLE)
 	SENDENTITY_BYTE(m_spectatingEntity, PLAYER_SPECTATE)
 	SENDENTITY_BYTE(m_spectatingMode, PLAYER_SPECTATE)
@@ -3669,6 +4449,10 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_COORD(m_stilettoWallNorm[1], PLAYER_STILETTO)
 	SENDENTITY_COORD(m_stilettoWallNorm[2], PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoWallJumpCooldown, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_limbDisarmTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_archEscapeLock, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_limbSlowTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_limbSlowTotal, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoAirDodgeCharges, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoAirStallCharges, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoAirStallTime, PLAYER_STILETTO)
@@ -3677,17 +4461,46 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_COORD(m_stilettoDashAddVel[2], PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoParryTime, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoAirTime, PLAYER_STILETTO)
-	SENDENTITY_INT(m_stilettoPunishState, PLAYER_STILETTO)
-	SENDENTITY_FLOAT(m_stilettoPunishTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunNorm[0], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunNorm[1], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunNorm[2], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunLockTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunLockNorm[0], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunLockNorm[1], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallRunLockNorm[2], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoClingDashTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoClingDashDir[0], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoClingDashDir[1], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoClingDashDir[2], PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoWallTapTime, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoClingWindup, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoClingWindupAct, PLAYER_STILETTO)
+	SENDENTITY_INT(m_stilettoPunishState, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_stilettoPunishTime, PLAYER_HERO_ACTIONS)
 	SENDENTITY_FLOAT(m_stilettoBackstabSlowTime, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_julietOrbDebuffTime, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_julietOrbInside, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoSnareInside, PLAYER_STILETTO)
 	SENDENTITY_INT(m_stilettoLungeCharging, PLAYER_HERO_ACTIONS)
 	SENDENTITY_FLOAT(m_stilettoLungeCharge, PLAYER_HERO_ACTIONS)
 	SENDENTITY_FLOAT(m_stilettoLungeSeqStrength, PLAYER_STILETTO)
 	SENDENTITY_INT(m_stilettoLungeFlight, PLAYER_STILETTO)
 	SENDENTITY_FLOAT(m_stilettoLungeCooldown, PLAYER_STILETTO)
 	SENDENTITY_INT(m_stilettoLungeLaunch, PLAYER_STILETTO)
+	SENDENTITY_FLOAT(m_stilettoLungeQuickTime, PLAYER_STILETTO)
+	SENDENTITY_INT(m_archMove, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_archMoveTime, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_archMoveYaw, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_archGrabHits, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_archMeleeHits, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_archBackHits, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_archRecentHit, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_archNeedRelease, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_archGrabWindow, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_grabInfo, PLAYER_HERO_ACTIONS)
+	SENDENTITY_FLOAT(m_grabBeatLeft, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_doomInfo, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_archSlam, PLAYER_STILETTO)
 	SENDENTITY_INT(m_archInstallMode, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_archInstall, PLAYER_HERO_ACTIONS)
@@ -3696,6 +4509,7 @@ ncPlayer::SendEntity(entity ePEnt, float flChanged)
 	SENDENTITY_FLOAT(m_julietChargeLevel, PLAYER_HERO_ACTIONS)
 	SENDENTITY_FLOAT(m_julietStoredCharge, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_julietReloadSequence, PLAYER_HERO_ACTIONS)
+	SENDENTITY_INT(m_julietOrbsOut, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_julietCharging, PLAYER_HERO_ACTIONS)
 	SENDENTITY_FLOAT(m_julietDashRecovery, PLAYER_HERO_ACTIONS)
 	SENDENTITY_INT(m_julietMoveLatch, PLAYER_STILETTO)
@@ -4080,6 +4894,13 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 		return;
 	}
 
+	/* Just out of ArchStiletto's grab: orbs, wells and shots they already had
+	 * out don't hurt anyone either (arch_charge.qc). Doom still runs out. */
+	if (this != attacker && is.Player(attacker) && !damageDecl.GetBool("archGrab")
+	    && ArchGrab_EscapeLocked(attacker)) {
+		return;
+	}
+
 	/* Vanish Install: nothing lands until its own timer kills the boss. */
 	if (ArchInstall_Impervious(this, damageDecl)) {
 		return;
@@ -4115,6 +4936,11 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 		return;
 	}
 
+	/* ArchStiletto's stance, shoulder charge and flurry armor */
+	if (ArchCharge_AbsorbHit(this, inflictor, attacker, damageDecl, damagePoints, dmgDir, hitLocation)) {
+		return;
+	}
+
 	/* health pacing: ignore repeat hits inside the post-hit i-frame window */
 	if (Stiletto_Combat_DamageBlocked(this, damageDecl)) {
 		return;
@@ -4132,6 +4958,9 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 			vanishLethal = true;
 		}
 		float preGuardDamage = damagePoints;
+		float prePunishState = m_stilettoPunishState;
+		bool parryWindow = damageDecl.GetBool("guardParry") && m_heroGuardParryEnd > 0
+			&& time <= m_heroGuardParryEnd;
 		/* The boss piledrive kills through Guard and perfect parries. */
 		if (damageDecl.GetBool("unblockable") == false) {
 			damagePoints = HeroActions_ApplyGuardDamageRules(this, attacker, damagePoints,
@@ -4139,6 +4968,15 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 		}
 		if (damagePoints < preGuardDamage) {
 			HeroGuardImpact_Send(this, attacker, dmgDir, hitLocation);
+			if (m_stilettoPunishState == prePunishState) {
+				ArchCharge_OnGuardBlock(this);
+				ArchDoom_OnGuardHit(this, attacker);
+			}
+			/* Guard repels a melee swinger, except on the hit that breaks
+			 * Guard: the attacker gets to punish that stun (MeleeClash.qc). */
+			if (damageDecl.GetBool("melee") && m_stilettoPunishState == prePunishState) {
+				MeleeClash_GuardPushback(this, attacker, parryWindow);
+			}
 		}
 		if (damagePoints <= 0) {
 			/* Absorbed hits must not trigger view punch, ignition, knockback,
@@ -4192,6 +5030,20 @@ ncPlayer::Damage(entity inflictor, entity attacker, ncDict damageDecl, float dam
 	SetHealth(GetHealth() - damagePoints);
 	if (damagePoints > 0 || armorDamage > 0)
 		MeleeImpact_Send(this, hitLocation, dmgDir, damageDecl.GetFloat("meleeImpact"));
+
+	/* Round tallies for the arena rules: damage and hits this player has
+	 * landed on other players, healed or not. Blocked and parried hits
+	 * returned above, so they never count. Duel's time-up decision
+	 * (duel_timeUpRule) reads these; Arena_SetupRound clears them. */
+	if (damagePoints > 0 && attacker != this && (attacker.flags & FL_CLIENT)) {
+		userinfo.SetInteger(attacker, "*rdmg",
+			userinfo.GetInteger(attacker, "*rdmg") + (int)damagePoints);
+		userinfo.SetInteger(attacker, "*rhits",
+			userinfo.GetInteger(attacker, "*rhits") + 1i);
+		if (damageDecl.GetBool("melee") && damageDecl.GetString("weapon") == "weapon_archstiletto") {
+			ArchGrab_OnAxeHit(attacker);
+		}
+	}
 
 	/* health pacing + tool punish: evaluate punish while the hook/tool is
 	 * still set, then stamp i-frames and always cut the rope. Breaking first

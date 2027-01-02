@@ -1,7 +1,12 @@
-// Archstiletto primary: full-body weapon_11_015 with axe-head socket sweeps.
+// Archstiletto primary: full-body Arch_WildSwing (Wild Swing style sweep,
+// Tools/stiletto/make_wild_swing.py) with axe-head socket sweeps.
 // First-person slash2 is retimed to the same windup/contact/recovery windows.
 entityDef weapon_archstiletto
 {
+	// Cuts bullets, and Juliet's second largest ball (strength 2).
+	"can_cut"				"2"
+	"deflect_cooldown"		"1.75"
+	"snd_cut"				"weapon_vagrant_knife.cut"
 	"melee_impact"		"2"
 	"inherit"			"weapon_axe"
 
@@ -20,13 +25,22 @@ entityDef weapon_archstiletto
 	"melee_damage"		"2"
 	"melee_range"		"128"
 	"melee_cleave"		"1"
-	// weapon_11_015: native frames 0..104 at 60 FPS. Active swing 26..42.
-	"act_attack"		"weapon_11_015"
-	"act_attack_crouch"	"weapon_11_015"
-	"fireRate"			"1.75"
-	"failRate"			"1.75"
-	"melee_hit_delay"	"0.4333333333"
-	"melee_active_end"	"0.7"
+	// Arch_WildSwing: frames 0..87 at 60 FPS (1.467 s). Short wind-up, long
+	// end lag (sokky 2026-12-31): ready over his left by 0.18 s, the head
+	// points straight ahead at frame 27 (0.447 s) and is round to his right
+	// at 31. Attacking again from 0.95 s (fireRate) while it recovers chains
+	// the mirrored swing over his right, then left again, and so on: each
+	// chain clip starts from the last one's follow-through pose and shares
+	// this hit window. Left alone, a swing recovers to idle at 1.45 s.
+	// (The old native swing weapon_11_015 is still in the model.)
+	"act_attack"		"Arch_WildSwing"
+	"act_attack_crouch"	"Arch_WildSwing"
+	"act_attack_chain_a"	"Arch_WildSwing_Chain_R"
+	"act_attack_chain_b"	"Arch_WildSwing_Chain_L"
+	"fireRate"			"0.95"
+	"failRate"			"0.95"
+	"melee_hit_delay"	"0.3633333333"
+	"melee_active_end"	"0.5466666667"
 	"melee_socket_sweep"	"1"
 	"melee_sweep_tag_a"	"axe_head_a"
 	"melee_sweep_tag_b"	"axe_head_b"
@@ -58,4 +72,43 @@ entityDef projectile_archstiletto_melee
 {
 	"inherit"			"projectile_axe"
 	"damage"			"2"
+}
+
+// Charge moves (physics/arch_charge.qc). Never spawned: the axe reads one of
+// these instead of its own keys while that move runs. Clips and their hit
+// times come from Tools/stiletto/make_charge_moves.py.
+entityDef attack_archstiletto_thrust
+{
+	"inherit"			"weapon_archstiletto"
+	"act_attack"		"Arch_Thrust"
+	"melee_damage"		"2"
+	"melee_range"		"190"
+	"fireRate"			"0.85"
+	"melee_hit_delay"	"0.16"
+	"melee_active_end"	"0.38"
+	"viewmodel_strike_offset"	"14 0 0"
+}
+
+entityDef attack_archstiletto_spin
+{
+	"inherit"			"weapon_archstiletto"
+	"act_attack"		"Arch_Spin"
+	"melee_damage"		"2"
+	"fireRate"			"1.0"
+	"melee_hit_delay"	"0.12"
+	"melee_active_end"	"0.58"
+}
+
+entityDef attack_archstiletto_flurry
+{
+	"inherit"			"weapon_archstiletto"
+	"act_attack"		"Arch_Flurry"
+	"melee_damage"		"1"
+	"melee_push"		"150"
+	"melee_rehit"		"0.18"
+	"melee_no_clash"	"1"
+	"melee_no_bullet_lock"	"1"
+	"fireRate"			"1.2"
+	"melee_hit_delay"	"0.08"
+	"melee_active_end"	"0.95"
 }

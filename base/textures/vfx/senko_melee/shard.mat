@@ -1,0 +1,11 @@
+{
+	cull disable
+	surfaceparm trans
+	nomipmaps
+	{
+		clampmap textures/vfx/senko_melee/hit_atlas.png
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		rgbGen vertex
+		alphaGen vertex
+	}
+}

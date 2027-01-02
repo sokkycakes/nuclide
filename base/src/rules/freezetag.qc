@@ -138,6 +138,8 @@ void FT_SuddenTick(int match)
         entity pl = Arena_CompetitorAt(match, i);
         if (!pl || !is.Alive(pl) || FT_Frozen(pl)) continue;
         if (g_ftSuddenHit[i]) { FT_Freeze(match, pl); continue; }
+        /* held in ArchStiletto's grab: neither player can move */
+        if (userinfo.GetString(pl, "*archhold") == "1") { g_ftReaperSince[i] = 0; continue; }
         if (vlen(pl.velocity) < max(1, autocvar_freezetag_reaperSpeed)) {
             if (!g_ftReaperSince[i]) g_ftReaperSince[i] = time;
             else if (time - g_ftReaperSince[i] >= max(0.1f, autocvar_freezetag_reaperTime)) FT_Freeze(match, pl);

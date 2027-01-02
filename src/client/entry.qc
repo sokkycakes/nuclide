@@ -153,6 +153,8 @@ CSQC_RendererRestarted(string rstr)
 	/* Fonts */
 	Font_Load("fonts/font16.font", FONT_16);
 	Font_Load("fonts/font20.font", FONT_20);
+	Font_Load("fonts/groove_number.font", FONT_GROOVENUMBER);
+	Font_Load("fonts/groove_text.font", FONT_GROOVETEXT);
 	Font_Load("fonts/gamemessage.font", FONT_GAMEMESSAGE);
 	Font_Load("fonts/console.font", FONT_CON);
 	Font_Load("fonts/centerprint.font", FONT_CENTERPRINT);
@@ -174,7 +176,10 @@ CSQC_RendererRestarted(string rstr)
 	particleeffectnum("paige_plot_armor.body");
 	g_guardOutlineShader = shaderforname("textures/vfx/paige_plot_armor/guard_outline");
 	g_guardTintShader = shaderforname("textures/vfx/paige_plot_armor/guard_tint");
-	g_lungeTintShader = shaderforname("textures/vfx/stiletto/lunge_charge");
+	/* The body stands in when the material is not installed: it is not in
+	 * the repository, and a missing one draws as a checkerboard. */
+	g_lungeTintShader = shaderforname("textures/vfx/stiletto/lunge_charge",
+		"{\npolygonOffset\n{\nmap $whiteimage\nblendFunc GL_SRC_ALPHA GL_ONE\nrgbGen entity\nalphaGen entity\n}\n}\n");
 
 	/* 2D Pics */
 	precache_pic("gfx/vgui/icntlk_sv");
@@ -251,6 +256,9 @@ CSQC_RenderRTEnvSphere(vector cameraOrigin, vector cameraAngle)
 	cvar_set("r_projection", "0");
 }
 
+/* game/ArchHud.qc */
+void ArchHud_Draw(ncPlayer pl);
+
 /** Called on top of every 3D rendered view. This just again ensures we box
 and seperate 2D plane operations from 3D ones. This is where the HUD, Chat etc.
 will be drawn. They don't necessarily have to be 2D but this is just a clear
@@ -325,6 +333,7 @@ CSQC_Update2D(float w, float h, bool focus)
 					} else {
 						HUD_Draw();
 					}
+					ArchHud_Draw((ncPlayer)cl);
 				}
 			} else {
 				/* spectating: the spectator HUD owns this mode. The native HUD
@@ -797,15 +806,19 @@ CSQC_InputEvent(float fEventType, float fKey, float fCharacter, float fDeviceID)
 	   engine also reports absolute mouse positions (IE_MOUSEABS) */
 	Client_UpdateCursorMode(true);
 
-	/* spectator scroll wheel cycles players (not view modes) */
+	/* Deadlock's spectator controls: the wheel zooms between the player's own
+	 * view and the chase camera, C toggles the free camera. A controller has
+	 * its bumpers and X for that. */
 	if (!vgui_pressed && fEventType == IE_KEYDOWN
 		&& Client_LocalUsesSpectatorControls()) {
-		/* a controller's bumpers do what the wheel does */
 		if (fKey == K_MWHEELUP || fKey == K_GP_RSHOULDER) {
-			pSeat->m_iSpecWheelPending = 1;
+			Spectator_Zoom(-1);
 			return true;
 		} else if (fKey == K_MWHEELDOWN || fKey == K_GP_LSHOULDER) {
-			pSeat->m_iSpecWheelPending = -1;
+			Spectator_Zoom(1);
+			return true;
+		} else if (fKey == SPEC_KEY_FREECAM || fKey == K_GP_X) {
+			pSeat->m_flSpecImpulse = IMPULSE_SPEC_FREE + pSeat->m_iSpecDolly;
 			return true;
 		}
 	}
@@ -874,18 +887,15 @@ CSQC_Input_Frame(void)
 
 	if (Client_LocalUsesSpectatorControls()) {
 		/* Stiletto binds the right mouse button and the left trigger to
-		 * the hero tool: for a spectator that is the "mode-" button */
+		 * the hero tool: for a spectator that is "previous player" */
 		if (pSeat->m_iInputHeroTool || pSeat->m_iInputAttack2) {
 			input_buttons |= INPUT_SECONDARY;
 		}
 
-		/* relay scroll-wheel target changes via impulse (handled server-side) */
-		if (pSeat->m_iSpecWheelPending > 0) {
-			input_impulse = IMPULSE_SPEC_NEXT;
-			pSeat->m_iSpecWheelPending = 0;
-		} else if (pSeat->m_iSpecWheelPending < 0) {
-			input_impulse = IMPULSE_SPEC_PREV;
-			pSeat->m_iSpecWheelPending = 0;
+		/* relay camera changes via impulse (handled server-side) */
+		if (pSeat->m_flSpecImpulse) {
+			input_impulse = pSeat->m_flSpecImpulse;
+			pSeat->m_flSpecImpulse = 0;
 		}
 	}
 

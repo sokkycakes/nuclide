@@ -153,6 +153,8 @@ bool Util_IsFocused(void);
 /* fonts */
 font_s FONT_16;
 font_s FONT_20;
+font_s FONT_GROOVENUMBER;	/* Groove gauge and countdown numbers */
+font_s FONT_GROOVETEXT;	/* same face with letters: Groove Action callouts */
 font_s FONT_GAMEMESSAGE;	/* game_text / centerprint HUD messages (text.qc) */
 font_s FONT_CON;
 font_s FONT_CENTERPRINT;
@@ -170,9 +172,20 @@ var float g_shellchromeshader_cull;
 var float autocvar_in_zoomSensitivity = 1.0f;
 var int autocvar_pm_stairSmoothing = TRUE;
 var int autocvar_pm_thirdPerson = FALSE;
-var float autocvar_pm_thirdPersonDist = 128;
-var float autocvar_pm_thirdPersonSide = 4;
-var float autocvar_pm_thirdPersonUp = 8;
+/* third-person camera, Deadlock defaults (docs/thirdperson-camera.md) */
+var float autocvar_pm_thirdPersonDist = 107;
+var float autocvar_pm_thirdPersonDistDown = 83;
+var float autocvar_pm_thirdPersonDistUp = 77;
+var float autocvar_pm_thirdPersonSide = 38.5;
+var float autocvar_pm_thirdPersonUp = 0;
+var float autocvar_pm_thirdPersonPivot = 94;
+var float autocvar_pm_thirdPersonPivotCrouch = 63;
+var float autocvar_pm_thirdPersonCrouchAccel = 80;
+var float autocvar_pm_thirdPersonNearBack = 15;
+var float autocvar_pm_thirdPersonNearSide = 19;
+var float autocvar_pm_thirdPersonRadius = 8;
+var float autocvar_pm_thirdPersonReturnSpeed = 300;
+var int autocvar_pm_thirdPersonAimConverge = TRUE;
 var int autocvar_cg_viewmodelFlip = FALSE;
 var vector autocvar_con_color = [255,150,0];
 var vector autocvar_vgui_color = [255,170,0];
@@ -361,6 +374,7 @@ struct
 	/* +zoomin cmd */
 	int m_iZoomed;
 	float m_flZoomTime;
+	float m_flViewZoomEased;	/* viewzoom eased toward the player's (Deadlock zoom feel) */
 
 	/* player fields */
 	entity m_ePlayer;
@@ -368,6 +382,19 @@ struct
 	vector m_vecPredictedOriginOld;
 	vector m_vecPredictedVelocity;
 	float m_flPredictedFlags;
+
+	/* third-person camera smoothing (Player.qc ThirdPersonCameraOrigin) */
+	float m_flThirdPersonCrouch;
+	float m_flThirdPersonOut;
+	vector m_vecThirdPersonAim;	/* aim angles last sent, see ThirdPersonAimInput */
+
+	/* spectator chase camera (View.qc Spectator_UpdateChaseCam) */
+	int m_iSpecDolly;		/* zoom step, 0 = the player's own view */
+	float m_flSpecDolly;		/* the same, eased */
+	float m_flSpecChase;		/* 0 = player's own view, 1 = chase camera */
+	float m_flSpecDollyInput;	/* when the wheel last moved */
+	float m_flSpecLastMode;
+	float m_flSpecLastTarget;
 	
 	/* camera fields */
 	vector m_vecCameraOrigin;
@@ -440,7 +467,7 @@ struct
 
 	bool m_bInterfaceFocused;
 	bool m_bSpecInput;
-	int m_iSpecWheelPending;	/* 1=next target, -1=prev, set by scroll wheel */
+	float m_flSpecImpulse;	/* camera impulse for the next input frame */
 
 	int m_iLeanDir;
 	float m_flLeaning;

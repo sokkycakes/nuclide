@@ -1,0 +1,39 @@
+#Launcher, #Art { width: 1280px; height: 720px; }
+#Launcher { background-color: #2d2d2d; }
+#Launcher Label { font-family: "standard"; }
+/* Double the compact header, including the Panorama bearing corrections. */
+#Launcher #Title { position: 482px 58px 0px; font-size: 36px; color: #404040; text-shadow: 1px 0px 0px #404040; }
+#Launcher #Build { position: 16px 108px 0px; font-family: "hooge"; font-size: 24px; color: #636363; text-shadow: 0px 1px 0px #636363; }
+#Launcher #Heading { font-size: 20px; color: #dddddd; font-family: "hooge"; }
+#Launcher #Detail, #Launcher #Hints Label { font-size: 20px; color: #ababab; font-family: "hooge"; }
+#Actions { position: 64px 190px 0px; width: 384px; height: 390px; flow-children: down; }
+#Actions Button { width: 380px; height: 56px; margin: 0px 0px 10px 0px; }
+#Actions Button Label { font-family: "Arial"; font-size: 20px; }
+#Actions #Play { height: 90px; margin-bottom: 18px; }
+#Actions #Play Label { font-size: 32px; }
+#Actions Button:hover { border: 2px solid #57a8df; background-color: gradient(linear,0% 0%,0% 100%,from(#ffffff),to(#dcebf5)); }
+#Actions Button:active { background-color: #c3dcee; }
+#News { position: 478px 190px 0px; width: 738px; height: 362px; background-color: #15151599; border: 1px solid #444444; border-radius: 4px; }
+#Heading { position: 26px 22px 0px; }
+#Clip { position: 26px 62px 0px; width: 686px; height: 276px; overflow: squish scroll; }
+#Launcher #Notes { font-family: "Arial"; width: 100%; height: fit-children; font-size: 20px; white-space: normal; color: #eeeeee; }
+#Launcher #Status { position: 64px 581px 0px; width: 1152px; height: 50px; font-size: 24px; color: white; }
+#Launcher #Status.error { color: #ff9999; }
+#Progress { position: 64px 635px 0px; width: 1152px; height: 16px; }
+#Progress.hidden { visibility: collapse; }
+#Detail { position: 64px 666px 0px; }
+#Hints { horizontal-align: right; margin-right: 64px; y: 657px; height: 48px; width: fit-children; flow-children: right; }
+#Hints Image { width: 44px; height: 44px; vertical-align: center; }
+#Hints Label { vertical-align: center; margin-left: 6px; }
+#Hints .Next { margin-left: 30px; }
+.Control { width: 40px; height: 40px; border-radius: 4px; }
+#Min { position: 1180px 12px 0px; }
+#Close { position: 1224px 12px 0px; }
+#Min:hover { background-color: #3a3a3a; }
+#Close:hover { background-color: #5a2020; }
+#Dash { position: 14px 19px 0px; width: 12px; height: 2px; background-color: #b0b0b0; }
+#Slash, #Backslash { position: 19px 11px 0px; width: 2px; height: 18px; background-color: #b0b0b0; }
+#Slash { transform: rotateZ(45deg); }
+#Backslash { transform: rotateZ(-45deg); }
+#Close:hover Panel { background-color: white; }
+#Actions Button:disabled Label { color: #818181; }

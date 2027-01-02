@@ -35,15 +35,44 @@ Grapple_RemoveRope(entity hook)
 	hook.goalentity = __NULL__;
 }
 
+/* The hook is a plain server entity with no SendEntity of its own, and
+ * Bulwark only networks SendEntity entities (its getentity() has no
+ * engine-side state to read either). So the rope entity carries the hook:
+ * position, velocity (the client extrapolates between updates), angles and
+ * model, and the client draws both the hook and the cable from it. */
 float
 Grapple_SendRope(entity recipient, float changed)
 {
-	if (!self.owner || !self.enemy) return false;
+	entity hook = self.enemy;
+	if (!self.owner || !hook) return false;
 	WriteByte(MSG_ENTITY, ENT_GRAPPLE_ROPE);
 	WriteEntity(MSG_ENTITY, self.owner);
-	WriteEntity(MSG_ENTITY, self.enemy);
+	WriteEntity(MSG_ENTITY, hook);
 	WriteByte(MSG_ENTITY, self.skin);
+	WriteCoord(MSG_ENTITY, hook.origin[0]);
+	WriteCoord(MSG_ENTITY, hook.origin[1]);
+	WriteCoord(MSG_ENTITY, hook.origin[2]);
+	WriteCoord(MSG_ENTITY, hook.velocity[0]);
+	WriteCoord(MSG_ENTITY, hook.velocity[1]);
+	WriteCoord(MSG_ENTITY, hook.velocity[2]);
+	WriteAngle(MSG_ENTITY, hook.angles[0]);
+	WriteAngle(MSG_ENTITY, hook.angles[1]);
+	WriteAngle(MSG_ENTITY, hook.angles[2]);
+	WriteShort(MSG_ENTITY, hook.modelindex);
 	return true;
+}
+
+/* push the hook's current state to clients now */
+void
+Grapple_SyncRope(entity hook)
+{
+	entity rope = hook.goalentity;
+	if (!rope) return;
+	ncPlayer pl = (ncPlayer)hook.owner;
+	rope.skin = (pl && pl.m_pmoveHookVelocity != g_vec_null) ? 1 : 0;
+	setorigin(rope, hook.origin);
+	rope.oldorigin = hook.origin;
+	rope.SendFlags = 1;
 }
 
 void
@@ -59,9 +88,8 @@ Grapple_UpdateRope(void)
 	}
 	entity rope = hook.goalentity;
 	float latched = pl.m_pmoveHookVelocity != g_vec_null;
-	if (rope && rope.skin != latched) {
-		rope.skin = latched;
-		rope.SendFlags = 1;
+	if (rope && (rope.skin != latched || rope.oldorigin != hook.origin)) {
+		Grapple_SyncRope(hook);
 	}
 	hook.nextthink = time + 0.05;
 }
@@ -81,6 +109,7 @@ Grapple_BuildRope(entity hook)
 	 * Parallel Play's inherited dimension masks still isolate each arena. */
 	rope.pvsflags = hook.pvsflags = PVSF_IGNOREPVS;
 	setorigin(rope, hook.origin);
+	rope.oldorigin = hook.origin;
 	hook.goalentity = rope;
 	hook.think = Grapple_UpdateRope;
 	hook.nextthink = time + 0.05;
@@ -201,6 +230,10 @@ Grapple_Touch(void)
 		sound(pl, CHAN_WEAPON, "sound/hook_hit.wav", 1.0f, ATTN_NORM);
 		pl.m_pmoveHookVelocity = pl.m_hook.origin;
 		pl.m_stilettoGrappleHeld = ((input_buttons & INPUT_PRIMARY) || pl.m_stilettoGrappleActionHeld) ? 1 : 0;
+#ifdef SERVER
+		/* latch shows at once instead of on the next 20 Hz rope update */
+		Grapple_SyncRope(pl.m_hook);
+#endif
 	}  else {
 		sound(pl, CHAN_WEAPON, "sound/hook_bounce.wav", 1.0f, ATTN_NORM);
 		Grapple_Clear(pl);

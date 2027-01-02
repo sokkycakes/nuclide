@@ -134,6 +134,7 @@ ncDict g_waterDecl;
 ncDict g_slimeDecl;
 ncDict g_lavaDecl;
 ncDict g_fallDamageDecl;
+var float g_punchDecayRate = 4;
 ncDict g_goombaStompDecl;
 ncDict g_waterDamageDecl;
 ncDict g_slimeDamageDecl;
@@ -156,6 +157,31 @@ void GoombaStomp_PostMove(entity e, float fallSpeed);
 #define ARCH_SLAM_CARRY_FORWARD		40.0f	/* victim offset ahead of the boss hull */
 #define ARCH_SLAM_CARRY_UP			8.0f
 #define ARCH_SLAM_PROBE				24.0f	/* grab probe along the lunge path */
+/* ArchStiletto's EX Seismic Vault (arch_piledrive.qc): an armored upward
+ * leap that catches an airborne enemy and spikes them into the floor. It
+ * reuses the piledrive's plunge and carry; only the landing differs. */
+#define ARCH_SLAM_VAULT				3
+#define ARCH_VAULT_UP_SPEED			640.0f	/* launch, about 190u of height */
+#define ARCH_VAULT_FORWARD_SPEED	240.0f	/* along his facing, for the arc */
+#define ARCH_VAULT_REACH			48.0f	/* catch box grows this far past his hull */
+#define ARCH_VAULT_DAMAGE			2
+#define ARCH_VAULT_BOUNCE_UP		240.0f	/* ground bounce of the slammed player */
+#define ARCH_VAULT_HOLD_HOP		380.0f	/* the boss's hop on the catch: ~0.48 s hold before the dunk */
+#define ARCH_VAULT_DIVE_DOWN		1200.0f	/* the dunk: down ... */
+#define ARCH_VAULT_DIVE_FORWARD		420.0f	/* ... and forward, carrying them */
+#define ARCH_VAULT_STAGGER			0.6f	/* their stun from the bounce */
+/* Vault follow-up (sokky 2027-01-01): primary near the apex = a short ball
+ * spin in the air, then a cleave straight down (like Climhazzard). Shared
+ * for prediction; damage and timing cvars ex_cleave_* are server-side. */
+#define ARCH_SLAM_CLEAVE_SPIN		4
+#define ARCH_SLAM_CLEAVE_DROP		5
+#define ARCH_CLEAVE_WINDOW_SPEED	320.0f	/* press accepted once his rise is below this */
+#define ARCH_CLEAVE_DROP_SPEED		1300.0f	/* forced fall of the cleave */
+bool ArchVault_Start(entity pl);
+bool ArchVault_Armored(entity pl);
+#ifdef SERVER
+void ArchCleave_Frame(entity e);
+#endif
 void ArchSlam_Init(void);
 void ArchSlam_OnTouch(entity mover, entity hitEnt);
 void ArchSlam_PreMove(entity pl);
@@ -205,12 +231,25 @@ void ArchInstall_ServerFrame(entity pl);
 #define STILETTO_LUNGE_IMPULSE_MIN		380.0f
 #define STILETTO_LUNGE_IMPULSE_MAX		920.0f
 
+/* Quick lunge (right click while standing): a fixed, fast hop with some lift
+ * that runs out of speed early, so it covers mid range only. On flat ground
+ * it travels about 300u (0.2s at 860u/s, then the rest of a ~0.6s arc at
+ * 300u/s). Crouching charges the full lunge instead (see WeaponArchstiletto). */
+#define STILETTO_LUNGE_LAUNCH_QUICK		3
+#define STILETTO_LUNGE_FLIGHT_QUICK		2
+#define STILETTO_LUNGE_QUICK_SPEED		860.0f
+#define STILETTO_LUNGE_QUICK_LIFT		240.0f
+#define STILETTO_LUNGE_QUICK_TIME		0.2f
+#define STILETTO_LUNGE_QUICK_CARRY		300.0f
+#define STILETTO_LUNGE_QUICK_COOLDOWN	1.5f
+
 /* Fixed damage the boss takes from Vagrant backstabs and goomba stomps. */
 #define STILETTO_BOSS_BACKSTAB_DAMAGE	12
 
 /** Called by Nuclide. Sets up g_pmoveVars. */
 void PMove_Init(void);
 
+bool Stiletto_WallStickActive(entity pl, int buttons, vector moveWish);
 void Stiletto_ApplyMoveTuning(entity pl);
 float Stiletto_GrapplePullSpeed(void);
 float Stiletto_GrappleMaxRange(entity pl);
@@ -225,26 +264,165 @@ bool Juliet_ChargePress(entity player);
 void Juliet_ChargePMove(entity player);
 void Juliet_ChargeReset(entity player);
 void Juliet_ChargeStore(entity player);
+bool Juliet_OrbCapReached(entity player);
 bool Juliet_ChargeBank(entity player);
 void Juliet_ToolPress(entity player, vector move);
 string Juliet_MeleeDef(entity player);
 void Juliet_MeleeConsume(entity player);
 void Stiletto_WallJump(entity pl, int curButtons);
 void Stiletto_WallSlidePostMove(entity pl);
+bool Stiletto_WallMoves_PreMove(entity pl, int curButtons, vector moveWish);
+void Stiletto_WallMoves_PostMove(entity pl);
+void Stiletto_WallMoves_Clear(entity pl);
 void Stiletto_EndPhysicsFrame(entity pl, int curButtons);
 void Stiletto_Lunge_PreMove(entity pl);
 void Stiletto_Lunge_PostMove(entity pl);
 void Stiletto_Lunge_RequestLaunch(entity pl, float strength);
 void Stiletto_Lunge_Clear(entity pl);
 void Stiletto_Combat_MarkTool(entity pl);
+#ifdef SERVER
+bool Stiletto_Combat_GuardBreak(entity pl);
+#endif
 void Archstiletto_AbilityPress(entity pl);
 void Archstiletto_AbilityRelease(entity pl);
+void Archstiletto_CrouchChargeFrame(entity pl);
 #ifdef SERVER
 void ArchSlam_Release(entity pl);
 void Stiletto_FireGrapple(entity pl);
 void Stiletto_ReleaseGrapple(entity pl);
 #endif
 void Stiletto_PredReplayCheck(entity pl);
+
+/* ArchStiletto's charge stance, armored dash, flurry and grab
+ * (arch_charge.qc). Phases of ncPlayer.m_archMove; everything from DASH on
+ * takes the controls away. */
+#define ARCHMOVE_NONE		0
+#define ARCHMOVE_CHARGE		1	/* primary held */
+#define ARCHMOVE_THRUST		2
+#define ARCHMOVE_SPIN		3
+#define ARCHMOVE_DASH		4	/* shoulder charge */
+#define ARCHMOVE_FLURRY		5
+#define ARCHMOVE_STUMBLE	6	/* knocked out of the stance */
+#define ARCHMOVE_CANCEL		7	/* let the charge go: long recovery */
+#define ARCHMOVE_CANCEL_QUICK	8	/* the same shortly after being hit */
+#define ARCHMOVE_GRAB		9	/* reaching */
+#define ARCHMOVE_HOLD		10	/* holding someone */
+#define ARCHMOVE_GRABBED	11	/* being held (any hero) */
+
+#define ARCHCHARGE_TAP		0.15f	/* let go before this: normal swing */
+#define ARCHCHARGE_THRUST	0.5f	/* let go before this: thrust */
+#define ARCHCHARGE_FULL		1.0f	/* held this long: armored */
+#define ARCHCHARGE_MOVE_SCALE	0.45f
+#define ARCHCHARGE_BREAK_HITS	3	/* melee, or shots from behind */
+#define ARCHCHARGE_GRAB_HITS	5	/* any hit in one stance */
+#define ARCHCHARGE_HIT_GAP	0.06f
+
+#define ARCHCANCEL_TIME		1.0f
+#define ARCHCANCEL_QUICK_TIME	0.22f
+#define ARCHCANCEL_HIT_WINDOW	1.6f	/* a hit this recent makes it quick */
+
+#define ARCHTHRUST_STEP_START	0.12f
+#define ARCHTHRUST_STEP_END	0.32f
+#define ARCHTHRUST_SPEED	650.0f
+
+#define ARCHDASH_TIME		0.38f
+#define ARCHDASH_RECOVER	0.14f
+#define ARCHDASH_SPEED		800.0f
+#define ARCHDASH_COOLDOWN	1.5f
+#define ARCHDASH_PROBE		20.0f
+#define ARCHDASH_DAMAGE		1
+#define ARCHDASH_PUSH		420
+
+#define ARCHFLURRY_MOVE_TIME	0.9f
+#define ARCHFLURRY_SPEED	460.0f
+#define ARCHFLURRY_ARMOR	0.6f	/* melee; shots never hurt during it */
+#define ARCHFLURRY_COOLDOWN	2.0f
+
+#define ARCHSTUMBLE_TIME	0.9f
+#define ARCHSTUMBLE_SLIDE	0.6f
+#define ARCHSTUMBLE_SPEED	340.0f
+
+#define ARCHGRAB_REACH		0.4f
+#define ARCHGRAB_WHIFF		0.5f
+#define ARCHGRAB_SPEED		700.0f
+#define ARCHGRAB_GUARD_WINDOW	1.2f	/* after a blocked hit */
+#define ARCHGRAB_HOLD_FORWARD	34.0f	/* their neck in his hand (Arch_GrabHold) */
+#define ARCHGRAB_HOLD_UP	23.0f
+#define ARCHGRAB_SLAM_FORWARD	8.0f	/* his arm straightens on the way down */
+#define ARCHGRAB_LEAD		0.7f	/* to read the screen before beat one */
+#define ARCHGRAB_GAP		0.5f	/* after a beat, before the next (sokky, 2027-01-01) */
+#define ARCHGRAB_CHOKE		0.85f	/* on a doomed player, no mini game: caught, lifted, slammed */
+#define ARCHGRAB_SLAM		0.22f	/* the last part of it */
+/* An escape is a reset (sokky, 2027-01-01): both are pushed apart like a hit
+ * on Guard, and for this long the prey can neither attack nor be hurt. */
+#define ARCHGRAB_ESCAPE_LOCK	1.2f
+#define ARCHGRAB_MAX_STACKS	5
+/* userinfo: stacks (cleared by the arena rules) and "leave us alone" */
+#define ARCHGRAB_STACKKEY	"*archgrabs"
+#define ARCHGRAB_BUSYKEY	"*archhold"
+
+/* Doom Counter (arch_doom.qc): what a won grab does below ARCHGRAB_KILL_STACKS. */
+#define ARCHGRAB_KILL_STACKS	3	/* stacks before the grab: 0-2 doom, 3+ kill */
+#define ARCHDOOM_START		10
+/* Escaping dooms too from ARCHGRAB_KILL_STACKS on, and from here with a shorter
+ * count (sokky, 2027-01-01). Stacks before the grab, like the kill. */
+#define ARCHDOOM_SHORT_STACKS	4
+#define ARCHDOOM_SHORT_START	6
+#define ARCHDOOM_PAUSED		16
+#define ARCHDOOM_COUNT(x)	((x) & 15i)
+#define ARCHDOOM_NEAR		384.0f	/* paused inside this */
+#define ARCHDOOM_FAR		1600.0f	/* full speed from here */
+#define ARCHDOOM_RATE_MIN	0.2f	/* counts a second just outside NEAR */
+#define ARCHDOOM_RATE_MAX	1.0f
+#define ARCHDOOM_RECOVER	0.45f
+
+float ArchDoom_Rate(float dist);
+/* m_grabInfo carries the whole mini game to both players' screens. */
+#define GRABINFO_STACKS(x)	((x) & 7i)
+#define GRABINFO_BEAT(x)	(((x) >> 3i) & 15i)
+#define GRABINFO_MATCHES(x)	(((x) >> 7i) & 3i)
+#define GRABINFO_MASK(x)	(((x) >> 9i) & 15i)
+#define GRABINFO_LASTARCH(x)	(((x) >> 13i) & 7i)
+#define GRABINFO_LASTPREY(x)	(((x) >> 16i) & 7i)
+#define GRABINFO_CHOKE		(1i << 19i)	/* no mini game, or it is won */
+#define GRABINFO_SLAM		(1i << 20i)	/* and on the way down */
+#define GRABINFO_GAP		(1i << 21i)	/* between beats: both picks on show, none taken */
+
+int ArchCharge_FilterPrimary(entity pl, int buttons, bool canFire);
+bool ArchCharge_ToolPress(entity pl);
+bool ArchCharge_InStance(entity pl);
+bool ArchCharge_GrabReady(entity pl);
+bool ArchCharge_ShowsArmor(entity pl);
+bool ArchCharge_Locked(entity pl);
+bool ArchCharge_BlocksAttacks(entity pl);
+bool ArchGrab_EscapeLocked(entity pl);
+string ArchCharge_AttackDef(int move);
+string ArchCharge_PlayingAttack(entity pl);
+void ArchCharge_Clear(entity pl);
+bool ArchCharge_Cancel(entity pl);
+void ArchCharge_PreMove(entity pl);
+void ArchCharge_EndFrame(entity pl);
+int ArchGrab_InputDirection(vector move);
+int ArchGrab_Directions(int stacks);
+int ArchGrab_Beats(int stacks);
+float ArchGrab_BeatTime(int stacks);
+#ifdef SERVER
+void ArchCharge_Respawn(entity pl);
+void ArchCharge_PostMove(entity pl);
+bool ArchCharge_Armored(entity pl, bool melee);
+bool ArchCharge_AbsorbHit(entity pl, entity inflictor, entity attacker, ncDict damageDecl, float damagePoints, vector dmgDir, vector hitLocation);
+void ArchCharge_OnGuardBlock(entity pl);
+void ArchGrab_Release(entity pl);
+void ArchGrab_Tick(entity arch, entity caller);
+void ArchGrab_OnAxeHit(entity arch);
+void ArchGrab_Kill(entity arch, entity prey, vector dir);
+void ArchDoom_Place(entity arch, entity prey, int start);
+void ArchDoom_Clear(entity pl);
+void ArchDoom_Frame(entity pl);
+void ArchDoom_OnShot(entity pl);
+void ArchDoom_OnGuardHit(entity arch, entity attacker);
+void ArchDoom_OnGuardBreak(entity arch);
+#endif
 
 void PMoveCustom_RunPlayerPhysics(entity);
 void PMoveCustom_RunCrouchPhysics(entity);
