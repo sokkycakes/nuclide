@@ -113,10 +113,14 @@
  * reaches fraglimit, when set). Before each game the competitors pick a hero
  * blind (SELECT); between games only the loser of the last game may change
  * (counterpick). At the end of a set (SET_END) each competitor votes
- * "set_rematch", "set_rematch_hero" (rematch, but pick again) or
- * "set_leave". Everyone rematching starts a new set (a runback); a leave or
- * the timer closes the set: its competitors become non-ready waiting players
- * and arena_set_serial goes up, which tells clients to leave. A competitor
+ * "set_rematch", "set_rematch_hero" (rematch, but pick again), "set_lobby"
+ * (go on together in a private lobby) or "set_leave". Once every competitor
+ * has voted to go on (rematch, new hero or lobby): one lobby vote takes
+ * everyone to the lobby (the set closes with "lobby"), otherwise a new set
+ * starts (a runback) in which only the new-hero voters pick again. A leave
+ * or the timer closes the set: its competitors become non-ready waiting
+ * players and arena_set_serial goes up, which tells clients to leave. Where
+ * each player goes after a leave is the client's own choice. A competitor
  * who leaves while a set runs forfeits it. Finished sets are reported to the
  * engine with "live_set_seat" / "live_set_report" (Bulwark Live records),
  * which an engine without them ignores. Bulwark's set view
@@ -125,7 +129,8 @@
  *   arena_set        "firstTo game wins1 wins2 runbacks result winnerSide counterSide"
  *                    result: 0 running, 1 complete, 2 forfeit
  *   arena_set_serial number of sets closed on this map (a close tells clients to leave)
- *   arena_set_closed why the last set closed: "rematch declined", "time", "left", "void"
+ *   arena_set_closed why the last set closed: "rematch declined", "time", "left", "void",
+ *                    "lobby" (everyone voted to go on and one chose the lobby)
  *   arena_set_log    each finished game's rounds, e.g. "2-1 0-2"
  *   arena_set_left   name of the player who left the set, and "behind" or "even"
  *   arena_deadline   whole seconds left in SELECT / MATCH END / SET END, else ""
@@ -134,7 +139,9 @@
  *   arena_sideentsN  header side N's competitors as entity numbers, lead first
  *                    (2v2: both teammates; Archstiletto side 2: every challenger)
  *   arena_sidehpN    the same competitors' "health/max_health", e.g. "4/4 2/4"
- *   arena_vote       per slot: 0 none, 1 rematch, 2 rematch + new hero, 3 leave
+ *   arena_vote       per slot: 0 none, 1 rematch, 2 rematch + new hero, 3 leave, 4 lobby
+ *   arena_lobbylead  slot of whoever voted lobby first (they lead it), -1 none
+ *   arena_lobbycode  that lobby's room code once its leader sent it ("set_lobbycode <code>")
  *   arena_heroN      slot N's hero, "" while picks are hidden
  * ========================================================================= */
 #define SETRESULT_NONE		0
@@ -145,6 +152,7 @@
 #define SETVOTE_REMATCH		1
 #define SETVOTE_REMATCH_HERO	2
 #define SETVOTE_LEAVE		3
+#define SETVOTE_LOBBY		4	/* go on together in a private lobby */
 
 var float autocvar_arena_setFirstTo = 0;		/* games to win a set; 0 = no sets (winner stays) */
 var float autocvar_arena_selectTime = 20.0f;	/* blind hero pick before a set's first game */

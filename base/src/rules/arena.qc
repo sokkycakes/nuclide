@@ -76,6 +76,9 @@ typedef struct {
 	int SetSerial;
 	string SetClosed;
 	string SetLeft;
+	int SetLobbyLead;		/* SET_END: slot + 1 of whoever voted lobby first, 0 none */
+	entity SetLobbyLeadEnt;	/* ... that player, who may then send the lobby's room code */
+	string SetLobbyCode;	/* the room code of the lobby that player opened */
 	int SetLock[ARENA_MAXSLOTS];
 	int SetVote[ARENA_MAXSLOTS];
 	int SetGamesWon[ARENA_MAXSLOTS];
@@ -737,6 +740,8 @@ Arena_BroadcastSet(int match)
 	Arena_Publish(match, "arena_ents", ents);
 	Arena_Publish(match, "arena_lock", locks);
 	Arena_Publish(match, "arena_vote", votes);
+	Arena_Publish(match, "arena_lobbylead", itos(g_arena[match].SetLobbyLead - 1i));
+	Arena_Publish(match, "arena_lobbycode", g_arena[match].SetLobbyCode);
 	if (g_arena[match].State == ARENA_SELECT || g_arena[match].State == ARENA_MATCH_END
 		|| g_arena[match].State == ARENA_SET_END) {
 		Arena_Publish(match, "arena_deadline", itos((int)ceil(max(0, g_arena[match].Deadline - time))));
@@ -1231,6 +1236,9 @@ Arena_EnterState(int match, int newState, int oldState)
 		for (int vs = 0i; vs < ARENA_MAXSLOTS; vs++) {
 			g_arena[match].SetVote[vs] = SETVOTE_NONE;
 		}
+		g_arena[match].SetLobbyLead = 0i;
+		g_arena[match].SetLobbyLeadEnt = __NULL__;
+		g_arena[match].SetLobbyCode = "";
 		if (g_arena[match].SetResult == SETRESULT_FORFEIT) {
 			g_arena[match].Deadline = time + autocvar_arena_forfeitTime;
 		} else {
@@ -1901,7 +1909,8 @@ Arena_SetClose(int match, string why)
 			Arena_SetPlayerState(match, c, ARENASTATE_NOTREADY);
 		}
 	}
-	Arena_CenterprintAll(match, (why == "time" || why == "rematch declined") ? "SET OVER" : "");
+	Arena_CenterprintAll(match, (why == "time" || why == "rematch declined") ? "SET OVER" :
+		(why == "lobby") ? "TO THE LOBBY" : "");
 	Arena_Transition(match, ARENA_WARMUP, ARENAREASON_SET_CLOSED);
 }
 
@@ -1917,6 +1926,11 @@ Arena_SetVote(int match, entity pl, int vote)
 		return;	/* nobody to rematch */
 	}
 	g_arena[match].SetVote[slot] = vote;
+	/* whoever asks for the lobby first leads it */
+	if (vote == SETVOTE_LOBBY && g_arena[match].SetLobbyLead == 0i) {
+		g_arena[match].SetLobbyLead = slot + 1i;
+		g_arena[match].SetLobbyLeadEnt = pl;
+	}
 	Arena_BroadcastState(match);
 }
 
@@ -1951,6 +1965,17 @@ Arena_TickSetEnd(int match)
 	if (anyLeave) {
 		Arena_SetClose(match, "rematch declined");
 		return;
+	}
+
+	/* everyone goes on, and someone asked for the lobby: all go there
+	   (it can start the same duel again, so a rematch voter loses nothing) */
+	if (everyone) {
+		for (i = 0i; i < g_arena[match].SlotCount; i++) {
+			if (g_arena[match].SetVote[i] == SETVOTE_LOBBY) {
+				Arena_SetClose(match, "lobby");
+				return;
+			}
+		}
 	}
 
 	if (everyone) {
@@ -2632,6 +2657,16 @@ Arena_OnClientCommand(int match, entity pl, string command)
 		return (true);
 	case "set_leave":
 		Arena_SetVote(match, pl, SETVOTE_LEAVE);
+		return (true);
+	case "set_lobby":
+		Arena_SetVote(match, pl, SETVOTE_LOBBY);
+		return (true);
+	case "set_lobbycode":
+		/* the lobby's leader says where it is, for the others to join */
+		if (pl == g_arena[match].SetLobbyLeadEnt && pl && argv(1) != "" && strlen(argv(1)) <= 8) {
+			g_arena[match].SetLobbyCode = strzone(argv(1));
+			Arena_BroadcastState(match);
+		}
 		return (true);
 	default:
 		return (false);
