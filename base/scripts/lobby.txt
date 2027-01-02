@@ -17,10 +17,8 @@ map arch_testbed   "Arch Testbed"
 map arch_crux_test "Arch Crux Test"
 map envtest        "Env Test"
 map lean           "Lean Test"
+map duel_terraces_counter "Terraces"
 
 ruleset DUEL         "Duel"            duel_alley
-ruleset DEATHMATCH   "Deathmatch"      arch_testbed
-ruleset TEAMDM       "Team Deathmatch" arch_testbed
-ruleset DOMINATION   "Domination"      arch_testbed
 ruleset FREEZETAG    "Freeze Tag"      duel_alley seatbots
 ruleset ARCHSTILETTO "Archstiletto"    duel_alley seatbots
