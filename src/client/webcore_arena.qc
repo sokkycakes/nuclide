@@ -195,6 +195,48 @@ WebCoreArena_HudPlayerJSON(int side)
 		ArenaViewInfo_Integer(sprintf("arena_healthmax%i", side)));
 }
 
+/* Every competitor on a header side, lead first, for the 2v2 header:
+ * [{player},{player}]. Names come from the player slot; HP from the
+ * server's arena_sidehp list, in the same order as arena_sideents. */
+static string
+WebCoreArena_HudTeamJSON(int side)
+{
+	string ents = ArenaViewInfo_String(sprintf("arena_sideents%i", side));
+	string hps = ArenaViewInfo_String(sprintf("arena_sidehp%i", side));
+	int count = (int)tokenize(ents);
+	float nums[4];
+	int n = 0i;
+
+	for (int i = 0i; i < count && n < 4i; i++) {
+		nums[n] = stof(argv(i));
+		n++;
+	}
+	float hp[4];
+	float hpMax[4];
+	int hpCount = (int)tokenize(hps);
+	for (int i = 0i; i < n; i++) {
+		hp[i] = 0;
+		hpMax[i] = 1;
+		if (i < hpCount) {
+			string pair = argv(i);
+			float slash = strstrofs(pair, "/");
+			if (slash > 0) {
+				hp[i] = stof(substring(pair, 0, slash));
+				hpMax[i] = stof(substring(pair, slash + 1, -1));
+			}
+		}
+	}
+
+	string result = "[";
+	for (int i = 0i; i < n; i++) {
+		float num = nums[i];
+		string name = (num >= 1) ? getplayerkeyvalue((float)(num - 1), "name") : "";
+		result = strcat(result, (i > 0i) ? "," : "",
+			WebCoreArena_PlayerJSON(name, WebCoreArena_PlayerEnt(num), hp[i], hpMax[i]));
+	}
+	return strcat(result, "]");
+}
+
 /* Outside the arena modes the header shows the top two frag leaders (the
  * same pick as base/src/hud/hud.qc), so their EX comes from those slots.
  * There is no arena competitor slot here, so HP is the replicated player's
@@ -299,6 +341,10 @@ WebCoreArenaUI_PublishNow(void)
 		/* Deathmatch and the other non-arena modes still draw the header. */
 		snapshot = strcat("{\"active\":false,\"hudPlayers\":[",
 			WebCoreArena_FragLeaderJSON(1i), ",", WebCoreArena_FragLeaderJSON(2i), "]");
+		/* the header picks its layout by mode; outside the arena modes it
+		 * shows only the clock, and only when the mode has a time limit */
+		snapshot = strcat(snapshot, ",\"mode\":", WebCoreArena_JSONString(serverinfo.GetString("mode")),
+			",\"hasTimer\":", (serverinfo.GetFloat("timelimit") > 0) ? "true" : "false");
 		snapshot = strcat(WebCoreArena_AppendHud(strcat(snapshot, ",\"local\":{\"state\":0")), "}}");
 		if (snapshot != g_webcoreArenaSnapshot) {
 			g_webcoreArenaSnapshot = snapshot;
@@ -392,6 +438,10 @@ WebCoreArenaUI_PublishNow(void)
 	 * the two visible duel slots. */
 	snapshot = strcat(snapshot, ",\"hudPlayers\":[",
 		WebCoreArena_HudPlayerJSON(1i), ",", WebCoreArena_HudPlayerJSON(2i), "]");
+	/* the 2v2 header (Freeze Tag) shows every competitor of each side */
+	snapshot = strcat(snapshot, ",\"hudTeams\":[",
+		WebCoreArena_HudTeamJSON(1i), ",", WebCoreArena_HudTeamJSON(2i), "]");
+	snapshot = strcat(snapshot, ",\"hasTimer\":true");
 	snapshot = strcat(snapshot, ",\"local\":{\"state\":", ftos(localArenaState),
 		",\"hero\":", WebCoreArena_JSONString(localHero));
 	snapshot = WebCoreArena_AppendHud(snapshot);

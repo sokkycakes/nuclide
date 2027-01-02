@@ -1599,6 +1599,10 @@ HeroActions_PublishHud(entity player)
 		cvar_set("webcore_hud_clip", "0");
 		cvar_set("webcore_hud_ammo_max", "0");
 	}
+	/* Vagrant's one knife: the shared throw/warpknife/melee cooldown, for the
+	 * HUD's greyed-out counter and its timer */
+	cvar_set("webcore_hud_knife_cooldown", ftos(pl.GetDefString("hero_tool") == "warpknife"
+		? max(0, pl.m_heroMeleeCooldown) : 0));
 	cvar_set("webcore_hud_health", itos(floor(pl.health)));
 	/* max_health is not networked to CSQC; the server mirrors it in a stat.
 	 * Publishing the local field fought the HUD module over this cvar. */

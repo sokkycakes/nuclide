@@ -133,6 +133,7 @@
  *   arena_ents       per slot: the competitor's entity number, 0 for none
  *   arena_sideentsN  header side N's competitors as entity numbers, lead first
  *                    (2v2: both teammates; Archstiletto side 2: every challenger)
+ *   arena_sidehpN    the same competitors' "health/max_health", e.g. "4/4 2/4"
  *   arena_vote       per slot: 0 none, 1 rematch, 2 rematch + new hero, 3 leave
  *   arena_heroN      slot N's hero, "" while picks are hidden
  * ========================================================================= */
