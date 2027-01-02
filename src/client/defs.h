@@ -45,6 +45,10 @@ var float g_modelSpinAngle;
 var float g_modelSpinPitch;
 var float g_modelSpinRoll;
 var float g_modelBobHeight;
+/* 0 hides the centred game messages (centerprint, game_text, env_message,
+   titles: "FIGHT!", round results, hero-select notes...); 1 shows them.
+   Text menus (channel 5) always draw. Hidden for now (sokky 2027-01-02). */
+var float autocvar_cg_hudGameMessages = 0;
 var float autocvar_cg_modelSpinSpeed = 120.0f;
 var float autocvar_cg_modelSpinRoll = 0.0f;
 var float autocvar_cg_modelSpinRollSpeed = 0.0f;
