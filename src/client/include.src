@@ -10,6 +10,7 @@ stun_stars.qc
 juliet_charge_fx.qc
 arch_capture.qc
 InteractiveSurface.qc
+spectatorhud_cvars.qc
 View.qc
 Radar.qc
 hud.qc

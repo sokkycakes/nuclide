@@ -166,7 +166,14 @@ ncView::SetupView(void)
 {
 	setproperty(VF_DRAWENGINESBAR, (float)0);
 	/* Let FTE render its Quake crosshair, controlled by the `crosshair` cvar. */
-	setproperty(VF_DRAWCROSSHAIR, (m_viewmode == VIEWMODE_THIRDPERSON) ? (float)0 : (float)1);
+	if (m_viewmode == VIEWMODE_THIRDPERSON) {
+		setproperty(VF_DRAWCROSSHAIR, (float)0);
+	} else if (m_viewmode == VIEWMODE_SPECTATING || Client_IsSpectator((ncPlayer)pSeat->m_ePlayer)) {
+		/* see spectatorhud_cvars.qc */
+		setproperty(VF_DRAWCROSSHAIR, autocvar_cl_spectatorCrosshair ? (float)1 : (float)0);
+	} else {
+		setproperty(VF_DRAWCROSSHAIR, (float)1);
+	}
 
 	if (g_cheats == true) {
 		setproperty(VF_DRAWWORLD, autocvar_r_skipWorld ? false : true);

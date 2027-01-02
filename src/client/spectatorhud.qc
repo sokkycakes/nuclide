@@ -209,16 +209,77 @@ Spectator_DrawCrosshair(vector hudMins, vector hudSize)
 	Font_DrawText_RGBA(crossPos, "+", SPECHUD_FG_COLOR, 1.0f, FONT_SPEC);
 }
 
-/* A game can turn the top and bottom bars off by default by defining
-   SPECHUD_BARS_DEFAULT to 0 in its client defs.h (Stiletto in base/ does).
-   The cvar still lets a player bring them back. */
-#ifndef SPECHUD_BARS_DEFAULT
-#define SPECHUD_BARS_DEFAULT 1
-#endif
+/** TF2-style plate for the player being watched, low in the middle of the
+ * screen: their name over a health bar split into one segment per point of
+ * max health when that is small (Stiletto heroes have a few), or a plain bar
+ * otherwise. Drawn in the chase and first-person modes, not in free cam. */
+static void
+Spectator_DrawTargetPlate(vector hudMins, vector hudSize)
+{
+	if (CLPF_spectating_Mode() == SPECMODE_FREE)
+		return;
 
-var bool autocvar_cl_spectatorBars = SPECHUD_BARS_DEFAULT;
+	ncSpectator spec = (ncSpectator)pSeat->m_ePlayer;
 
-/** Entry point: draws the framework spectator chrome for the local observer. */
+	if (!spec || spec.m_spectatingEntity <= 0)
+		return;
+
+	string nameStr = getplayerkeyvalue(spec.m_spectatingEntity - 1, "name");
+
+	if (!STRING_SET(nameStr))
+		return;
+
+	ncPlayer target = (ncPlayer)findfloat(world, ::entnum, spec.m_spectatingEntity);
+	float hp = 0;
+	float hpMax = 0;
+
+	if (target) {
+		hp = max(0, target.health);
+		/* max_health isn't networked; the hero decl sets it at spawn */
+		if (STRING_SET(target.declclass))
+			hpMax = stof(EntityDef_GetKeyValue(target.declclass, "max_health"));
+		if (hpMax <= 0)
+			hpMax = max(100, hp);
+	}
+
+	float lineHeight = Font_GetHeight(FONT_SPEC);
+	float nameWidth = Font_StringWidth(nameStr, true, FONT_SPEC);
+	float barWidth = 160;
+	float barHeight = 6;
+	float panelWidth = max(barWidth, nameWidth) + (SPECHUD_PAD_X * 2);
+	float panelHeight = lineHeight + barHeight + (SPECHUD_BAR_VPAD * 3);
+	vector panelPos = hudMins + [(hudSize[0] - panelWidth) / 2, rint(hudSize[1] * 0.84) - panelHeight];
+
+	if (hpMax <= 0)
+		panelHeight = lineHeight + (SPECHUD_BAR_VPAD * 2);
+
+	drawfill(panelPos, [panelWidth, panelHeight], SPECHUD_BAR_COLOR, SPECHUD_BAR_ALPHA, DRAWFLAG_NORMAL);
+	Font_DrawText_RGBA(panelPos + [(panelWidth - nameWidth) / 2, SPECHUD_BAR_VPAD], nameStr, SPECHUD_FG_COLOR, 1.0f, FONT_SPEC);
+
+	if (hpMax <= 0)
+		return;
+
+	vector barPos = panelPos + [(panelWidth - barWidth) / 2, lineHeight + (SPECHUD_BAR_VPAD * 2)];
+	float frac = bound(0, hp / hpMax, 1);
+	vector fillColor = [1.0f - frac, 0.35f + (frac * 0.5f), 0.2f];
+
+	if (hpMax <= 12) {
+		float gap = 3;
+		float segWidth = (barWidth - (gap * (hpMax - 1))) / hpMax;
+
+		for (float i = 0; i < hpMax; i++) {
+			vector segPos = barPos + [rint(i * (segWidth + gap)), 0];
+			bool full = (i < hp);
+			drawfill(segPos, [rint(segWidth), barHeight], full ? fillColor : [0.2f, 0.2f, 0.2f], full ? 1.0f : 0.8f, DRAWFLAG_NORMAL);
+		}
+	} else {
+		drawfill(barPos, [barWidth, barHeight], [0.2f, 0.2f, 0.2f], 0.8f, DRAWFLAG_NORMAL);
+		drawfill(barPos, [rint(barWidth * frac), barHeight], fillColor, 1.0f, DRAWFLAG_NORMAL);
+	}
+}
+
+/** Entry point: draws the framework spectator chrome for the local observer.
+ * Which parts draw is set by the cvars in spectatorhud_cvars.qc. */
 void
 Spectator_DrawHUD(void)
 {
@@ -230,5 +291,9 @@ Spectator_DrawHUD(void)
 		Spectator_DrawBottomBar(hudMins, hudSize);
 	}
 
-	Spectator_DrawCrosshair(hudMins, hudSize);
+	if (autocvar_cl_spectatorPlate)
+		Spectator_DrawTargetPlate(hudMins, hudSize);
+
+	if (autocvar_cl_spectatorCrosshair)
+		Spectator_DrawCrosshair(hudMins, hudSize);
 }
