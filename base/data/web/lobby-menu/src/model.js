@@ -59,19 +59,17 @@ export function countdown(s) {
 
 // Fallback lists for engines whose getlobby doesn't send "maps"/"rulesets".
 // Keep in step with base/scripts/lobby.txt (Bulwark reads that file and sends
-// only the maps that are shipped). Every map here must exist as base/maps/<id>.bsp.
+// only the maps that are shipped). Every map here must exist as base/maps/<id>.bsp,
+// or be named with its extension (FTE needs the .ftew on the map command).
 export const MAPS = [
   { id: 'duel_alley', name: 'Duel Alley' }, { id: 'arch_testbed', name: 'Arch Testbed' },
   { id: 'arch_crux_test', name: 'Arch Crux Test' }, { id: 'envtest', name: 'Env Test' },
-  { id: 'lean', name: 'Lean Test' }
+  { id: 'lean', name: 'Lean Test' }, { id: 'duel_terraces_counter.ftew', name: 'Terraces' }
 ];
 export const RULESETS = [
   { id: 'DUEL', name: 'Duel', prefix: 'duel_' },
   { id: 'ARCHSTILETTO', name: 'Archstiletto', prefix: 'arch_' },
-  { id: 'FREEZETAG', name: 'Freeze Tag', prefix: 'ft_' },
-  { id: 'DEATHMATCH', name: 'Deathmatch' },
-  { id: 'TEAMDM', name: 'Team Deathmatch' },
-  { id: 'DOMINATION', name: 'Domination' }
+  { id: 'FREEZETAG', name: 'Freeze Tag', prefix: 'ft_' }
 ];
 function choices(list, fallback) {
   const valid = (Array.isArray(list) ? list : []).filter(e => e && typeof e.id === 'string' && e.id)
