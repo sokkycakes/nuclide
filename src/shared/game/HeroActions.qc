@@ -1429,6 +1429,7 @@ HeroActions_MarkGrooveAction(entity player, int kind)
 	pl.m_heroGrooveActionSequence++;
 	pl.m_heroGrooveActionKind = kind;
 	pl.SendFlags |= PLAYER_HERO_ACTIONS;
+	GrooveSlowmo_Start(pl);
 }
 
 void

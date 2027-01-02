@@ -260,6 +260,9 @@ Event_Parse(float type)
 	case EV_GUARD_IMPACT:
 		GuardImpact_Parse();
 		break;
+	case EV_GROOVE_SLOWMO:
+		GrooveSlowmo_Parse();
+		break;
 	case EV_GUARDBREAK_SHATTER:
 		GuardBreakShatter_Parse();
 		break;

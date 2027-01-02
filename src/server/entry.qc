@@ -50,6 +50,7 @@ StartFrame(void)
 		HeroActions_UpdateGauge(gaugePlayer, frametime);
 		ArchInstall_ServerFrame(gaugePlayer);
 	}
+	GrooveSlowmo_ServerFrame();
 	Vote_Frame();
 }
 
@@ -861,6 +862,7 @@ CheckSpawn(void() spawnfunc)
 
 	/* cancel out early */
 	if (ent == world) {
+		GrooveSlowmo_Init();
 		worldspawn();
 		return;
 	}

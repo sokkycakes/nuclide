@@ -222,6 +222,8 @@ ncView::SetupView(void)
 void
 ncView::RenderView(void)
 {
+	/* Bulwark: EX/Drive slow motion darkens the world but not players */
+	setproperty(VF_DIM, GrooveSlowmo_DimAmount());
 	renderscene();
 }
 

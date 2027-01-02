@@ -35,6 +35,7 @@ game/MeleeClash.qc
 game/WeaponVagrantKnife.qc
 game/WeaponArchstiletto.qc
 game/HeroGuardImpact.qc
+game/GrooveSlowmo.qc
 game/HeroActions.qc
 game/HeroDoubleLaser.qc
 game/HeroEXActions.qc
