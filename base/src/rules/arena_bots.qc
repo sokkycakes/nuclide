@@ -25,12 +25,34 @@ ArenaBots_PickHero(void)
 
 	if (pick == "random" || !STRING_SET(pick)) {
 		int count = tokenize(autocvar_bot_heroPool);
+		int shown = 0i;
 
-		if (count <= 0) {
-			return ("hero_vagrant");
+		/* pick among the pool's heroes that are not hidden (g_heroHidden) */
+		for (int i = 0i; i < count; i++) {
+			if (Hero_IsHidden(argv(i)) == false) {
+				shown++;
+			}
 		}
 
-		pick = argv((int)floor(random(0, count)));
+		pick = "";
+		if (shown > 0i) {
+			int want = (int)floor(random(0, shown));
+			for (int j = 0i; j < count; j++) {
+				if (Hero_IsHidden(argv(j))) {
+					continue;
+				}
+				if (want == 0i) {
+					pick = argv(j);
+					break;
+				}
+				want--;
+			}
+		}
+	}
+
+	/* a hidden (or empty) pick falls back to a shown hero */
+	if (!STRING_SET(pick) || Hero_IsHidden(pick)) {
+		pick = Hero_IsHidden("vagrant") ? "collier" : "vagrant";
 	}
 
 	return (Hero_NormalizeID(pick));

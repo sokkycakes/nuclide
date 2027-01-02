@@ -75,19 +75,54 @@ Hero_SetPolicy(int swapPolicy, int compPolicy)
 	g_heroCompPolicy = compPolicy;
 }
 
+/* Heroes left out of the roster for now because they are unfinished (sokky,
+ * 2027-01-02). A hidden hero is not in any hero picker, bots and random picks
+ * never get it, and selecthero refuses it. To bring one back, take its name
+ * out of this list (or `set g_heroHidden ""` before the map loads to show all).
+ *   skipstream: placeholder alice2.mdl, no melee, no tool
+ *   angel:      borrows Beaumont's natasha2.mdl, no melee, no tool
+ *   motionblue: placeholder yuri2.mdl, no melee, no tool
+ *   clazy:      no gun, 100 HP test body (animation test hero) */
+var string autocvar_g_heroHidden = "skipstream angel motionblue clazy";
+
+/** True if heroID (hero_x or x) is hidden by g_heroHidden. */
+bool
+Hero_IsHidden(string heroID)
+{
+	if (substring(heroID, 0, 5) == "hero_") {
+		heroID = substring(heroID, 5, -1);
+	}
+
+	if (!STRING_SET(heroID)) {
+		return (false);
+	}
+
+	string list = strcat(" ", strtolower(autocvar_g_heroHidden), " ");
+	return (strstrofs(list, strcat(" ", strtolower(heroID), " ")) >= 0);
+}
+
+/** Adds heroID to a team's class list unless it is hidden. */
+void
+Hero_AddToRoster(int teamNum, string heroID)
+{
+	if (Hero_IsHidden(heroID) == false) {
+		teams.AddClass(teamNum, heroID);
+	}
+}
+
 /** Registers the shared hero roster onto a team's class list. */
 void
 Hero_RegisterRoster(int teamNum)
 {
-	teams.AddClass(teamNum, "hero_collier");
-	teams.AddClass(teamNum, "hero_beaumont");
-	teams.AddClass(teamNum, "hero_vagrant");
-	teams.AddClass(teamNum, "hero_skipstream");
-	teams.AddClass(teamNum, "hero_angel");
-	teams.AddClass(teamNum, "hero_motionblue");
-	teams.AddClass(teamNum, "hero_archstiletto");
-	teams.AddClass(teamNum, "hero_juliet");
-	teams.AddClass(teamNum, "hero_clazy");
+	Hero_AddToRoster(teamNum, "hero_collier");
+	Hero_AddToRoster(teamNum, "hero_beaumont");
+	Hero_AddToRoster(teamNum, "hero_vagrant");
+	Hero_AddToRoster(teamNum, "hero_skipstream");
+	Hero_AddToRoster(teamNum, "hero_angel");
+	Hero_AddToRoster(teamNum, "hero_motionblue");
+	Hero_AddToRoster(teamNum, "hero_archstiletto");
+	Hero_AddToRoster(teamNum, "hero_juliet");
+	Hero_AddToRoster(teamNum, "hero_clazy");
 }
 
 /** Returns true if heroID is part of the given team's registered roster. */
