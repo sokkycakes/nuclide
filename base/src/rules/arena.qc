@@ -139,6 +139,7 @@ static void Arena_SetForfeit(int match, int departSlot);
 static void Arena_SetClose(int match, string why);
 static void Arena_SetReport(int match);
 static void Arena_BeginGame(int match);
+bool Arena_SlotsShareScore(int match, int first, int second);
 
 /* =========================================================================
  * Configuration
@@ -490,6 +491,8 @@ int Arena_WaitingTeam(int match)
 void
 Arena_SpawnFreeplay(int match, entity pl)
 {
+	/* outside rounds a death pays the round-loss EX bonus itself */
+	userinfo.SetString(pl, "*exrounds", "");
 	/* Keep waiting boss-mode players on the challenger side. */
 	if (teams.Valid((int)pl.team) == false || g_arena[match].Shape == ARENASHAPE_BOSS) {
 		ents.Input(pl, "SetTeam", itos(Arena_WaitingTeam(match)), pl);
@@ -1036,6 +1039,19 @@ Arena_SetupRound(int match)
 				userinfo.SetInteger(g_arena[match].Competitor[i], "*archgrabs", grabStacks - 1i);
 			}
 			userinfo.SetString(g_arena[match].Competitor[i], "*archhold", "");
+			/* EX meter (HeroActions_InitResources in the game progs): it
+			   carries over rounds, starts a match empty, and the loser of
+			   the last round gets groove_ex_onRoundLoss (50) on top. */
+			entity exc = g_arena[match].Competitor[i];
+			userinfo.SetString(exc, "*exrounds", "1");
+			userinfo.SetString(exc, "*exbonus", "");
+			if (g_arena[match].Round <= 1) {
+				userinfo.SetString(exc, "*exreset", "1");
+			} else if (g_arena[match].RoundResult == ARENARESULT_WIN && g_arena[match].RoundWinnerSlot > 0
+			    && !Arena_SlotsShareScore(match, i, g_arena[match].RoundWinnerSlot - 1i)) {
+				string lossEx = cvar_string("groove_ex_onRoundLoss");
+				userinfo.SetInteger(exc, "*exbonus", STRING_SET(lossEx) ? (int)stof(lossEx) : 50i);
+			}
 			/* per-round damage/hit tallies kept by ncPlayer::Damage */
 			userinfo.SetString(g_arena[match].Competitor[i], "*rdmg", "");
 			userinfo.SetString(g_arena[match].Competitor[i], "*rhits", "");

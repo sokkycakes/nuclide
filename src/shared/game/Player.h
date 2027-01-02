@@ -535,6 +535,8 @@ private:
 	/* Per-player practice cheat; never trusted from client state. */
 	bool m_infiniteGroove;
 	bool m_exDeathAwardPending;
+	float m_exClashNext;
+	string m_exHero;	/* server: hero whose EX meter this is */	/* server: next time a clash can pay EX */
 	float m_exLaserCastEnd;
 	int m_exLaserSavedMovetype;
 	vector m_exLaserAim;

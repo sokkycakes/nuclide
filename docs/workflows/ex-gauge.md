@@ -4,7 +4,19 @@
 
 In the host/server console, enter `sv_cheats 1`. In a player's console, enter `cmd infinite_groove 1` to fill and retain that player's Groove meter. `cmd infinite_groove 0` turns it off; `cmd infinite_groove` toggles it. The server validates the cheat setting, and each player has a separate toggle. It applies to EX and Drive, persists through respawns, and stops when `sv_cheats` is disabled. Restart or rehost after installing the rebuilt `base/progs.dat`.
 
-All heroes inherit EX Groove with a single 100-point charge. A fresh spawn or hero change starts at zero. Death immediately fills EX to its maximum, and that full charge survives temporary spectator resets and the next respawn or freeze-tag thaw. Explicit groove_type "drive" remains available for future work.
+All heroes inherit EX Groove with a single 100-point charge. Explicit groove_type "drive" remains available for future work.
+
+### Fill rules (sokky, 2027-01-02)
+
+- Taking a hit from another player: +25 (`groove_ex_onHit`). Landing one gives nothing.
+- A bullet clash (two shots meeting, a hitscan bullet stopped by a charge shot, a ball eating a shot) or a melee clash: +25 to each side (`groove_ex_onClash`), at most once per `groove_ex_clashCooldown` (0.5 s) per player, so a stream of trading bullets can't fill the bar in a second.
+- Blocking an attack with Guard or a perfect parry: +10 (`groove_ex_onBlock`) instead of the hit bonus. The hit that breaks Guard counts as a block.
+- The meter carries over respawns and rounds. A new match starts empty (the arena rules set `*exreset` at round 1); a different hero starts empty.
+- Losing a round: +50 (`groove_ex_onRoundLoss`), given at the start of the next round (`*exbonus`), so a time-up loss counts too. Winning keeps the meter. A draw gives nobody the bonus.
+- Outside arena rounds (deathmatch, freeplay warmup, freeze tag) a death counts as a lost round: +50 once, instead of the old fill to full.
+- Passive regen (below) is unchanged.
+
+Tests: `Tools/tests/ex_gauge.qc`, `Tools/tests/ex_gauge_rules.qc`, `Tools/tests/ex_gauge_duel.qc` (live bot duel; header has the command).
 
 The server updates once per tick, retaining fractional points and networking the EX value as a float. Rate is `1 + 2 * (1 - clamp(distance / 300, 0, 1))` points/sec. Distance is 3D origin-to-origin distance to the nearest living enemy in the same parallel-play instance, without a line-of-sight requirement. Teammates in team modes, dead players and spectators do not contribute. With no eligible enemy, regen is 1 point/sec. Dead players and spectators do not regenerate. Charge caps at 100 without banking overflow.
 
