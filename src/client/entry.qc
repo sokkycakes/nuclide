@@ -184,6 +184,9 @@ CSQC_RendererRestarted(string rstr)
 	/* 2D Pics */
 	precache_pic("gfx/vgui/icntlk_sv");
 	precache_pic("gfx/vgui/icntlk_pl");
+	precache_pic("gfx/spechud/hp_full.png");
+	precache_pic("gfx/spechud/hp_low.png");
+	precache_pic("gfx/spechud/hp_dead.png");
 
 	/* View */
 	Chat_Reload();
