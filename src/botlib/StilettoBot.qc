@@ -321,7 +321,8 @@ StilettoBot_CanBlock(ncPlayer pl)
 	if (pl.m_heroGuardHP <= 0) {
 		return (false);
 	}
-	if (pl.m_heroGrooveType == HERO_GROOVE_DRIVE && pl.m_drive < HERO_DRIVE_PIP_COST) {
+	if (pl.m_heroGrooveType == HERO_GROOVE_DRIVE && autocvar_groove_drive_guardCost != 0
+	    && pl.m_drive < HERO_DRIVE_PIP_COST) {
 		return (false);
 	}
 	return (true);

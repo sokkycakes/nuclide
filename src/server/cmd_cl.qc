@@ -327,6 +327,16 @@ Cmd_ParseClientCommand(ncClient sender, string cmd, int commandArguments)
 	case "hero_groove_release":
 		if (is.Player(sender)) HeroActions_RequestGrooveRelease((ncPlayer)sender);
 		break;
+	case "groove_type":
+		/* EX or Drive (sokky 2027-01-02), used from the next spawn. In a
+		 * set the arena rules refuse it once the hero is locked. */
+		if (!is.Player(sender)) break;
+		if (argv(1) != "ex" && argv(1) != "drive") {
+			sprint(sender, PRINT_HIGH, "Usage: groove_type ex|drive\n");
+			break;
+		}
+		HeroActions_SetGrooveType(sender, argv(1));
+		break;
 	case "infinite_groove":
 		if (cvar("sv_cheats") != 1) {
 			sprint(sender, PRINT_HIGH, "Enable sv_cheats 1 to use infinite_groove.\n");

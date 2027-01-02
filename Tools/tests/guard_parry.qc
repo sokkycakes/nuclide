@@ -28,6 +28,8 @@ static void ParryRaise(ncPlayer pl) {
     pl.m_drive = 1000;
     pl.m_driveMax = 1000;
     pl.m_heroGrooveType = HERO_GROOVE_DRIVE;
+    /* these checks are of the old Drive, where Guard blocks cost charges */
+    autocvar_groove_drive_guardCost = 1;
     HeroActions_SetGuardHeld(pl, true);
 }
 static void ParryShot(ParryTestPlayer pl, entity attacker, string projectileDef, bool eligible) {

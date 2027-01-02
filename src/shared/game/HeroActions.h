@@ -18,6 +18,14 @@ var float autocvar_vagrant_oneKnifeOut = 1;
 /* Boss Rage meter: the EX bar fed by damage taken (arch_install.qc). */
 #define HERO_GROOVE_RAGE  2
 #define HERO_DRIVE_PIP_COST 200
+/* Groove Type (sokky 2027-01-02): each player picks EX or Drive after the
+ * hero. EX fills over the set. Drive starts with all its charges and never
+ * gets one back: groove_drive_charges (5) for the whole set, one per use of
+ * the hero's EX move (Guard stays free). The pick is userinfo *groove, set
+ * by "cmd groove_type ex|drive"; the charges left are userinfo *drive. */
+var float autocvar_groove_drive_charges = 5;
+/* 1: each hit blocked by Guard also costs a Drive charge (the old Drive) */
+var float autocvar_groove_drive_guardCost = 0;
 #define HERO_GUARD_PARRY_TIME (6.0f / 60.0f)
 #define HERO_GUARD_RELEASE_TIME 0.75f
 #define HERO_GUARD_OFF 0
@@ -80,6 +88,14 @@ float HeroActions_EXRegenRate(float distance);
 void HeroActions_AddEX(entity player, int amount);
 bool HeroActions_SpendEX(entity player, int amount);
 bool HeroActions_CanUseAction(entity player, string actionId);
+/* The hero's EX move: a full EX bar, or one Drive charge. */
+bool HeroActions_GrooveReady(entity player);
+bool HeroActions_SpendGroove(entity player);
+void HeroActions_RefundGroove(entity player, float keep);
+int HeroActions_DriveCharges(entity player);
+#ifdef SERVER
+void HeroActions_SetGrooveType(entity player, string type);
+#endif
 bool HeroEX_IsMove(string actionId);
 
 /* Phase 7+ */

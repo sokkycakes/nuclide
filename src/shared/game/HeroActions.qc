@@ -1126,9 +1126,10 @@ HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage, 
 	}
 
 	/* Block the entire hit for one Guard HP, regardless of damage amount.
-	 * Drive Groove also pays one pip per blocked hit. */
+	 * With groove_drive_guardCost 1 Drive also pays one charge per blocked
+	 * hit; by default (sokky 2027-01-02) Guard is free on both types. */
 	absorb = min(1, pl.m_heroGuardHP);
-	if (pl.m_heroGrooveType == HERO_GROOVE_DRIVE) {
+	if (pl.m_heroGrooveType == HERO_GROOVE_DRIVE && autocvar_groove_drive_guardCost != 0) {
 		resourcePips = (int)floor(pl.m_drive / HERO_DRIVE_PIP_COST);
 		absorb = min(absorb, resourcePips);
 		if (absorb > 0) {
@@ -1148,6 +1149,47 @@ HeroActions_ApplyGuardDamageRules(entity victim, entity attacker, float damage, 
 #endif
 	return damage;
 }
+
+#ifdef SERVER
+/* Drive charges last the whole set (sokky 2027-01-02): what's left is kept
+ * in userinfo *drive, with the map it belongs to in *drivemap, so respawns,
+ * rounds, games of a set and a hero change keep it. The arena rules set
+ * *drivereset when a set (or a match outside sets) starts; a new map starts
+ * full too. Units, HERO_DRIVE_PIP_COST a charge. */
+static int
+HeroActions_DrivePool(ncPlayer pl)
+{
+	int full = pl.m_driveMax;
+	if (userinfo.GetInteger(pl, "*drivereset") != 0i
+	    || userinfo.GetString(pl, "*drivemap") != mapname
+	    || !STRING_SET(userinfo.GetString(pl, "*drive"))) {
+		userinfo.SetString(pl, "*drivereset", "");
+		userinfo.SetString(pl, "*drivemap", mapname);
+		userinfo.SetInteger(pl, "*drive", full);
+		return (full);
+	}
+	return (bound(0i, userinfo.GetInteger(pl, "*drive"), full));
+}
+
+static void
+HeroActions_SaveDrivePool(ncPlayer pl)
+{
+	userinfo.SetString(pl, "*drivemap", mapname);
+	userinfo.SetInteger(pl, "*drive", pl.m_drive);
+}
+
+/* "cmd groove_type ex|drive": used from the next spawn on. The hero select
+ * of a set sends it just before it locks the hero. */
+void
+HeroActions_SetGrooveType(entity player, string type)
+{
+	if (!player || (type != "ex" && type != "drive")) return;
+	userinfo.SetString(player, "*groove", type);
+	if (autocvar_hero_actions_debug) {
+		print(sprintf("[hero_actions] groove type %s player=%d\n", type, num_for_edict(player)));
+	}
+}
+#endif
 
 void
 HeroActions_InitResources(entity player)
@@ -1181,6 +1223,20 @@ HeroActions_InitResources(entity player)
 	pl.m_exMax = emax;
 	pl.m_heroGuardHPMax = guardMax;
 	pl.m_heroGuardHP = guardMax;
+	/* Drive is groove_drive_charges charges of HERO_DRIVE_PIP_COST each */
+	if (autocvar_groove_drive_charges >= 1) {
+		pl.m_driveMax = (int)floor(autocvar_groove_drive_charges) * HERO_DRIVE_PIP_COST;
+	}
+#ifdef SERVER
+	/* the player's Groove Type pick (cmd groove_type) beats the hero def,
+	 * except for the boss, whose gauge is its Rage meter */
+	if (grooveType != "rage") {
+		string picked = userinfo.GetString(pl, "*groove");
+		if (picked == "drive" || picked == "ex") {
+			grooveType = picked;
+		}
+	}
+#endif
 	if (grooveType == "drive") {
 		pl.m_heroGrooveType = HERO_GROOVE_DRIVE;
 	} else if (grooveType == "rage") {
@@ -1191,6 +1247,9 @@ HeroActions_InitResources(entity player)
 	pl.m_drive = 0;
 	pl.m_ex = 0;
 #ifdef SERVER
+	if (pl.m_heroGrooveType == HERO_GROOVE_DRIVE) {
+		pl.m_drive = HeroActions_DrivePool(pl);
+	}
 	/* Death can be followed by a temporary spectator reset before respawn. */
 	if (pl.m_exDeathAwardPending && pl.m_heroGrooveType == HERO_GROOVE_EX) {
 		pl.m_ex = pl.m_exMax;
@@ -1345,6 +1404,8 @@ HeroActions_SpendDrive(entity player, int amount)
 		return (false);
 	}
 	pl.m_drive -= amount;
+	HeroActions_SaveDrivePool(pl);
+	pl.SendFlags |= PLAYER_HERO_ACTIONS;
 	return (true);
 #else
 	return (false);
@@ -1391,6 +1452,58 @@ HeroActions_SpendEX(entity player, int amount)
 #endif
 }
 
+int
+HeroActions_DriveCharges(entity player)
+{
+	ncPlayer pl = (ncPlayer)player;
+	if (!pl || pl.m_heroGrooveType != HERO_GROOVE_DRIVE) return (0i);
+	return ((int)floor(pl.m_drive / HERO_DRIVE_PIP_COST));
+}
+
+/* The hero's EX move is ready: EX needs a full bar, Drive one charge. */
+bool
+HeroActions_GrooveReady(entity player)
+{
+	ncPlayer pl = (ncPlayer)player;
+	if (!pl) return (false);
+	if (pl.m_heroGrooveType == HERO_GROOVE_EX)
+		return (pl.m_exMax > 0 && pl.m_ex >= pl.m_exMax);
+	if (pl.m_heroGrooveType == HERO_GROOVE_DRIVE)
+		return (pl.m_drive >= HERO_DRIVE_PIP_COST);
+	return (false);
+}
+
+/* Pays for the hero's EX move: the whole EX bar, or one Drive charge. */
+bool
+HeroActions_SpendGroove(entity player)
+{
+	ncPlayer pl = (ncPlayer)player;
+	if (!pl) return (false);
+	if (pl.m_heroGrooveType == HERO_GROOVE_EX)
+		return (HeroActions_SpendEX(pl, pl.m_exMax));
+	if (pl.m_heroGrooveType == HERO_GROOVE_DRIVE)
+		return (HeroActions_SpendDrive(pl, HERO_DRIVE_PIP_COST));
+	return (false);
+}
+
+/* Gives back part of an EX move that was backed out of (the Magnum zoom):
+ * EX keeps that share of a bar; Drive gets the charge back only when keep
+ * is at least half, since a charge can't be split. */
+void
+HeroActions_RefundGroove(entity player, float keep)
+{
+	ncPlayer pl = (ncPlayer)player;
+	if (!pl || keep <= 0 || pl.health <= 0) return;
+#ifdef SERVER
+	if (pl.m_heroGrooveType == HERO_GROOVE_EX) {
+		pl.m_ex = min(pl.m_exMax, pl.m_ex + pl.m_exMax * keep);
+	} else if (pl.m_heroGrooveType == HERO_GROOVE_DRIVE && keep >= 0.5f) {
+		pl.m_drive = min(pl.m_driveMax, pl.m_drive + HERO_DRIVE_PIP_COST);
+		HeroActions_SaveDrivePool(pl);
+	}
+#endif
+}
+
 bool
 HeroActions_CanUseAction(entity player, string actionId)
 {
@@ -1412,7 +1525,7 @@ HeroActions_CanUseAction(entity player, string actionId)
 	}
 	if (actionId == "ex_pulse" || actionId == "double_laser"
 	    || HeroEX_IsMove(actionId)) {
-		return (pl.m_heroGrooveType == HERO_GROOVE_EX && pl.m_exMax > 0 && pl.m_ex >= pl.m_exMax);
+		return (HeroActions_GrooveReady(pl));
 	}
 	return (false);
 }
@@ -1449,7 +1562,8 @@ HeroActions_RequestGrooveRelease(entity player)
 	if (pl.m_heroGrooveType == HERO_GROOVE_EX) {
 		if (pl.m_exMax <= 0 || pl.m_ex < pl.m_exMax) return;
 	} else if (pl.m_heroGrooveType == HERO_GROOVE_DRIVE) {
-		if (pl.m_driveMax <= 0 || pl.m_drive < pl.m_driveMax) return;
+		/* Drive: any charge left pays for it */
+		if (pl.m_drive < HERO_DRIVE_PIP_COST) return;
 	} else return;
 	HeroActions_RequestSlot(pl, 0, "groove");
 }
