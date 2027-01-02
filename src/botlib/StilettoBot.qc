@@ -747,6 +747,11 @@ ncBot::StilettoRunAI(void)
 	}
 	tool = m_stbToolKind;
 	meleeReach = StilettoBot_MeleeReach(kit);
+	/* Vagrant without the knife in hand swings unarmed, much shorter */
+	if (kit == STB_HERO_VAGRANT && autocvar_bot_stiletto_meleeRange <= 0.0f
+		&& !HeroActions_VagrantArmed(pl)) {
+		meleeReach = min(meleeReach, autocvar_vagrant_unarmedRange * 0.9f);
+	}
 
 	/* Vagrant: the end of a warp transit or its recovery is an opening; a
 	   person needs a moment to see it before acting on it */
@@ -1353,7 +1358,7 @@ ncBot::StilettoRunAI(void)
 
 		/* melee when inside reach and roughly facing them */
 		if (meleeReach > 0.0f && dist <= meleeReach && atkFacing > 0.6f && time >= m_stbNextMelee
-			&& (kit != STB_HERO_VAGRANT || (!HeroActions_VagrantKnifeBusy(pl)
+			&& (kit != STB_HERO_VAGRANT || (pl.m_heroMeleeCooldown <= 0.0f
 				&& StilettoBot_ActReady(this, STB_ACT_MELEE)))) {
 			input_buttons |= INPUT_MELEE;
 			m_stbNextMelee = time + 0.55f;

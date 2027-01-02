@@ -368,6 +368,12 @@ HeroActions_WarpknifeFrame(entity player)
 	if (!((ncProjectile)pl.m_heroWarpKnife).m_warpAttachedPlayer
 	    && pl.m_stilettoLastDamageTime > pl.m_heroWarpThrowTime) {
 		HeroActions_WarpknifeClear(pl);
+		return;
+	}
+	/* the knife is still out: keep it away, networked so the client's
+	 * melee and HUD know too */
+	if (autocvar_vagrant_oneKnifeOut) {
+		pl.m_vagrantKnifeAway = max(pl.m_vagrantKnifeAway, 0.1f);
 	}
 }
 #endif
@@ -707,20 +713,25 @@ HeroActions_EnsureMeleeWeapon(entity player)
 #endif
 }
 
-/* Vagrant has one knife (sokky 2027-01-01): the primary throw, the
- * warpknife throw and the melee share one cooldown, so using one blocks the
- * other two. m_heroMeleeCooldown carries it because it is networked and
- * already gates the melee on the client too. Warping to a warpknife that is
- * out, and the wall cling kick and dash, are not knife uses. */
+/* Vagrant has one knife (sokky 2027-01-01, melee tweaks 2027-01-02).
+ * - Throwing it (primary or warpknife) sends it away: m_vagrantKnifeAway
+ *   counts down vagrant_knifeCooldown (2 s) and the server keeps it up while
+ *   the warpknife is out. No throw or warpknife throw while it is away.
+ * - The melee still works while the knife is away, as the unarmed hit
+ *   (1 HP, short reach, 0.8 s). With the knife it is 2 HP and 1 s; a
+ *   backstab 2 s. m_heroMeleeCooldown is that melee cooldown, and it holds
+ *   off the throws too (one resource).
+ * Warping to a warpknife that is out, the phase charge and the wall cling
+ * kick and dash are not knife uses. Both timers are networked countdowns. */
 bool
-HeroActions_VagrantKnifeBusy(entity player)
+HeroActions_VagrantKnifeAway(entity player)
 {
 	ncPlayer pl = (ncPlayer)player;
 
 	if (!pl || pl.GetDefString("hero_tool") != "warpknife") {
 		return (false);
 	}
-	if (pl.m_heroMeleeCooldown > 0.0f) {
+	if (pl.m_vagrantKnifeAway > 0.0f) {
 		return (true);
 	}
 #ifdef SERVER
@@ -732,6 +743,31 @@ HeroActions_VagrantKnifeBusy(entity player)
 	return (false);
 }
 
+/* may not throw (primary or warpknife) now */
+bool
+HeroActions_VagrantKnifeBusy(entity player)
+{
+	ncPlayer pl = (ncPlayer)player;
+
+	if (!pl || pl.GetDefString("hero_tool") != "warpknife") {
+		return (false);
+	}
+	return (pl.m_heroMeleeCooldown > 0.0f || HeroActions_VagrantKnifeAway(pl));
+}
+
+/* seconds until a throw is possible, for the HUD */
+float
+HeroActions_VagrantKnifeWait(entity player)
+{
+	ncPlayer pl = (ncPlayer)player;
+
+	if (!pl || pl.GetDefString("hero_tool") != "warpknife") {
+		return (0.0f);
+	}
+	return (max(0.0f, max(pl.m_heroMeleeCooldown, pl.m_vagrantKnifeAway)));
+}
+
+/* a throw: the knife is away for vagrant_knifeCooldown */
 void
 HeroActions_VagrantKnifeSpend(entity player)
 {
@@ -742,12 +778,31 @@ HeroActions_VagrantKnifeSpend(entity player)
 		return;
 	}
 	cd = max(0.0f, autocvar_vagrant_knifeCooldown);
-	pl.m_heroMeleeCooldown = max(pl.m_heroMeleeCooldown, cd);
+	pl.m_vagrantKnifeAway = max(pl.m_vagrantKnifeAway, cd);
 #ifdef SERVER
 	pl.m_heroWarpReloadEnd = max(pl.m_heroWarpReloadEnd, time + cd);
-	/* the knife HUD shows the same wait after any of the three */
 	if (pl.m_activeWeapon) {
-		pl.hudReloadEnd = max(pl.hudReloadEnd, time + cd);
+		pl.hudReloadEnd = max(pl.hudReloadEnd, time + HeroActions_VagrantKnifeWait(pl));
+		pl.hudReloadWeapon = pl.m_activeWeapon;
+	}
+#endif
+}
+
+/* a melee swing started: armed (knife in hand) or unarmed */
+void
+HeroActions_VagrantMeleeSpend(entity player, bool armed)
+{
+	ncPlayer pl = (ncPlayer)player;
+	float cd;
+
+	if (!pl || pl.GetDefString("hero_tool") != "warpknife") {
+		return;
+	}
+	cd = armed ? autocvar_vagrant_meleeCooldown : autocvar_vagrant_unarmedCooldown;
+	pl.m_heroMeleeCooldown = max(pl.m_heroMeleeCooldown, max(0.0f, cd));
+#ifdef SERVER
+	if (pl.m_activeWeapon) {
+		pl.hudReloadEnd = max(pl.hudReloadEnd, time + HeroActions_VagrantKnifeWait(pl));
 		pl.hudReloadWeapon = pl.m_activeWeapon;
 	}
 #endif
@@ -776,9 +831,6 @@ HeroActions_MeleePress(entity player)
 	}
 
 	if (pl.m_archMove || pl.m_heroMeleeCooldown > 0.0f || pl.m_meleeClashLock > 0.0f) {
-		return;
-	}
-	if (HeroActions_VagrantKnifeBusy(pl)) {
 		return;
 	}
 
@@ -1205,6 +1257,7 @@ HeroActions_InitResources(entity player)
 	pl.m_heroWeaponMode = 0;
 	pl.m_heroMeleeHolster = 0.0f;
 	pl.m_heroMeleeCooldown = 0.0f;
+	pl.m_vagrantKnifeAway = 0.0f;
 	pl.m_meleeClashLock = 0.0f;
 	HeroActions_ClearGuard(pl);
 }
@@ -1601,8 +1654,7 @@ HeroActions_PublishHud(entity player)
 	}
 	/* Vagrant's one knife: the shared throw/warpknife/melee cooldown, for the
 	 * HUD's greyed-out counter and its timer */
-	cvar_set("webcore_hud_knife_cooldown", ftos(pl.GetDefString("hero_tool") == "warpknife"
-		? max(0, pl.m_heroMeleeCooldown) : 0));
+	cvar_set("webcore_hud_knife_cooldown", ftos(HeroActions_VagrantKnifeWait(pl)));
 	cvar_set("webcore_hud_health", itos(floor(pl.health)));
 	/* max_health is not networked to CSQC; the server mirrors it in a stat.
 	 * Publishing the local field fought the HUD module over this cvar. */

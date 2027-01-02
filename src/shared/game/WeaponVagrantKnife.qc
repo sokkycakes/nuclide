@@ -189,21 +189,55 @@ void ncWeaponVagrantKnife::PrimaryAttack(void)
 void ncWeaponVagrantMelee::ncWeaponVagrantMelee(void) {}
 
 #ifdef SERVER
+/* Is the knife in Vagrant's hand? Not while a primary throw is rearming or
+ * the warpknife is out. Warping to the warpknife (or the phase charge)
+ * brings it back to hand, so the stab after a phase is armed. */
+bool
+HeroActions_VagrantArmed(entity player)
+{
+	ncPlayer pl = (ncPlayer)player;
+
+	if (!pl) {
+		return (false);
+	}
+	if (pl.m_heroWarpKnife && !wasfreed(pl.m_heroWarpKnife)
+	    && !((ncProjectile)pl.m_heroWarpKnife).removed) {
+		return (false);
+	}
+	for (ncItem w = pl.m_itemList; w; w = w.m_nextItem) {
+		if (w.classname == "weapon_vagrant_knife" && time < ((ncWeaponVagrantKnife)w).m_flReloadEnd) {
+			return (false);
+		}
+	}
+	return (true);
+}
+
+float ncWeaponVagrantMelee::GetMeleeRange(void)
+{
+	if (!m_vagrantArmed) {
+		return (max(1, autocvar_vagrant_unarmedRange));
+	}
+	return (super::GetMeleeRange());
+}
+
+float ncWeaponVagrantMelee::GetMeleeDamage(void)
+{
+	return (m_vagrantArmed ? autocvar_vagrant_meleeDamage : autocvar_vagrant_unarmedDamage);
+}
+
 void ncWeaponVagrantMelee::PrimaryAttack(void)
 {
 	ncPlayer owner = (ncPlayer)GetOwner();
 	bool wasReady;
 
 	m_backstabConnected = false;
-	/* one knife: a throw or the warpknife holds it (shared cooldown) */
-	if (owner && HeroActions_VagrantKnifeBusy(owner)) {
-		return;
-	}
+	/* the melee works while the knife is away: as the unarmed hit */
+	m_vagrantArmed = owner ? HeroActions_VagrantArmed(owner) : true;
 	wasReady = (owner && owner.m_timeUntilNextAttack <= 0.0f);
 	super::PrimaryAttack();
 	/* the base sets the attack lock only when the swing starts */
 	if (wasReady && owner.m_timeUntilNextAttack > 0.0f) {
-		HeroActions_VagrantKnifeSpend(owner);
+		HeroActions_VagrantMeleeSpend(owner, m_vagrantArmed);
 	}
 	/* The base chooses its slash after the immediate hit trace. Replace it
 	 * only for a damaging backstab; parries and failed swings keep the slash. */
@@ -245,6 +279,10 @@ void ncWeaponVagrantMelee::ApplyMeleeDamage(entity t, vector hp, vector dir)
 		yd = 360 - yd;
 	}
 	isBackstab = (yd > 120);
+	/* no blade, no backstab (if, not &&: fteqcc bool gotcha) */
+	if (!m_vagrantArmed) {
+		isBackstab = false;
+	}
 
 	if (isBackstab) {
 		/* Lethal via Damage() — do NOT pre-zero health. Player::Damage
