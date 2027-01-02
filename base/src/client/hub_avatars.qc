@@ -44,6 +44,21 @@ Hub_ResolveModel(string heroId)
 	}
 }
 
+/* The sequence a hero's def names for an activity: a name or a number, as
+ * the player code reads it. Sequence 0 isn't an idle in every model (in the
+ * CSO ones it is a reference pose that lies under the floor). */
+static float
+Hub_ActFrame(string heroId, string act, float mi)
+{
+	string v = EntityDef_GetKeyValue(heroId, act);
+	if (!STRING_SET(v))
+		v = EntityDef_GetKeyValue("player", act);
+	float f = frameforname(mi, v);
+	if (f >= 0)
+		return f;
+	return stof(v);
+}
+
 void
 HubAvatars_PreDraw(void)
 {
@@ -97,7 +112,8 @@ HubAvatars_PreDraw(void)
 		}
 		e.origin = pos;
 		e.angles = [0, angs[0], 0];
-		e.frame = (spd > 15.0f) ? 3 : 0;
+		e.frame = (mdl == "progs/enforcer.mdl") ? ((spd > 15.0f) ? 2 : 0)
+			: Hub_ActFrame(strtolower(hero), (spd > 15.0f) ? "act_run" : "act_idle", e.modelindex);
 		e.frame1time = time;
 		addentity(e);
 	}
