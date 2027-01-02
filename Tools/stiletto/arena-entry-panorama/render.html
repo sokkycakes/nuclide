@@ -1,0 +1,43 @@
+<!DOCTYPE html><html><body>
+<script src="../../../base/data/web/ql-menu/arena-entry-assets.js"></script>
+<script>
+const S = 2;
+const packed = window.ARENA_ENTRY_ASSETS;
+function load(n){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=packed[n];});}
+function smooth(a,b,x){const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);}
+function rounded(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+window.run = async function(){
+  const art={};
+  for (const n of Object.keys(packed)) if(n!=="name-font") art[n]=await load(n);
+  const out={};
+  // header (831x158 at 95,83)
+  { const c=document.createElement('canvas'); c.width=831*S; c.height=158*S; const ctx=c.getContext('2d'); ctx.scale(S,S); ctx.translate(-95,-83);
+    const img=(n,x,y,w,h,a)=>{ctx.save();ctx.globalAlpha=a;ctx.drawImage(art[n],x,y,w,h);ctx.restore();};
+    for(let g=0;g<2;g++){const x=365+g*272;
+      [26.95,118.62,210.02].forEach((o,i)=>{ctx.save();ctx.translate(x+o+65.563,94.39);ctx.rotate(Math.PI/2);img("logo-frame-"+(3-i)+".svg",0,0,147.795,65.563,0.46*0.35);ctx.restore();});
+      [0,91.67,183.05].forEach(o=>{ctx.save();ctx.translate(x+o+49.728,96.06);ctx.rotate(Math.PI/2);img("tomboy-logo.png",0,0,135.571,49.728,0.46*0.35);ctx.restore();});}
+    const rings=document.createElement('canvas'); rings.width=831*S; rings.height=158*S; const rc=rings.getContext('2d'); const px=rc.createImageData(rings.width,rings.height);
+    const W=831,H=158;
+    for(let yy=0;yy<rings.height;yy++)for(let xx=0;xx<rings.width;xx++){const x=xx/S,y=yy/S;
+      const pX=(x+0.5/S-W)/H, pY=(y+0.5/S-H/2)/H; const d=Math.sqrt(pX*pX+pY*pY); const pos=(d*2)%1;
+      const bl=Math.min(3*(Math.abs(pX)+Math.abs(pY))/(Math.max(d,1e-4)*H),0.2499);
+      const band=smooth(0,bl,pos)*(1-smooth(0.5-bl,0.5,pos)); const i=(yy*rings.width+xx)*4;
+      px.data[i]=px.data[i+1]=px.data[i+2]=255; px.data[i+3]=Math.round(255*band*Math.exp(-d*0.6));}
+    rc.putImageData(px,0,0);
+    ctx.save(); ctx.globalAlpha=0.69*0.13; ctx.drawImage(rings,95,83,831,158); ctx.globalAlpha=0.69;
+    const t=ctx.createLinearGradient(95,162,926,109); t.addColorStop(0.038,"#516678"); t.addColorStop(1,"rgba(150,190,222,0)");
+    ctx.fillStyle=t; ctx.fillRect(95,83,831,158); ctx.fillStyle="#000"; ctx.fillRect(95,236,831,5); ctx.restore();
+    out.header=c.toDataURL('image/png'); }
+  // symbol 217x326
+  { const c=document.createElement('canvas'); c.width=217*S; c.height=326*S; const ctx=c.getContext('2d'); ctx.scale(S,S);
+    ctx.drawImage(art["arena-symbol.png"],0,25.48,216.021,274.734); ctx.drawImage(art["slot.svg"],60.93,0,93.055,93.055); ctx.drawImage(art["slot.svg"],60.93,232.64,93.055,93.055);
+    out.symbol=c.toDataURL('image/png'); }
+  // lower plate 256x75
+  { const c=document.createElement('canvas'); c.width=256*S; c.height=75*S; const ctx=c.getContext('2d'); ctx.scale(S,S);
+    const y=0, X=0; rounded(ctx,X,y,256,75,12); ctx.fillStyle="#1e1e1e"; ctx.fill(); ctx.fillRect(X,y,256,12);
+    rounded(ctx,X+6,y+6,244,63,6); ctx.clip(); ctx.fillStyle="#a7a4ff"; ctx.fillRect(X+6,y+6,244,63);
+    ctx.fillStyle="rgba(92,76,255,0.25)"; for(let s=y+10;s<y+69;s+=11) ctx.fillRect(X+6,s,244,4);
+    out.plate2=c.toDataURL('image/png'); }
+  return out;
+};
+</script></body></html>
