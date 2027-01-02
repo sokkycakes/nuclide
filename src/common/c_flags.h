@@ -14,6 +14,11 @@
  * OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 */
 
+/* Bulwark renderer: VF_DIM darkens the scene except entities with RF_NODIM
+ * (and view models); other engines ignore both */
+const float VF_DIM = 400;
+const float RF_NODIM = 262144;
+
 /* engine reserved */
 #define FL_FLY					(1<<0) /**< Entity is flying. */
 #define FL_SWIM					(1<<1) /**< Entity is swimming. */

@@ -113,11 +113,16 @@ void HeroActions_RequestSlot(entity player, int slot, string context);
 int Juliet_ChargePercent(float charge);
 void HeroActions_PublishHud(entity player);
 void HeroActions_WarpknifeGhostParse(void);
+void GrooveSlowmo_Parse(void);
+float GrooveSlowmo_DimAmount(void);
 #endif
 
 #ifdef SERVER
 void HeroActions_WarpknifeGhost(entity player, vector dest);
 void HeroActions_MarkGrooveAction(entity player, int kind);
+void GrooveSlowmo_Start(entity user);
+void GrooveSlowmo_ServerFrame(void);
+void GrooveSlowmo_Init(void);
 void HeroActions_RequestGrooveRelease(entity player);
 bool HeroDoubleLaser_Fire(entity player);
 void HeroDoubleLaser_UpdateCast(entity player);

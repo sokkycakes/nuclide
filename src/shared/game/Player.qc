@@ -2355,8 +2355,10 @@ ncPlayer::predraw(void)
 
 	/* if we're forcing third-person.. or this is not us - render this player */
 	if (autocvar_pm_thirdPerson == TRUE || g_view.GetViewMode() == VIEWMODE_THIRDPERSON || !localplayer) {
-		/* mark as not-mirror-only */
+		/* mark as not-mirror-only; players stay lit through VF_DIM */
 		renderflags &= ~RF_EXTERNALMODEL;
+		renderflags |= RF_NODIM;
+		p_model.renderflags |= RF_NODIM;
 
 		/* same for our attachment */
 		p_model.renderflags &= ~RF_EXTERNALMODEL;
