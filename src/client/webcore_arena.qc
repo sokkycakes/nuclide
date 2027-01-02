@@ -358,7 +358,15 @@ WebCoreArenaUI_PublishNow(void)
 	localHero = getplayerkeyvalue(player_localnum, "*hero");
 	localArenaState = (int)getplayerkeyfloat(player_localnum, "*arena_state");
 	joining = STRING_SET(getplayerkeyvalue(player_localnum, "*duel_joining"));
-	needsHero = g_webcoreArenaChoosingHero || (joining && STRING_SET(localHero) == false);
+	/* Plain ifs on purpose: fteqcc compiled
+	 * `needsHero = g_webcoreArenaChoosingHero || (joining && ...)` as a
+	 * store of the left side alone, with the OR computed into a temp and
+	 * dropped, so JOIN QUEUE never asked for a hero. */
+	needsHero = false;
+	if (g_webcoreArenaChoosingHero)
+		needsHero = true;
+	if (joining && STRING_SET(localHero) == false)
+		needsHero = true;
 
 	/* Only competitors surrender menu input to the countdown/live match.
 	 * Spectators and waiting players can join while another pair is fighting. */
