@@ -157,6 +157,12 @@ GameText_Draw(void)
 	debugPos[1] += 20;
 
 	for (int i = 0i; i < 6; i++) {
+		/* cg_hudGameMessages 0: only the text menu channel draws */
+		if (i != 5i && !autocvar_cg_hudGameMessages) {
+			g_textchannels[i].m_flTime += clframetime;
+			continue;
+		}
+
 		/* we'll draw the highlight separately */
 		GameText_DrawMessage(&g_textchannels[i], g_textchannels[i].m_flTime - g_textchannels[i].m_flFXTime, 0); /* first pass */
 
@@ -183,10 +189,12 @@ GameText_Draw(void)
 		GameText_QueueNext();
 	}
 
-	GameText_DrawMessage(&g_textqueue[0], g_textqueue[0].m_flTime - g_textqueue[0].m_flFXTime, 0); /* first pass */
+	if (autocvar_cg_hudGameMessages) {
+		GameText_DrawMessage(&g_textqueue[0], g_textqueue[0].m_flTime - g_textqueue[0].m_flFXTime, 0); /* first pass */
 
-	if (g_textqueue[0].m_iEffect != 0)
-		GameText_DrawMessage(&g_textqueue[0], g_textqueue[0].m_flTime, 1); /* second pass */
+		if (g_textqueue[0].m_iEffect != 0)
+			GameText_DrawMessage(&g_textqueue[0], g_textqueue[0].m_flTime, 1); /* second pass */
+	}
 
 	g_textqueue[0].m_flTime += clframetime;
 
