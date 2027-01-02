@@ -515,8 +515,10 @@ WebCoreHud_Ensure(void)
  * game publishes as webcore_hud_groove_action ("<sequence> <kind>"), tells
  * the page to play, and draws the view only while it plays. The first value
  * seen is adopted silently, so joining never replays an old action.
- * hud_cutin 0 turns it off (the page checks it too). */
-var float autocvar_hud_cutin = 1;
+ * Off by default (sokky, 2027-01-02): hud_exCutIn 1 turns it on (the page
+ * checks it too). A new name rather than hud_cutin, whose old default of 1
+ * may already sit in testers' saved configs. */
+var float autocvar_hud_exCutIn = 0;
 var string autocvar_webcore_cutin_url = "fte://data/web/hud/cutin.html";
 #define WEBCORE_CUTIN_TIME 1.4
 var string g_webcoreCutInShader = "webcore_cutin";
@@ -565,7 +567,7 @@ WebCoreCutIn_Ensure(void)
 void
 WebCoreCutIn_Draw(void)
 {
-	if (autocvar_hud_cutin <= 0)
+	if (autocvar_hud_exCutIn <= 0)
 		return;
 	WebCoreCutIn_Ensure();
 	if (!g_webcoreCutInAlive)
